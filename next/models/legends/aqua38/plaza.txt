@@ -1,0 +1,9 @@
+GPU FD690  gl_compatibility  (1280, 720)
+Study38   fps=51.3  median=19.23ms  p95=19.91ms  draws=604.0  primitives=1010707.0
+Aqua   fps=43.5  median=22.98ms  p95=23.89ms  draws=604.0  primitives=1789543.0
+AquaUE   fps=43.5  median=22.96ms  p95=23.80ms  draws=604.0  primitives=1789543.0
+AquaField   fps=53.3  median=18.66ms  p95=19.48ms  draws=604.0  primitives=941755.0
+AquaField   fps=52.7  median=18.86ms  p95=19.58ms  draws=604.0  primitives=941755.0
+AquaUE   fps=43.6  median=22.86ms  p95=23.71ms  draws=604.0  primitives=1789543.0
+Aqua   fps=43.0  median=23.09ms  p95=24.12ms  draws=604.0  primitives=1789543.0
+Study38   fps=52.1  median=19.18ms  p95=19.67ms  draws=604.0  primitives=1010707.0

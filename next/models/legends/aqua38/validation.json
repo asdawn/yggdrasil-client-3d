@@ -1,0 +1,317 @@
+{
+  "errors": [],
+  "results": {
+    "Aqua.glb": {
+      "bind_count": 21,
+      "bones": 21,
+      "clips": {
+        "attack": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.50491398162558,
+          "releases": 1
+        },
+        "death": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.814999144640751,
+          "releases": 0
+        },
+        "hurt": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.563521280218993,
+          "releases": 0
+        },
+        "idle": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.0232602079595381,
+          "releases": 0
+        },
+        "run": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 2.03142937645316,
+          "releases": 0
+        },
+        "skill": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.5786007627612,
+          "releases": 1
+        },
+        "walk": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.10496245650575,
+          "releases": 0
+        }
+      },
+      "floor_m": 0.0,
+      "height_m": 1.7805243730545,
+      "max_bind_error": 0.00000185380270067981,
+      "surfaces": [
+        {
+          "max_weight_error": 0.0000305487774312496,
+          "slots": 4,
+          "textures": {
+            "albedo": [
+              2048,
+              2048
+            ],
+            "metallic": [
+              2048,
+              2048
+            ],
+            "normal": [
+              2048,
+              2048
+            ],
+            "roughness": [
+              2048,
+              2048
+            ]
+          },
+          "triangles": 181150,
+          "vertices": 104745
+        }
+      ],
+      "triangles": 181150
+    },
+    "AquaField.glb": {
+      "bind_count": 21,
+      "bones": 21,
+      "clips": {
+        "attack": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.50491398162558,
+          "releases": 1
+        },
+        "death": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.814999144640751,
+          "releases": 0
+        },
+        "hurt": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.563521280218993,
+          "releases": 0
+        },
+        "idle": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.0232602079595381,
+          "releases": 0
+        },
+        "run": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 2.03142937645316,
+          "releases": 0
+        },
+        "skill": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.5786007627612,
+          "releases": 1
+        },
+        "walk": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.10496245650575,
+          "releases": 0
+        }
+      },
+      "floor_m": -0.00000878397531778319,
+      "height_m": 1.7806783914566,
+      "max_bind_error": 0.00000185380270067981,
+      "surfaces": [
+        {
+          "max_weight_error": 0.0000305597204715014,
+          "slots": 4,
+          "textures": {
+            "albedo": [
+              1024,
+              1024
+            ],
+            "metallic": [
+              1024,
+              1024
+            ],
+            "normal": [
+              1024,
+              1024
+            ],
+            "roughness": [
+              1024,
+              1024
+            ]
+          },
+          "triangles": 39852,
+          "vertices": 27974
+        }
+      ],
+      "triangles": 39852
+    },
+    "AquaRaw.glb": {
+      "bind_count": 21,
+      "bones": 21,
+      "clips": {
+        "attack": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.50491392936965,
+          "releases": 1
+        },
+        "death": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.814998942776583,
+          "releases": 0
+        },
+        "hurt": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.563520879823045,
+          "releases": 0
+        },
+        "idle": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.0232603962322173,
+          "releases": 0
+        },
+        "run": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 2.03142912313342,
+          "releases": 0
+        },
+        "skill": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.57860089925816,
+          "releases": 1
+        },
+        "walk": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.10496257664636,
+          "releases": 0
+        }
+      },
+      "floor_m": 0.0,
+      "height_m": 1.7805243730545,
+      "max_bind_error": 0.0000153779983520508,
+      "surfaces": [
+        {
+          "max_weight_error": 0.0000000298023223876953,
+          "slots": 4,
+          "textures": {
+            "albedo": [
+              2048,
+              2048
+            ],
+            "metallic": [
+              2048,
+              2048
+            ],
+            "normal": [
+              2048,
+              2048
+            ],
+            "roughness": [
+              2048,
+              2048
+            ]
+          },
+          "triangles": 181150,
+          "vertices": 104703
+        }
+      ],
+      "triangles": 181150
+    },
+    "AquaUE.glb": {
+      "bind_count": 21,
+      "bones": 21,
+      "clips": {
+        "attack": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.50491398162558,
+          "releases": 1
+        },
+        "death": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.814999144640751,
+          "releases": 0
+        },
+        "hurt": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.563521280218993,
+          "releases": 0
+        },
+        "idle": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 0.0232602079595381,
+          "releases": 0
+        },
+        "run": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 2.03142937645316,
+          "releases": 0
+        },
+        "skill": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.5786007627612,
+          "releases": 1
+        },
+        "walk": {
+          "finite_rigid": true,
+          "frames": 36,
+          "hand_travel_m": 1.10496245650575,
+          "releases": 0
+        }
+      },
+      "floor_m": 0.0,
+      "height_m": 1.7805243730545,
+      "max_bind_error": 0.00000185380270067981,
+      "surfaces": [
+        {
+          "max_weight_error": 0.0000000298023223876953,
+          "slots": 4,
+          "textures": {
+            "albedo": [
+              2048,
+              2048
+            ],
+            "metallic": [
+              2048,
+              2048
+            ],
+            "normal": [
+              2048,
+              2048
+            ],
+            "roughness": [
+              2048,
+              2048
+            ]
+          },
+          "triangles": 181150,
+          "vertices": 104703
+        }
+      ],
+      "triangles": 181150
+    }
+  }
+}

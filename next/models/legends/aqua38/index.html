@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aqua · 38 号模型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e31;color:#f7fafc;font:15px/1.5 system-ui,sans-serif}main{margin:auto;max-width:1100px;padding:12px 15px calc(16px + env(safe-area-inset-bottom))}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:23px;font-weight:600;letter-spacing:.04em;margin:0}small{color:#b5cae2;font-size:13px}a{color:#bde5ff;text-underline-offset:4px}select,button{font:inherit;border:1px solid #456386;border-radius:10px;color:#f3f8ff;background:#1e334e;padding:8px 13px;min-height:44px}button:active{background:#355583}nav{justify-content:center}nav button{flex:1;max-width:130px;padding:7px 6px}section{position:relative;margin:10px 0;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at 49% 37%,#526580,#263c57 60%,#1a304a)}canvas{display:block;touch-action:none;cursor:grab;width:100%;height:clamp(390px,calc(100dvh - 184px),1000px)}canvas:active{cursor:grabbing}#status{position:absolute;inset:48% 0 auto;text-align:center;pointer-events:none}footer{margin:15px auto 6px;font-size:14px}aside{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}#fallback{width:100%}[hidden]{display:none!important}
+</style>
+<main>
+<header><h1>Aqua <small> / 38</small></h1>
+<select aria-label="模型精度" id="quality"><option value="AquaField.glb">轻量版 · 3.99 万面</option><option value="AquaUE.glb">UE5 近景版 · 18.12 万面</option></select></header>
+<section><canvas aria-label="拖动旋转，双指缩放的三维角色模型"></canvas><img hidden id="fallback" src="views.png" alt="新模型四视图"><span role="status" id="status">正在载入模型…</span></section>
+<nav aria-label="观察角度"><button data-angle="0">正面</button><button data-angle="-1.571">侧面</button><button data-angle="3.142">背面</button><button data-angle=".23" data-close="1">特写</button></nav>
+<footer><small>拖动旋转 · 双指或滚轮缩放</small><a download href="AquaField.glb" id="glb">下载当前 GLB</a></footer>
+<aside><a href="turnaround.png">多角度设定</a><a href="before_after.png">新旧对照</a><a href="pipeline.png">UE 回导对照</a><a href="AquaPortrait.png">UE 特写</a><a href="poses.png">动作检查</a><a href="README.md">复验说明</a></aside>
+</main>
+<script>
+const el=id=>document.getElementById(id),canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+const select=el('quality'),statusText=el('status');
+let count=0,type,vao,program,seq=0,textures=[],buffers=[];
+let yaw=-.19,pitch=.025,zoom=1,focus=0,frame=0;
+function init(){
+ if(!gl)throw Error('WebGL 2 unavailable');
+ program=gl.createProgram();
+ function shader(kind,text){
+   const sh=gl.createShader(kind);gl.shaderSource(sh,text);gl.compileShader(sh);
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+   gl.attachShader(program,sh);
+ }
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 pos;
+ layout(location=1) in vec3 normal;
+ layout(location=2) in vec2 uv;
+ layout(location=3) in vec4 color;
+ layout(location=4) in vec4 tangent;
+ uniform vec3 angles;uniform vec2 scale;
+ out vec2 st;out vec3 tint,N,T,B;
+ vec3 rot(vec3 v){
+   float c=cos(angles.x),s=sin(angles.x),p=cos(angles.y),q=sin(angles.y);
+   vec3 d=vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);
+   return vec3(d.x,p*d.y-q*d.z,p*d.z+q*d.y);
+ }
+ void main(){
+   vec3 pt=rot(pos-vec3(0.,.89+angles.z,0.));
+   gl_Position=vec4(pt.xy*scale,-pt.z*.55,1.);
+   st=uv; tint=color.rgb; N=rot(normal); T=rot(tangent.xyz); B=cross(N,T)*tangent.w;
+ }`);
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec2 st;in vec3 tint,N,T,B;
+ uniform sampler2D baseTex,normalTex,ormTex;
+ out vec4 frag;
+ void main(){
+   vec3 map=texture(normalTex,st).xyz*2.-1.;
+   vec3 n=normalize(mat3(T,B,N)*map);
+   if(n.z<0.)n=-n;
+   vec3 base=texture(baseTex,st).rgb*max(tint,vec3(0.));
+   vec2 orm=texture(ormTex,st).gb;
+   float rough=orm.x,metal=orm.y;
+   vec3 light=normalize(vec3(-.5,.72,.74));
+   float lambert=max(dot(n,light),0.);
+   float spec=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),mix(120.,12.,rough));
+   float rim=pow(max(0.,dot(n,normalize(vec3(.75,.44,-.5)))),3.);
+   vec3 direct=base*(vec3(.62,.65,.74)+lambert*vec3(.58,.55,.51)+.10*n.y);
+   vec3 reflection=mix(vec3(.058),base,metal)*spec*(1.-rough)*1.74;
+   vec3 rgb=direct+reflection+rim*vec3(.21,.34,.47);
+   frag=vec4(pow(max(rgb,vec3(0.)),vec3(1./2.2)),1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+ ['baseTex','normalTex','ormTex'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));
+}
+function draw(){
+ frame=0;if(!count)return;
+ const d=Math.min(window.devicePixelRatio||1,2.5);
+ const w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const unit=2*zoom*Math.min(w/1.09,h/1.95);
+ gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3f(gl.getUniformLocation(program,'angles'),yaw,pitch,focus);
+ gl.uniform2f(gl.getUniformLocation(program,'scale'),unit/w,unit/h);
+ gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,type,0);
+}
+async function load(){
+ const id=++seq;let name=select.value;
+ statusText.textContent='正在载入模型…';
+ const reply=await fetch(name);if(!reply.ok)throw Error(name);
+ const blob=await reply.arrayBuffer(),v=new DataView(blob);
+ if(v.getUint32(0,true)!==0x46546c67)throw Error('GLB');
+ const size=v.getUint32(12,true),meta=JSON.parse(new TextDecoder().decode(new Uint8Array(blob,20,size)));
+ const p=meta.meshes[0].primitives[0],mat=meta.materials[p.material],pbr=mat.pbrMetallicRoughness;
+ const bytes=i=>{const q=meta.bufferViews[i];return new Uint8Array(blob,28+size+(q.byteOffset||0),q.byteLength)};
+ const maps=await Promise.all([pbr.baseColorTexture,mat.normalTexture,pbr.metallicRoughnessTexture].map(t=>{
+  const src=meta.images[meta.textures[t.index].source];
+  return createImageBitmap(new Blob([bytes(src.bufferView)],{type:src.mimeType}),{colorSpaceConversion:'none'});
+ }));
+ if(id!==seq){maps.forEach(m=>m.close());return}
+ textures.forEach(t=>gl.deleteTexture(t));buffers.forEach(b=>gl.deleteBuffer(b));buffers=[];
+ if(vao)gl.deleteVertexArray(vao);
+ vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ function bind(i,target){
+  const a=meta.accessors[i],b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,bytes(a.bufferView),gl.STATIC_DRAW);return a
+ }
+ ;['POSITION','NORMAL','TEXCOORD_0','COLOR_0','TANGENT'].forEach((n,i)=>{
+  const a=bind(p.attributes[n],gl.ARRAY_BUFFER);
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,Number(a.type.slice(-1)),a.componentType,!!a.normalized,meta.bufferViews[a.bufferView].byteStride||0,a.byteOffset||0);
+ });
+ const idx=bind(p.indices,gl.ELEMENT_ARRAY_BUFFER);count=idx.count;type=idx.componentType;
+ textures=maps.map((img,i)=>{
+  const tx=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx);
+  gl.texImage2D(gl.TEXTURE_2D,0,i===0?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);img.close();gl.generateMipmap(gl.TEXTURE_2D);return tx;
+ });
+ canvas.hidden=false;el('fallback').hidden=true;el('glb').href=name;
+ statusText.textContent='';draw();
+ if(gl.getError()!==gl.NO_ERROR)throw Error('drawing failed');
+}
+function fail(e){console.error(e);canvas.hidden=true;el('fallback').hidden=false;statusText.textContent='';el('glb').href=select.value}
+function paint(){if(!frame)frame=requestAnimationFrame(draw)}
+const fingers=new Map();
+function dist(){const [a,b]=fingers.values();return a&&b?Math.hypot(b.x-a.x,b.y-a.y):0}
+function magnify(r,y){
+ const old=zoom;zoom=Math.max(1,Math.min(6,zoom*r));
+ const rect=canvas.getBoundingClientRect();
+ focus+=(rect.height/2+rect.top-y)/Math.min(rect.height/1.95,rect.width/1.09)*(1/old-1/zoom);
+ focus=Math.max(-.92*(1-1/zoom),Math.min(.92*(1-1/zoom),focus));
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
+canvas.onpointermove=e=>{
+ const b=fingers.get(e.pointerId);if(!b)return;
+ const d=dist();fingers.set(e.pointerId,e);
+ if(d>0){const [a,k]=fingers.values();magnify(dist()/d,(a.y+k.y)*.5)}
+ else{yaw+=(e.x-b.x)*.011;pitch=Math.max(-.95,Math.min(.95,pitch+(e.y-b.y)*.007))}
+ paint();
+};
+canvas.onlostpointercapture=e=>fingers.delete(e.pointerId);
+canvas.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0015),e.clientY);paint()},{passive:false});
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{
+ yaw=+b.dataset.angle;pitch=0;zoom=b.dataset.close?3.32:1;focus=b.dataset.close ? .632 : 0;paint()
+};
+new ResizeObserver(paint).observe(canvas);select.onchange=()=>load().catch(fail);
+try{init();load().catch(fail)}catch(e){fail(e)}
+</script>
+</html>

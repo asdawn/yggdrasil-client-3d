@@ -1,0 +1,50 @@
+{
+  "input": "AquaSilk.glb",
+  "version": "5.5.4-40574608+++UE5+Release-5.5",
+  "assets": {
+    "/Game/AquaV2/AquaSatin.AquaSatin": {
+      "class": "MaterialInstanceConstant"
+    },
+    "/Game/AquaV2/AquaSilk.AquaSilk": {
+      "class": "SkeletalMesh",
+      "lods": 1,
+      "materials": [
+        "/Game/AquaV2/AquaSatin.AquaSatin"
+      ],
+      "skeleton": "/Game/AquaV2/AquaSilk_Skeleton.AquaSilk_Skeleton"
+    },
+    "/Game/AquaV2/AquaSilk_PhysicsAsset.AquaSilk_PhysicsAsset": {
+      "class": "PhysicsAsset"
+    },
+    "/Game/AquaV2/AquaSilk_Skeleton.AquaSilk_Skeleton": {
+      "class": "Skeleton"
+    },
+    "/Game/AquaV2/BaseColor_L0.BaseColor_L0": {
+      "class": "Texture2D",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "srgb": true,
+      "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>"
+    },
+    "/Game/AquaV2/Normal_L0.Normal_L0": {
+      "class": "Texture2D",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "srgb": false,
+      "compression": "<TextureCompressionSettings.TC_NORMALMAP: 1>"
+    },
+    "/Game/AquaV2/ORM_L0.ORM_L0": {
+      "class": "Texture2D",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "srgb": false,
+      "compression": "<TextureCompressionSettings.TC_DEFAULT: 0>"
+    }
+  }
+}
