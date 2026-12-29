@@ -1,0 +1,48 @@
+[
+ ["Heroes","出战角色",4,[
+  ["warrior","战士","迈锡尼"],
+  ["mage","法师","魔法城"],
+  ["archer_fantasy","精灵弓手","精灵主城"],
+  ["lastiara","拉丝媞雅拉","内测英灵"]]],
+ ["NPC","人物与委托",4,[
+  ["io","伊娥","车夫之女"],
+  ["guard","提蒙","狮门守卫"],
+  ["miller","克莱娅","磨坊主"],
+  ["keeper","狄翁","酒馆主人"],
+  ["healer","达芙妮","迈锡尼药商"],
+  ["smith","墨隆","迈锡尼铁匠"],
+  ["mason","妮刻","石匠"],
+  ["driver","阿戈","车夫"],
+  ["scout","受伤的斥候","倾覆的哨车"],
+  ["apothecary","药商","精灵主城与魔法城"],
+  ["armorer","铁匠","精灵主城与魔法城"],
+  ["board","菲洛","委托看板"]]],
+ ["Studies","造型与储备设计",4,[
+  ["archer_gothic","精灵弓手","哥特试穿"],
+  ["archer_comic","精灵弓手","动漫试穿"],
+  ["lastiara_festival","拉丝媞雅拉","礼装试穿"],
+  ["windbow","精灵弓手","风弓设计"],
+  ["vanguard","女战士","角色设计"],
+  ["astrologer","男法师","角色设计"],
+  ["priest","牧师","角色设计"],
+  ["nightblade","夜刃","角色设计"],
+  ["warlock","术士","角色设计"],
+  ["ranger","哨所导师","导师设计"],
+  ["oracle","神殿导师","导师设计"],
+  ["treasure","城镇仓库","共用设施"]]],
+ ["Portraits","高清造型",3,[
+  ["01_Astral_Warden","星辉禁卫","精灵弓手"],
+  ["02_Wildwood_Ranger","林野游侠","精灵弓手"],
+  ["03_Sylvan_Gale","晴风射手","精灵弓手"],
+  ["Lastiara_Jade_Guard","拉丝媞雅拉","孔雀青　持剑"],
+  ["Lastiara_Garnet_Guard","拉丝媞雅拉","酒红　持剑"],
+  ["Lastiara_Iris_Guard","拉丝媞雅拉","靛蓝　持剑"],
+  ["Lastiara_Jade_Travel","拉丝媞雅拉","孔雀青　行旅"],
+  ["Lastiara_Garnet_Travel","拉丝媞雅拉","酒红　行旅"],
+  ["Lastiara_Iris_Travel","拉丝媞雅拉","靛蓝　行旅"]]],
+ ["Places","旅途交互",4,[
+  ["board","菲洛","委托看板"],
+  ["stretcher","农田营地","担架交接"],
+  ["alcove","旧水道","废墟石龛"],
+  ["treasure","城镇仓库","共用设施"]]]
+]

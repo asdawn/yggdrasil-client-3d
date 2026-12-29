@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>英灵与神灵 · 三维造型室</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f8eedb;--faint:#adc3c7;--gold:#f0ca87;--rule:#3a4b52}
+body{display:grid;grid-template-columns:265px 1fr;margin:0;background:#101d25;color:var(--ink);font:15px/1.55 "Microsoft YaHei",sans-serif;height:100vh;height:100dvh;overflow:hidden}
+h1,h2,p{margin:0}
+aside{background:#102029;display:flex;flex-direction:column;border-right:1px solid var(--rule);overflow:hidden}
+header{padding:24px 20px 17px;border-bottom:1px solid var(--rule)}
+h1,h2{font-family:KaiTi,"Songti SC",serif;font-weight:500}
+h1{font-size:30px;letter-spacing:.1em}
+small{color:var(--gold);letter-spacing:.13em;font-size:12px}
+nav{padding:10px;display:grid;gap:4px;overflow:auto;flex:1}
+button,a{border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;text-decoration:none;color:inherit;font:inherit;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold)}
+nav button{padding:5px 8px;display:flex;align-items:center;gap:13px;text-align:left;line-height:1.5}
+nav button[aria-current=true]{background:#354042;border-color:#ac935e;color:var(--gold)}
+nav img{height:clamp(37px,5.6vh,72px);aspect-ratio:4/5;border-radius:4px;object-fit:cover}
+nav span span{display:block;color:var(--faint);font:12px/1.6 "Microsoft YaHei",sans-serif}
+main{min-width:0;min-height:0;display:grid;grid-template-rows:1fr auto;background:radial-gradient(ellipse at 50% 43%,#475c65 0,#273b47 47%,#14242e 85%)}
+section{min-height:0;position:relative;overflow:hidden}
+#floor{position:absolute;bottom:2.5%;height:5%;width:45%;left:27.5%;border-radius:100%;background:radial-gradient(ellipse,#09141dcc,transparent 70%);pointer-events:none}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+aside footer{padding:13px 18px;color:var(--faint);font-size:12px;border-top:1px solid var(--rule)}
+.info{position:absolute;left:4%;top:4%;pointer-events:none;text-shadow:0 1px 4px #14242e}
+h2{font-size:clamp(28px,3vw,50px);letter-spacing:.03em}
+.info p{color:#bdd4d8;font-size:13px}
+#stats{font-size:12px;color:#c5d2d3;letter-spacing:.02em}
+#download{position:absolute;top:4%;right:4%;background:#101e27a6;color:var(--gold);border-color:#c7a26880;padding:8px 14px;font-size:13px}
+#angle{position:absolute;bottom:4%;right:4%;font:13px monospace;color:#a8c4c8;pointer-events:none}
+#message{position:absolute;top:55%;width:100%;text-align:center;pointer-events:none}
+#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#message.fallback{top:auto;bottom:1%;background:#102029db;color:var(--ink);font-size:13px}
+.tools{display:flex;gap:8px 20px;justify-content:center;align-items:center;padding:13px 8px;flex-wrap:wrap;background:#11212be6;border-top:1px solid var(--rule);color:#d4e0df}
+.tools div{display:flex;gap:3px;align-items:center}
+.tools button,.tools output{font-size:14px;padding:6px 11px}
+.tools output{font-size:12px;font-variant-numeric:tabular-nums;min-width:55px;text-align:center;padding:6px 3px}
+button:hover,#download:hover{background:#38515b}
+.tools button[aria-pressed=true]{background:#36515a;color:#fff2cd}
+#clay{color:var(--gold);border-color:#51605f}
+@media(max-height:680px){header{padding:7px 16px}h1{font-size:24px}aside footer{display:none}nav{gap:2px;padding:5px}nav button{padding:3px 8px}}
+@media(max-width:920px){
+ body{grid-template-columns:200px 1fr}nav button{font-size:14px;gap:7px;padding:4px}nav{padding:5px}h1{font-size:25px}
+ .info h2{font-size:24px}.tools{gap:6px;padding:8px}.tools button{padding:6px 8px}
+}
+@media(max-width:740px){
+ body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ aside{border-right:none;border-bottom:1px solid var(--rule)}
+ aside header,aside footer,nav span span{display:none}
+ nav{display:flex;flex:none;gap:3px;overflow:auto;padding:5px;scrollbar-width:thin}
+ nav button{flex:none;display:grid;justify-items:center;font-size:12px;gap:3px;padding:3px 7px;min-width:58px}
+ nav img{height:42px}.info{top:9px}.info h2{font-size:22px;display:inline;margin-left:9px}
+ .info p,#stats{font-size:11px}#download{top:12px;font-size:12px;padding:6px 9px}
+ .tools{gap:2px 8px;padding:6px}.tools button{font-size:13px}#angle{bottom:1.5%}
+}
+</style>
+</head>
+<body>
+<aside>
+<header><small>遗迹传说　 /　造型室　05</small><h1>英灵与神灵</h1></header>
+<nav id="list" aria-label="选择角色"></nav>
+<footer>拖动旋转，滚轮缩放<br>按住 Shift 拖动平移，双击复位<br>← / → 切换角色</footer>
+</aside>
+<main>
+<section id="stage">
+<div id="floor"></div>
+<img id="poster" hidden alt="十位角色的模型渲染总览">
+<canvas id="view" aria-label="可旋转的三维粗模"></canvas>
+<div class="info"><small id="rank"></small><h2 id="name"></h2><p id="feature"></p><p id="stats"></p></div>
+<a id="download">下载 GLB ↓</a><span id="angle"></span><p id="message" role="status">正在读取模型…</p>
+</section>
+<div class="tools">
+<div id="angles"><button data-angle="0">正面</button><button data-angle="45">斜侧</button><button data-angle="90">角色右侧</button><button data-angle="270">角色左侧</button><button data-angle="180">背面</button></div>
+<div><button id="less" aria-label="缩小">−</button><output id="zoom"></output><button id="more" aria-label="放大">＋</button></div>
+<div><button id="clay" aria-pressed="false">白模</button><button id="full">全身</button><button id="bust">半身</button><button id="head">头部</button><button id="reset">复位</button></div>
+</div>
+</main>
+<script>
+'use strict'
+const people=/*ROSTER*/
+const sources=/*GLBS*/
+const portraits=/*PORTRAITS*/
+const poster=/*POSTER*/
+const notes={38:'环形发髻 · 短杖',32:'双环髻 · 莲花蛇杖',25:'灰袍 · 火杖',36:'红羽猎帽 · 反曲长弓',16:'宝石冠 · 金锷直剑',35:'贝雷帽 · 月纹悠悠球',39:'靛色头纱 · 金币',37:'月桂肩甲 · 羽笔与诗集',33:'紫色披衣 · 正十二面体',34:'蕾丝帽 · 黄铜灯'}
+const $=id=>document.getElementById(id), canvas=$('view'), statusText=$('message')
+let framing="full",yaw=0,pitch=0,scale=1,px=0,py=0,clay=false,selected=-1,downloadURL,engine,scene
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+// Exported parts share the world origin. No image or UV is required.
+function readModel(raw){
+  const length=new DataView(raw.buffer).getUint32(12,true)
+  const gltf=JSON.parse(new TextDecoder().decode(raw.subarray(20,20+length)))
+  const view=i=>{const v=gltf.bufferViews[i];return raw.subarray(28+length+v.byteOffset,28+length+v.byteOffset+v.byteLength)}
+  function attribute(i){
+    const a=gltf.accessors[i],bytes=view(a.bufferView)
+    const Type=({5126:Float32Array,5123:Uint16Array,5125:Uint32Array})[a.componentType]
+    return new Type(bytes.buffer,bytes.byteOffset,bytes.byteLength/Type.BYTES_PER_ELEMENT)
+  }
+  const parts=gltf.meshes.flatMap(mesh=>mesh.primitives.map(p=>{
+    const a=p.attributes,mat=gltf.materials[p.material].pbrMetallicRoughness
+    const kind=gltf.materials[p.material].name
+    return {pos:attribute(a.POSITION),norm:attribute(a.NORMAL),color:attribute(a.COLOR_0),
+      idx:attribute(p.indices),shine:({eye:.12,hair:.07,silk:.08,jewel:.5})[kind]??(.016+.82*mat.metallicFactor),
+      glow:kind==='glow'?1:0}
+  }))
+  return {parts}
+}
+function gpu(gl){
+  const program=gl.createProgram()
+  function attach(type,src){
+    const s=gl.createShader(type)
+    gl.shaderSource(s,src);gl.compileShader(s)
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+    gl.attachShader(program,s);gl.deleteShader(s)
+  }
+  attach(gl.VERTEX_SHADER,`
+    attribute vec3 pos,norm;
+    attribute vec3 tint;
+    varying vec3 n;
+    varying vec3 color;
+    uniform mat3 rotation;
+    uniform vec4 screen;
+    uniform float center;
+    void main(){
+      vec3 q=rotation*(pos-vec3(0.,center,0.));
+      gl_Position=vec4(q.xy*screen.xy+screen.zw,-q.z*.3,1.);
+      n=rotation*norm;color=tint;
+    }`)
+  attach(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    varying vec3 color;
+    varying vec3 n;
+    uniform float glow,shine;
+    uniform bool clay;
+    void main(){
+      vec3 normal=normalize(n);
+      if(normal.z<0.)normal=-normal;
+      vec3 base=clay ? vec3(.78,.73,.67) : color;
+      float diffuse=max(0.,dot(normal,vec3(-.53,.61,.59)));
+      float fill=max(0.,dot(normal,vec3(.90,.4,-.2)));
+      float rim=pow(max(0.,dot(normal,vec3(.85,.4,-.35))),3.)+.33*pow(max(0.,-normal.x-.36*normal.z),4.);
+      float spec=pow(max(0.,dot(normal,vec3(-.296,.342,.89))),39.)*(clay ? .06 : shine);
+      float light=.36+.76*diffuse+.30*fill+(clay ? 0. : glow);
+      gl_FragColor=vec4(pow(base*light+vec3(.37*rim+spec),vec3(1./2.2)),1.);
+    }`)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  gl.useProgram(program);gl.enable(gl.DEPTH_TEST)
+  const loc=k=>gl.getUniformLocation(program,k)
+  const rot=loc('rotation'),screen=loc('screen'),center=loc('center'),mode=loc('clay'),shine=loc('shine'),glow=loc('glow')
+  const attribs=['pos','norm','tint'].map(k=>gl.getAttribLocation(program,k))
+  let buffers=[]
+  function buffer(type,data){
+    const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(type,b);gl.bufferData(type,data,gl.STATIC_DRAW);return b
+  }
+  return {
+    load({parts}){
+      buffers.forEach(b=>gl.deleteBuffer(b));buffers=[]
+      for(const p of parts){
+        p.vbo=[p.pos,p.norm,p.color].map(a=>a&&buffer(gl.ARRAY_BUFFER,a))
+        p.ibo=buffer(gl.ELEMENT_ARRAY_BUFFER,p.idx)
+      }
+    },
+    draw({parts},matrix,projection,cy){
+      gl.viewport(0,0,canvas.width,canvas.height)
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+      gl.uniformMatrix3fv(rot,false,matrix);gl.uniform4fv(screen,projection)
+      gl.uniform1f(center,cy);gl.uniform1i(mode,clay)
+      for(const p of parts){
+        p.vbo.forEach((b,i)=>{
+          const a=attribs[i]
+          if(!b){gl.disableVertexAttribArray(a);return}
+          gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(a)
+          gl.vertexAttribPointer(a,3,gl.FLOAT,false,0,0)
+        })
+        gl.uniform1f(shine,p.shine);gl.uniform1f(glow,p.glow)
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.ibo)
+        gl.drawElements(gl.TRIANGLES,p.idx.length,gl.UNSIGNED_SHORT,0)
+      }
+    }
+  }
+}
+function redraw(){
+  if(!engine||!scene)return
+  const dpr=Math.min(2,devicePixelRatio)
+  const w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr)
+  if(!w||!h)return
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const ratio=w/h,cy=people[selected].height/2
+  const narrow=innerWidth<=740
+  const mag=magnification()
+  if(framing){
+    const p=people[selected]
+    const head=p.faceCenter+({36:.028,38:.012}[p.id]??-.047)
+    const target=framing==='head'?head:framing==='bust'?p.faceCenter*.832:cy
+    py=(cy-target)*mag*scale
+  }
+  for(const id of ['full','bust','head'])$(id).setAttribute('aria-pressed',id===framing)
+  const size=mag*scale
+  const c=Math.cos(yaw),s=Math.sin(yaw),t=Math.cos(pitch),u=Math.sin(pitch)
+  engine.draw(scene,[c,s*u,-s*t,0,t,u,s,-c*u,c*t],[size/ratio,size,px,py-(narrow ? .08 : 0)],cy)
+  $('floor').style.display=scale===1&&!px&&!py&&Math.abs(pitch)<.16?'block':'none'
+  const deg=(360+Math.round(yaw*180/Math.PI)%360)%360
+  $('angle').textContent=deg+'°'
+  $('zoom').textContent=Math.round(100*scale)+'%'
+  for(const b of $('angles').children)b.setAttribute('aria-pressed',deg==b.dataset.angle&&pitch===0)
+}
+function setView(view){
+  framing=view;scale={full:1,bust:1.78,head:3.65}[view]
+  pitch=0;px=0;py=0;redraw()
+}
+function reset(){yaw=0;setView('full')}
+function magnification(){
+  const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+  return Math.min(innerWidth<=740 ? .79 : .9,ratio*1.40)*2/people[selected].height
+}
+async function select(){
+  let i=people.findIndex(c=>c.id===Number(location.hash.slice(1)))
+  if(i<0)i=people.findIndex(c=>c.id===36)
+  const person=people[i]
+  selected=i;scene=null
+  for(const [j,b] of Array.from($('list').children).entries())b.setAttribute('aria-current',i===j)
+  $('list').children[i].scrollIntoView({block:'nearest',inline:'nearest'})
+  $('rank').textContent=person.id+'　'+person.track+' / '+[person.main,person.sub].filter(Boolean).join(' · ')
+  $('name').textContent=person.name
+  $('feature').textContent=notes[person.id]
+  $('stats').textContent=person.parts+' 个部件  ·  '+person.triangles.toLocaleString('zh-CN')+' 三角面'
+  statusText.textContent='正在读取模型…'
+  const bytes=atob(sources[i])
+  const raw=new Uint8Array(bytes.length)
+  for(let j=0;j<bytes.length;j++)raw[j]=bytes.charCodeAt(j)
+  if(downloadURL)URL.revokeObjectURL(downloadURL)
+  downloadURL=URL.createObjectURL(new Blob([raw],{type:'model/gltf-binary'}))
+  $('download').href=downloadURL;$('download').download=person.file
+  try{
+    if(!engine){
+      const gl=canvas.getContext('webgl',{alpha:true,antialias:true})
+      if(!gl){
+        $('poster').src='data:image/png;base64,'+poster
+        $('poster').hidden=false
+        document.querySelector('.tools').style.display='none'
+        statusText.className='fallback'
+        throw Error('WebGL 不可用，显示静态总览。选择角色后仍可下载 GLB。')
+      }
+      engine=gpu(gl)
+    }
+    const data=readModel(raw)
+    if(selected!==i)return
+    engine.load(data);scene=data
+    if(framing)redraw();else setView('full')
+    statusText.textContent=''
+  }catch(err){statusText.textContent=err.message}
+}
+people.forEach((p,i)=>{
+  const button=document.createElement('button'),image=new Image()
+  image.alt='';image.src='data:image/png;base64,'+portraits[i]
+  const text=document.createElement('span'),detail=document.createElement('span')
+  detail.textContent=p.id+'   /   '+p.track
+  text.textContent=p.name;text.append(detail);button.append(image,text)
+  button.onclick=()=>{location.hash=p.id}
+  $('list').append(button)
+})
+function zoom(next,x=0,y=0){
+  framing=null
+  const k=clamp(next,.65,4)/scale
+  const bias=innerWidth<=740 ? .08 : 0
+  px=x+(px-x)*k;py=y+bias+(py-bias-y)*k;scale*=k
+  redraw()
+}
+$('more').onclick=()=>zoom(scale*1.2)
+$('less').onclick=()=>zoom(scale/1.2)
+$('reset').onclick=canvas.ondblclick=reset
+for(const id of ['full','bust','head'])$(id).onclick=()=>setView(id)
+$('clay').onclick=()=>{clay=!clay;$('clay').setAttribute('aria-pressed',clay);redraw()}
+for(const b of $('angles').children)b.onclick=()=>{pitch=0;yaw=Number(b.dataset.angle)*Math.PI/180;redraw()}
+const points=new Map()
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}
+canvas.onlostpointercapture=e=>points.delete(e.pointerId)
+canvas.onpointermove=e=>{
+  const prev=points.get(e.pointerId)
+  if(!prev)return
+  points.set(e.pointerId,e)
+  const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY
+  if(points.size===2){
+    const other=[...points.values()].find(p=>p.pointerId!==e.pointerId)
+    const dist=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY)
+    zoom(scale*dist(e)/Math.max(1,dist(prev)))
+  }else if(e.shiftKey||e.buttons===4||(e.pointerType==='touch'&&scale>1.1)){
+    framing=null
+    px+=2*dx/canvas.clientWidth;py-=2*dy/canvas.clientHeight
+  }else{
+    yaw+=dx*.012;pitch=clamp(pitch+dy*.009,-1.25,1.25)
+  }
+  redraw()
+}
+canvas.onwheel=e=>{
+  e.preventDefault()
+  zoom(scale*Math.exp(-.001*e.deltaY),2*e.offsetX/canvas.clientWidth-1,1-2*e.offsetY/canvas.clientHeight)
+}
+window.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();location.hash=people[(selected+(e.key==='ArrowLeft'?-1:1)+people.length)%people.length].id
+  }
+  if(e.key==='Home')reset()
+}
+window.onhashchange=select
+new ResizeObserver(redraw).observe(canvas)
+select()
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+遗迹传说 · 3D 材质来源
+
+Poly Haven 提供下列 CC0 素材。授权说明见 https://polyhaven.com/license
+美术人员可在每个素材页面查看作者和许可。下载时保留网站原始文件名。
+diff 为颜色，nor_gl 为 OpenGL 法线，arm 通道依次存储环境遮蔽、粗糙度和金属度。
+场景使用 2K 颜色与法线和 1K ARM 贴图。装备保留原色，仅叠加 1K 法线及 ARM 细节。
+原始下载地址格式为 https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{分辨率}/{编号}/{文件名}
+
+https://polyhaven.com/a/aerial_beach_01
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/bark_willow_02
+https://polyhaven.com/a/brown_leather
+https://polyhaven.com/a/castle_wall_slates
+https://polyhaven.com/a/cobblestone_floor_03
+https://polyhaven.com/a/cobblestone_floor_08
+https://polyhaven.com/a/fabric_pattern_07
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/grass_path_2
+https://polyhaven.com/a/metal_plate
+https://polyhaven.com/a/old_planks_02
+https://polyhaven.com/a/rock_boulder_dry
+https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/a/rocky_terrain_03
+https://polyhaven.com/a/rocky_trail_02
+https://polyhaven.com/a/snow_02
+https://polyhaven.com/a/wood_table_001
+
+canopy.png 为本项目使用内置 imagegen 生成的透明枝叶图集，和上列扫描材质独立。
+四格依次为阔叶、云杉、蕨和白花灌木。由树枝、花丛与林地模型复用。

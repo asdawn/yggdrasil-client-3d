@@ -1,0 +1,6 @@
+next/client/3d/maps/*.json -text
+next/src/client/maps/*.txt -text
+next/src/client/settings/*.toml -text
+next/doc/careers/atlas.json -text
+next/src/godot/items_data.gd text eol=lf
+next/src/godot/world/map_view.gd text eol=lf

@@ -1,0 +1,1 @@
+{"FileVersion":3,"EngineAssociation":"5.5","Category":"Tests","Plugins":[{"Name":"PythonScriptPlugin","Enabled":true},{"Name":"GLTFExporter","Enabled":true},{"Name":"EditorScriptingUtilities","Enabled":true}]}

@@ -1,0 +1,21 @@
+{
+  "warrior": "res://../../models/field/warrior.glb",
+  "mage": "res://../../models/field/mage.glb",
+  "archer": "res://../../art/3d/archer_fantasy_field.glb",
+  "io": "res://../../models/field/io.glb",
+  "guard": "res://../../models/field/guard.glb",
+  "pit_warden": "res://../../models/field/pit_warden.glb",
+  "slinger": "res://../../models/field/slinger.glb",
+  "ice_sentry": "res://../../models/field/ice_sentry.glb",
+  "copper_sentry": "res://../../models/field/copper_sentry.glb",
+  "miller": "res://../../models/field/miller.glb",
+  "keeper": "res://../../models/field/keeper.glb",
+  "healer": "res://../../models/field/healer.glb",
+  "smith": "res://../../models/field/smith.glb",
+  "mason": "res://../../models/field/mason.glb",
+  "driver": "res://../../models/field/driver.glb",
+  "wolf": "res://../../models/field/wolf.glb",
+  "rat": "res://../../models/field/rat.glb",
+  "bull": "res://../../models/field/bull.glb",
+  "pup": "res://../../models/field/pup.glb"
+}
