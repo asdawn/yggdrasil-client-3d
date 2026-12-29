@@ -1,0 +1,13 @@
+GPU FD690  gl_compatibility
+20 instances   source   (1280, 720)   fps=351.4  median=2.77ms  p95=3.00ms  draws=1020.0  primitives=256720.0
+20 instances   LOD0   (1280, 720)   fps=121.7  median=8.23ms  p95=8.69ms  draws=20.0  primitives=1026880.0
+20 instances   LOD1   (1280, 720)   fps=414.5  median=2.39ms  p95=2.64ms  draws=20.0  primitives=256720.0
+20 instances   LOD2   (1280, 720)   fps=678.4  median=1.37ms  p95=1.65ms  draws=20.0  primitives=128360.0
+20 instances   LOD2   (1280, 720)   fps=712.5  median=1.37ms  p95=1.60ms  draws=20.0  primitives=128360.0
+20 instances   LOD1   (1280, 720)   fps=413.8  median=2.39ms  p95=2.62ms  draws=20.0  primitives=256720.0
+20 instances   LOD0   (1280, 720)   fps=121.7  median=8.17ms  p95=8.66ms  draws=20.0  primitives=1026880.0
+20 instances   source   (1280, 720)   fps=356.4  median=2.77ms  p95=2.99ms  draws=1020.0  primitives=256720.0
+20 instances   LOD1   (1280, 720)   fps=410.5  median=2.38ms  p95=2.63ms  draws=20.0  primitives=256720.0
+20 instances   source   (1280, 720)   fps=356.3  median=2.77ms  p95=3.00ms  draws=1020.0  primitives=256720.0
+20 instances   LOD2   (1280, 720)   fps=710.2  median=1.37ms  p95=1.61ms  draws=20.0  primitives=128360.0
+20 instances   LOD0   (1280, 720)   fps=121.8  median=8.20ms  p95=8.67ms  draws=20.0  primitives=1026880.0

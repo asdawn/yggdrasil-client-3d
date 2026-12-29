@@ -1,0 +1,6 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+LOD0  triangles=51344  vertices=31940  bind_error_m=0.00000098508394  bones=21  poses=7  invalid=0
+LOD1  triangles=12836  vertices=9819  bind_error_m=0.00000098508394  bones=21  poses=7  invalid=0
+LOD2  triangles=6418  vertices=5758  bind_error_m=0.00000098508394  bones=21  poses=7  invalid=0
+Checks failed: 0

@@ -1,0 +1,9 @@
+GPU FD690  gl_compatibility  (1280, 720)
+source   fps=51.4  median=19.16ms  p95=19.68ms  draws=904.0  primitives=1028625.0
+LOD0   fps=50.2  median=19.91ms  p95=20.30ms  draws=604.0  primitives=1259673.0
+LOD1   fps=53.4  median=18.73ms  p95=19.14ms  draws=604.0  primitives=1028625.0
+LOD2   fps=53.9  median=18.55ms  p95=19.04ms  draws=604.0  primitives=990117.0
+LOD2   fps=53.9  median=18.54ms  p95=19.03ms  draws=604.0  primitives=990117.0
+LOD1   fps=53.4  median=18.71ms  p95=19.13ms  draws=604.0  primitives=1028625.0
+LOD0   fps=50.3  median=19.90ms  p95=20.22ms  draws=604.0  primitives=1259673.0
+source   fps=52.1  median=19.22ms  p95=19.53ms  draws=904.0  primitives=1028625.0
