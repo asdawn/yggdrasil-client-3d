@@ -19,6 +19,11 @@ var leap_enabled := false
 var wind_enabled := false
 var slip_enabled := false
 var hero_step_enabled := false
+var hero_return_enabled := false
+var hero_parry_enabled := false
+var pin_cell := Vector2i(-1,-1)
+var pin_origin := 0
+var pin_until := 0
 var focus_enabled := false
 var combo_enabled := false
 var divine_enabled := false
@@ -67,6 +72,8 @@ func sync_skills(s,body: PackedByteArray) -> void:
 	wind_enabled = (steps&2)!=0
 	slip_enabled = (steps&16)!=0 and s.live_job==5 and (learned&4)!=0
 	hero_step_enabled = s.hero_step_enabled and s.live_job==90 and s.live_level>=20 and (learned&2)!=0
+	hero_return_enabled = s.hero_return_enabled and s.live_job==90 and s.live_level>=80 and (learned&16)!=0
+	hero_parry_enabled = s.hero_parry_enabled and s.live_job==90 and s.live_level>=30 and (learned&4)!=0
 	# Older gates also send 57 (zero). They cannot promise this bonus.
 	focus_enabled = (steps&4)!=0 and s.live_job==3 and s.live_level>=80 and (learned&16)!=0
 	combo_enabled = (steps&8)!=0 and s.live_job==5
@@ -197,6 +204,10 @@ func skill_notes(job: int,no: int) -> PackedStringArray:
 	var reach := str(int(distance)) if distance==floorf(distance) else String.num(distance,2)
 	if job==4 and divine_enabled:
 		return divine_notes(no,reach)
+	if job==90 and no==3 and hero_parry_enabled:
+		return PackedStringArray(["右键点敌 · 射程 %s 格"%reach,"野外命中后 0.5 秒内招架首次直击","只挡普通怪和精英，无法抵挡地面预警"])
+	if job==90 and no==5 and hero_return_enabled:
+		return PackedStringArray(["右键点敌 · 周身 %s 格，命中获得护盾"%reach,"野外点地穿步后，星钉保留 5 秒","右键点空地 · 回到星钉附近，最远 8 格","返程基础耗蓝 4.2%，不攻击、不加盾"])
 	if job==90 and no==2 and hero_step_enabled:
 		return PackedStringArray(["右键点敌 · 原地直线攻击 %s 格"%reach,"右键点空地 · 穿行至落点，最多击中 5 敌","落点需避开敌人和预警，不可穿墙","空穿消耗法力并冷却，不增加熟练度"])
 	if job==5 and no==3 and slip_enabled:
@@ -327,6 +338,7 @@ func cancel() -> void:
 	retry = 0
 
 func leave() -> void:
+	clear_pin()
 	cancel()
 	next_hit = 0
 	drops.clear()
@@ -513,6 +525,39 @@ func wind_bound(s) -> bool:
 func can_cross(id: int) -> bool:
 	return (id==503 and slip_enabled) or (id==9002 and hero_step_enabled)
 
+func clear_pin() -> void:
+	pin_cell=Vector2i(-1,-1)
+	pin_origin=0
+	pin_until=0
+
+# SCENE carries the original cell, not a guaranteed landing. The gate may
+# choose a nearby cell at windup. A replay cannot extend the same pin.
+func sync_pin(s,body: PackedByteArray) -> void:
+	var c=s.map_view
+	if (s.live_job!=90 or not s.hero_return_enabled or not s.move_origin or s.floor_id or c.maze_floor
+			or s._u32_of(body,1)!=s.live_scene or s._q_of(body,3)!=s.live_cid):
+		clear_pin()
+		return
+	var q:=Vector2i(s._u16_of(body,47),s._u16_of(body,48))
+	var ticks: int=s._u16_of(body,49)
+	var cell:=q/4
+	if (ticks<=2 or ticks>100 or q%4!=Vector2i(2,2) or cell.x>=c.w or cell.y>=c.h
+			or cell.x/192!=c.here.x/192):
+		clear_pin()
+		return
+	var until:=Time.get_ticks_msec()+ticks*50
+	pin_until=mini(pin_until,until) if pin_origin==s.move_origin and pin_cell==cell else until
+	pin_cell=cell
+	pin_origin=s.move_origin
+
+func pin_left(s) -> int:
+	if (not pin_origin or pin_origin!=s.move_origin or not hero_return_enabled or not s.hero_return_enabled
+			or s.live_job!=90 or s.live_level<80 or not (learned&16) or s.hp<=0
+			or s.floor_id or s.map_view.maze_floor or s.road.room):
+		return 0
+	var left:=pin_until-Time.get_ticks_msec()
+	return left if left>100 else 0
+
 func ground_skill(s) -> int:
 	if wind_bound(s):
 		return 304
@@ -520,6 +565,8 @@ func ground_skill(s) -> int:
 		return 503
 	if s.live_job==90 and bound==2 and hero_step_enabled and learned&2 and s.move_origin:
 		return 9002
+	if bound==5 and pin_left(s):
+		return 9005
 	return 0
 
 static func open_step(c,cell: Vector2i) -> bool:
@@ -558,8 +605,20 @@ func step_to_ground(s,cell: Vector2i) -> void:
 	if c._player_safe():
 		notice("离开安全区后可使用"+label)
 		return
-	var reach:=skill_reach(s.live_job,bound)
-	if s.floor_id or not step_clear(c,cell,reach):
+	if id==9005:
+		# Any empty terrain selects the return. Never send the cursor
+		# coordinate or apply the point-blank attack's reach or MP cost.
+		if not c.walkable(cell.x,cell.y):
+			notice("选择空地返回星钉")
+			return
+		if c.here==pin_cell:
+			notice("已经站在星钉上")
+			return
+		if cooldown_left():
+			notice("返身冷却中")
+			return
+		cell=pin_cell
+	elif s.floor_id or not step_clear(c,cell,skill_reach(s.live_job,bound)):
 		notice(step_error(s.live_job))
 		return
 	cancel()

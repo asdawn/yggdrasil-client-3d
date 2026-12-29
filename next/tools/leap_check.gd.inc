@@ -286,7 +286,7 @@ func check_focus_shot() -> void:
 	print("FOCUS SHOT PASS 224% / one shot / 188% / recharge / safe camp")
 	get_tree().quit()
 
-func check_slip(strike: bool,hero:=false) -> void:
+func check_slip(strike: bool,hero:=false,returning:=false) -> void:
 	var hud=game.journey.hud
 	var c=s.map_view
 	var slot:=2 if hero else 3
@@ -346,7 +346,51 @@ func check_slip(strike: bool,hero:=false) -> void:
 	else:
 		assert(hits.is_empty() and "穿行未命中" in s.swing_note)
 	print("HERO STEP PASS " if hero else "SLIP PASS ",name_," ",start," -> ",dest)
+	if returning:
+		await check_hero_return(start,dest)
+	elif hero:
+		assert(not f.pin_left(s) and not f.hero_return_enabled and not f.hero_parry_enabled)
 	get_tree().quit()
+
+func check_hero_return(pin: Vector2i,from_cell: Vector2i) -> void:
+	var f=s.field_mouse
+	var hud=game.journey.hud
+	var c=s.map_view
+	var before: int=s.move_origin
+	var seq: int=s.action_seq
+	var mastery: int=f.mastery[4]
+	assert(f.hero_return_enabled and f.hero_parry_enabled and f.pin_cell==pin)
+	assert(f.pin_left(s)>0 and f.pin_left(s)<=5000 and game.star_pin.visible)
+	assert(game.star_pin.position.distance_to(game.field_ground.world(Vector2(pin)+Vector2(.5,.5)))<.1)
+	click_control(hud.strip,hud.slots[5].get_center())
+	assert(f.ground_skill(s)==9005 and f.skill_reach(90,5)==2.5)
+	# The pointer is deliberately off the pin, beyond the attack radius.
+	var ground:=from_cell+Vector2i(3,0)
+	var point: Vector2=game.view.camera.unproject_position(game.field_ground.world(Vector2(ground)+Vector2(.5,.5)))
+	point_at(point)
+	if f.cooldown_left()>200:
+		click_point(point,true)
+		assert(s.action_seq==seq and f.pin_left(s)>0 and "冷却" in f.tip)
+	await wait_for(func():return not f.cooldown_left(),"穿步共享冷却结束")
+	assert(f.pin_left(s)>100 and s.action_seq==seq and game.actor_at(point).is_empty())
+	assert(not game.step_limit.visible and not game.step_guide.visible)
+	var casts: Array[PackedByteArray]=[]
+	s.field_action.connect(func(_eid,skill,_duration,body):
+		if skill==9005:
+			casts.append(body))
+	s._server_attack(0,9005,ground)
+	assert(s.action_seq==seq)
+	click_point(point,true)
+	assert(s.action_seq==seq+1)
+	await wait_for(func():return c.here==pin and s.move_origin!=before and f.cooldown_left()>0,"服务端确认返身")
+	assert(casts.size()==1 and s._u8_of(casts[0],23)==1 and s._u32_of(casts[0],4)==0)
+	assert(Vector2i(s._u16_of(casts[0],18),s._u16_of(casts[0],19))==pin*4+Vector2i(2,2))
+	await wait_for(func():return not game.leap.body and not game.star_pin.visible,"星钉已消耗")
+	assert(game.leap.skill_id==9005 and game.leap.landing==pin and "返身" in s.swing_note)
+	assert(f.mastery[4]==mastery and f.barrier==0 and not f.pin_left(s) and not f.ground_skill(s))
+	click_point(point,true)
+	assert(s.action_seq==seq+1)
+	print("HERO RETURN PASS ",from_cell," -> ",pin," attack range unchanged / no shield / no practice / single use")
 
 func check_windstep() -> void:
 	var hud=game.journey.hud

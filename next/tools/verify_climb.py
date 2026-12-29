@@ -187,11 +187,12 @@ def seed_role(db, mode):
             tpl, qty, bind, dur = [(2000011,2,1,0),(2000008,9,0,0)][i] if i<2 else (1001002,1,0,1000)
             db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,?,?,1,?,1,?,?,? FROM roster",
                        (820000+i,tpl,slot,bind,qty,dur,dur))
-    elif mode in ("--check-hero-step", "--check-hero-step-hit"):
-        spawn = (17,32) if mode == "--check-hero-step" else (404,32)
-        result = db.execute("UPDATE roster SET map_key='grassland',x=?,y=?,level=20,hp=9999 WHERE job=90",spawn)
+    elif mode in ("--check-hero-step", "--check-hero-step-hit", "--check-hero-return"):
+        spawn = (404,32) if mode == "--check-hero-step-hit" else (17,32)
+        level = 80 if mode == "--check-hero-return" else 20
+        result = db.execute("UPDATE roster SET map_key='grassland',x=?,y=?,level=?,hp=9999 WHERE job=90", (*spawn,level))
         if result.rowcount != 1:
-            raise RuntimeError("Expected one level 20 hero")
+            raise RuntimeError(f"Expected one level {level} hero")
     elif mode in ("--check-slip", "--check-slip-hit"):
         spawn = (20, 32) if mode == "--check-slip" else (26, 36)
         result = db.execute("UPDATE roster SET map_key='grassland',x=?,y=?,level=40,kit=5,hp=9999 WHERE job=5",spawn)
@@ -287,7 +288,7 @@ def check(mode="", shots=None):
         job = STARTER_JOBS[mode]
     elif mode == "--check-feather":
         job = 3
-    elif mode in ("--check-mentor-hero","--check-harmony-hero","--check-pattern-hero","--check-guard-exchange-hero","--check-hero-step","--check-hero-step-hit"):
+    elif mode in ("--check-mentor-hero","--check-harmony-hero","--check-pattern-hero","--check-guard-exchange-hero","--check-hero-step","--check-hero-step-hit","--check-hero-return"):
         job = 90
     elif mode in ("--check-harmony","--check-pattern","--check-offhand","--check-guard-exchange"):
         job = 1
@@ -299,6 +300,7 @@ def check(mode="", shots=None):
                 "--check-field-guard": "FIELD GUARD VAULT PASS",
                 "--check-weapon-wait": "WEAPON WAIT PASS",
                 "--check-guard-salvage": "GUARD POWDER PASS",
+                "--check-hero-return": "HERO RETURN PASS",
                 "--check-hero-step": "HERO STEP PASS empty", "--check-hero-step-hit": "HERO STEP PASS hit",
                 "--check-accessories": "ACCESSORIES PASS",
                 "--check-sales": "FIELD SALES PASS",
@@ -426,6 +428,7 @@ if __name__=="__main__":
     modes.add_argument("--check-feather", dest="mode", action="store_const", const="--check-feather", help="Craft two forest cloaks and verify material priority, fees and first-wear binding")
     modes.add_argument("--check-slip", dest="mode", action="store_const", const="--check-slip", help="Cross empty ground with Shadow Step without gaining points")
     modes.add_argument("--check-slip-hit", dest="mode", action="store_const", const="--check-slip-hit", help="Strike a wolf between the start and landing")
+    modes.add_argument("--check-hero-return", dest="mode", action="store_const", const="--check-hero-return", help="Use a level 80 hero's star pin and verify its removal")
     modes.add_argument("--check-hero-step", dest="mode", action="store_const", const="--check-hero-step", help="Cross empty ground diagonally with a level 20 hero")
     modes.add_argument("--check-hero-step-hit", dest="mode", action="store_const", const="--check-hero-step-hit", help="Hit a quarry lizard with the hero's ground step")
     modes.add_argument("--check-combo", dest="mode", action="store_const", const="--check-combo", help="Use smoke and a multi-hit skill to charge the assassin finisher against the ice queen")
@@ -439,7 +442,7 @@ if __name__=="__main__":
     visual_modes = ("--check-field-guard", "--check-rune-stacks", "--check-pattern", "--check-pattern-hero", "--check-divine", "--check-spine", "--check-slip", "--check-slip-hit", "--check-combo", "--check-bound-vault", "--check-harmony", "--check-harmony-hero",
                     "--check-boss", "--check-books", "--check-hazard", "--check-leap", "--check-meteor", "--check-guard-salvage",
                     "--check-guard-exchange", "--check-guard-exchange-hero",
-                    "--check-hero-step", "--check-hero-step-hit",
+                    "--check-hero-step", "--check-hero-step-hit", "--check-hero-return",
                     "--check-focus", "--check-guard", "--check-feather", "--check-offhand", "--check-accessories", "--check-sales", "--check-mentor", "--check-mentor-hero", "--check-windstep")
     if opts.shots and opts.mode not in visual_modes and opts.mode not in STARTER_JOBS:
         parser.error("--shots requires one of " + ", ".join(visual_modes))

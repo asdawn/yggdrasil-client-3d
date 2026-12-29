@@ -25,6 +25,7 @@ var leap := preload("res://assets/leap.gd").new()
 var step_limit: MeshInstance3D
 var step_guide: MeshInstance3D
 var step_kind:=0
+var star_pin: MeshInstance3D
 var map_name := ""
 var maze_floor := 0
 var gate_labels := {}
@@ -122,6 +123,8 @@ func show_world(enable: bool) -> void:
 	view.hud.get_parent().visible = active
 
 func clear_effects() -> void:
+	if is_instance_valid(star_pin):
+		star_pin.hide()
 	skill_motion_until=0
 	pending_area=Vector2i.ZERO
 	leap.clear(barriers)
@@ -279,6 +282,9 @@ func on_range_rejected(request: int) -> void:
 		leap.clear(barriers)
 		if shell.hp>0:
 			live_avatar().act("idle")
+			if leap.skill_id==9005:
+				shell.field_mouse.notice("返身落点失效，请检查星钉时间和附近道路")
+				return
 			var step_name: String="穿步" if leap.skill_id==9002 else ("错步" if leap.slip else "风之步")
 			shell.field_mouse.notice(step_name+"落点已失效，请重选空地" if leap.dash else "跃斩落点已失效，请重新选敌")
 
@@ -299,7 +305,7 @@ func on_action(eid: int, skill: int, windup: float, cast:=PackedByteArray()) -> 
 	if skill:
 		skill_motion_until=Time.get_ticks_msec()+ceili(windup*1000.)
 		pending_area=Vector2i.ZERO
-	var dodge:=skill in [304,503,9002] and eid==0
+	var dodge:=skill in [304,503,9002,9005] and eid==0
 	if (skill==103 or dodge) and leap.begin(self,cast,windup,dodge):
 		aim_valid=false
 		cast_path={}
@@ -644,9 +650,20 @@ func _process(delta: float) -> void:
 # occupants happen on the gate when the cast starts and when it lands.
 func update_step_limit(c) -> void:
 	var f=shell.field_mouse
+	# A pin remembers where the last step started, even while that
+	# skill is on cooldown. The gate alone chooses the return landing.
+	if f.pin_left(shell):
+		if not is_instance_valid(star_pin):
+			star_pin=Area.marker(.58,leap.PIN_COLOR)
+			view.add_child(star_pin)
+		star_pin.position=field_ground.world(Grid.center(f.pin_cell))+Vector3.UP*.058
+		star_pin.transparency=.05 if f.bound==5 else .30
+		star_pin.show()
+	elif is_instance_valid(star_pin):
+		star_pin.hide()
 	var id: int=f.ground_skill(shell)
 	var show_limit: bool=(
-		id!=0 and shell.hp>0 and not shell.floor_id and not leap.body and not c._player_safe()
+		id!=0 and id!=9005 and shell.hp>0 and not shell.floor_id and not leap.body and not c._player_safe()
 		and not f.cooldown_left() and shell.mp>=f.skill_cost[f.bound-1]
 		and not journey.hud.blocked and journey.hud.hovered.is_empty()
 		and journey.hud.get_rect().has_point(pointer) and not journey.hud.captures(pointer)

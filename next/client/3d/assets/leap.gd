@@ -17,9 +17,12 @@ var slip:=false
 var skill_id:=0
 const SLIP_COLOR:=Color("ff85b5")
 const HERO_COLOR:=Color("ffda88")
+const PIN_COLOR:=Color("93ebff")
 const HALF_WIDTH:=.65
 
 static func tint(id: int) -> Color:
+	if id==9005:
+		return PIN_COLOR
 	return HERO_COLOR if id==9002 else SLIP_COLOR
 
 # The local z axis runs from the current cell to the aimed cell. Only its
@@ -59,8 +62,10 @@ func begin(game,cast: PackedByteArray,seconds: float,dodge:=false) -> bool:
 	var s=game.shell
 	skill_id=s._u32_of(cast,5)
 	var crossing: bool=dodge and skill_id in [503,9002]
-	if crossing:
-		if not s.field_mouse.can_cross(skill_id) or not s.move_origin or s._u8_of(cast,23)!=1 or s._u32_of(cast,4)!=0:
+	var returning: bool=dodge and skill_id==9005
+	if crossing or returning:
+		var supported: bool=s.field_mouse.hero_return_enabled if returning else s.field_mouse.can_cross(skill_id)
+		if not supported or not s.move_origin or s._u8_of(cast,23)!=1 or s._u32_of(cast,4)!=0:
 			return false
 	elif cast.is_empty() or not (s.field_mouse.wind_enabled if dodge else s.field_mouse.leap_enabled):
 		return false
@@ -73,11 +78,11 @@ func begin(game,cast: PackedByteArray,seconds: float,dodge:=false) -> bool:
 	var radius: float=s._u16_of(cast,15)*.001
 	if (radius<=0. and not dodge) or not s.map_view.walkable(landing.x,landing.y):
 		return false
-	if crossing:
-		var reach: float=s.field_mouse.skill_reach(skill_id/100,skill_id%100)
+	if crossing or returning:
+		var reach: float=8.0 if returning else s.field_mouse.skill_reach(skill_id/100,skill_id%100)
 		if source.distance_squared_to(landing)>reach*reach or source!=s.map_view.here:
 			return false
-	slip=crossing
+	slip=crossing or returning
 	dash=dodge
 	request=s._u32_of(cast,2)
 	origin=s.move_origin
@@ -126,7 +131,7 @@ func advance(game,cell: Vector2i,revision: int,goal: Vector3,delta: float) -> bo
 		if dash and not Comfort.reduced:
 			var trace:=preload("res://assets/release.gd").new()
 			game.effects.add_child(trace)
-			trace.step_wake(start,goal,tint(skill_id) if slip else Color("99ffe6"),HALF_WIDTH if slip else .24)
+			trace.step_wake(start,goal,tint(skill_id) if slip else Color("99ffe6"),HALF_WIDTH if slip and skill_id!=9005 else .24)
 	flight+=delta
 	var progress:=minf(1.,flight/.165)
 	game.view.player.position=start.lerp(goal,progress) if not Comfort.reduced else goal

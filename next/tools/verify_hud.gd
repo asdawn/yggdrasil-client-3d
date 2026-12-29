@@ -1302,6 +1302,82 @@ func check_focus(shell) -> void:
 	f.sync_skills(shell,PackedByteArray())
 	print("FOCUS HUD PASS 0..3 / cap / level / skill / old gate / class / shield")
 
+func check_star_pin(shell) -> void:
+	var f=shell.field_mouse
+	var c=shell.map_view
+	var saved: Array=[shell.live_job,shell.live_level,f.learned,f.bound,shell.move_origin,shell.hp,
+			shell.hero_return_enabled,shell.hero_parry_enabled,c.w,c.h,c.here,c.maze_floor,shell.floor_id]
+	shell.live_job=90
+	shell.live_level=80
+	shell.hp=100
+	shell.move_origin=7
+	shell.floor_id=0
+	c.maze_floor=0
+	c.w=384
+	c.h=64
+	c.here=Vector2i(14,34)
+	f.bound=5
+	f.learned=31
+	var head: PackedByteArray=shell._u32(1,shell.live_scene)+shell._q(3,shell.live_cid)
+	var valid: PackedByteArray=head+shell._u16(47,70)+shell._u16(48,130)+shell._u16(49,100)
+	for state in [[false,80,31],[true,79,31],[true,80,15],[true,80,31]]:
+		shell.hero_return_enabled=state[0]
+		shell.hero_parry_enabled=state[0]
+		shell.live_level=state[1]
+		f.learned=state[2]
+		f.sync_skills(shell,PackedByteArray())
+		f.sync_pin(shell,valid)
+		var enabled: bool=state==[true,80,31]
+		assert(f.ground_skill(shell)==(9005 if enabled else 0))
+		assert(("星钉" in "".join(f.skill_notes(90,5)))==enabled)
+		assert(("招架" in "".join(f.skill_notes(90,3)))==bool(state[0]))
+	for no in [3,5]:
+		for line in f.skill_notes(90,no):
+			assert(shell.get_theme_default_font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=318)
+	assert(f.pin_cell==Vector2i(17,32))
+	shell.hp=0
+	assert(not f.pin_left(shell))
+	shell.hp=100
+	c.maze_floor=1
+	assert(not f.pin_left(shell))
+	c.maze_floor=0
+	f.pin_until=Time.get_ticks_msec()+600
+	f.sync_pin(shell,valid)
+	assert(f.pin_left(shell)<=600)
+	shell.move_origin+=1
+	assert(not f.pin_left(shell))
+	shell.move_origin-=1
+	f.pin_until=Time.get_ticks_msec()+100
+	assert(not f.ground_skill(shell))
+	for triple in [[0,130,80],[70,0,80],[70,130,0],[70,130,2],[70,130,101],[69,130,80],[770,130,80],[70,258,80]]:
+		f.clear_pin()
+		f.sync_pin(shell,valid)
+		assert(f.pin_left(shell))
+		var packet:=head.duplicate()
+		for i in 3:
+			if triple[i]:
+				packet.append_array(shell._u16(47+i,triple[i]))
+		f.sync_pin(shell,packet)
+		assert(not f.pin_left(shell) and f.pin_origin==0)
+	f.sync_pin(shell,valid)
+	f.leave()
+	assert(not f.pin_left(shell))
+	shell.live_job=saved[0]
+	shell.live_level=saved[1]
+	f.learned=saved[2]
+	f.bound=saved[3]
+	shell.move_origin=saved[4]
+	shell.hp=saved[5]
+	shell.hero_return_enabled=saved[6]
+	shell.hero_parry_enabled=saved[7]
+	c.w=saved[8]
+	c.h=saved[9]
+	c.here=saved[10]
+	c.maze_floor=saved[11]
+	shell.floor_id=saved[12]
+	f.sync_skills(shell,PackedByteArray())
+	print("STAR PIN PASS legacy / learned / level / expiry / zone / malformed / replay / leave")
+
 func check_ground_step(shell) -> void:
 	var f=shell.field_mouse
 	var saved: Array=[shell.live_job,f.learned,f.bound,shell.move_origin]
@@ -1341,6 +1417,7 @@ func check_ground_step(shell) -> void:
 	assert(not f.step_clear(field,Vector2i(24,32),f.skill_reach(90,2)))
 	for line in f.skill_notes(90,2):
 		assert(shell.get_theme_default_font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=318)
+	check_star_pin(shell)
 	shell.hero_step_enabled=hero_saved[0]
 	shell.live_level=hero_saved[1]
 	print("HERO STEP PASS level / learned / legacy / origin / diagonal / 3.8")

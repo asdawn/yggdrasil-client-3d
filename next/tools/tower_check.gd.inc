@@ -44,6 +44,9 @@
 	if "--check-slip" in OS.get_cmdline_user_args() or "--check-slip-hit" in OS.get_cmdline_user_args():
 		await check_slip("--check-slip-hit" in OS.get_cmdline_user_args())
 		return
+	if "--check-hero-return" in OS.get_cmdline_user_args():
+		await check_slip(false,true,true)
+		return
 	if "--check-hero-step" in OS.get_cmdline_user_args() or "--check-hero-step-hit" in OS.get_cmdline_user_args():
 		await check_slip("--check-hero-step-hit" in OS.get_cmdline_user_args(),true)
 		return

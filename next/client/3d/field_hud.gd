@@ -412,11 +412,15 @@ func skill(no: int,box: Rect2) -> void:
 	var p := box.position
 	rune(p+Vector2(25,25),id,tint if learned else DIM.darkened(.43))
 	var sub: String = f.requirement(s.live_job,no)
+	var pin_ms: int=f.pin_left(s) if id==9005 else 0
 	if learned:
 		sub = "法力 %d"%cost if cost else "点击绑定"
 		if s.mp<cost:
 			sub = "缺蓝 %d"%(cost-s.mp)
-			draw_rect(box.grow(-2),Color("45070d88"))
+			if not pin_ms:
+				draw_rect(box.grow(-2),Color("45070d88"))
+		if id==9005 and f.hero_return_enabled:
+			sub="点敌"+sub
 		if left>0:
 			recharge(box.get_center(),left,f.cooldown_ms)
 	elif hunt_hint(no):
@@ -447,6 +451,9 @@ func skill(no: int,box: Rect2) -> void:
 		draw_polyline(guard,PALE if f.sheath_ready() else DIM,1.25,true)
 		if f.sheath_ready():
 			jewel(mark,3,PALE)
+	if pin_ms:
+		draw_rect(Rect2(p+Vector2(1,34),Vector2(48,16)),Color("061724ed"))
+		text(p+Vector2(1,47),"星钉%.1f"%(ceilf(pin_ms/100.)*.1),12,Color("93ebff"),48,HORIZONTAL_ALIGNMENT_CENTER)
 	if over:
 		hovered_slot = no
 		var lines: PackedStringArray=f.skill_notes(s.live_job,no)
