@@ -1,0 +1,36 @@
+; Engine configuration file — Reliquia PC (Godot 4.4+)
+config_version=5
+
+[application]
+
+config/name="Reliquia PC"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.4")
+; P6 B0：icon.png 与 icon.ico 已重绘为日式动漫风（原由 tools/release/mkicon.py 生成，勿重跑覆盖；窗口图标用 icon.png，exe 图标用 icon.ico）。
+; 这里**不能写行内注释**：Godot 4.4.1 的 ConfigFile 不认 `#`，`key="v" # 说明` 会把紧跟其后的
+; 整个节（本例是 [audio]）一起吞掉，表现为设置静默失效——要注释就单独起一行用 `;`。
+config/icon="res://icon.png"
+
+[audio]
+
+buses/default_bus_layout="res://audio/bus_layout.tres"
+
+[display]
+
+; 设计画布 1280×720。底栏与右列由 main.gd _fit_design_canvas 从 960×540 落点平移。
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+; P6 C1-5：全局 Theme 只带 default_font（子集 Noto Sans CJK SC，见 assets/fonts/README.md）。
+; 不写这行，客户端就靠系统字体画中文——换台没中文字体的机器整套 UI 变豆腐块。
+; 判据与回归都在 server/internal/world/c15_font_test.go。
+theme/custom="res://assets/fonts/ui_theme.tres"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true

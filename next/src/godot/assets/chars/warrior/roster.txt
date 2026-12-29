@@ -1,0 +1,4 @@
+job=1
+look=1
+sex=1
+name=战士
