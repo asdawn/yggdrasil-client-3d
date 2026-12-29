@@ -913,6 +913,10 @@ func run() -> void:
 	view.visible=true
 	view.hud.get_parent().visible=false
 	view.camera.current=true
+	assert(not view.floor_node.mesh and view.props.is_empty())
+	assert(not view.grid.fixtures.is_empty() and view.climate.biome.is_empty())
+	var plaza_mesh: Mesh
+	var plaza_children:=0
 	var args=OS.get_cmdline_user_args()
 	var splash: String=ProjectSettings.get_setting("application/boot_splash/image")
 	assert(splash=="res://reliquia.png" and Image.load_from_file(splash)!=null)
@@ -934,6 +938,14 @@ func run() -> void:
 		c.open_at(name,Vector2i(p[0],p[1]))
 		view.climate.preview_hour=SUN_TESTS.get(tag,12.)
 		scene.transfer(c)
+		if name=="royalia":
+			assert(view.floor_node.mesh and view.props.size()==view.grid.fixtures.size())
+			if plaza_mesh:
+				assert(plaza_mesh==view.floor_node.mesh and plaza_children==view.scenery.get_child_count())
+			plaza_mesh=view.floor_node.mesh
+			plaza_children=view.scenery.get_child_count()
+		elif not plaza_mesh:
+			assert(not view.floor_node.mesh and view.props.is_empty())
 		if c.h==128:
 			var road: ShaderMaterial=view.climate.ground
 			assert(road.get_shader_parameter("lanes")==Vector2(32.5,95.5))
@@ -1040,14 +1052,32 @@ func run() -> void:
 			panel.free()
 			var boss := Node3D.new()
 			view.add_child(boss)
-			var slam := {"kind":"B","elite":true,"move":0,"wind":32,"after":0,"aim":Vector2i(21,32)}
+			var base_row := "42,20,32,500,1000,32,45,B,true,石牛"
+			var brute := {"x":20,"y":32,"kind":"B","elite":true,"wind":32,"hp":500,"max":1000}
+			var old_row := brute.merged(c.Tactics.decode(base_row.split(",")))
+			assert(not c.Tactics.has_mark(old_row))
+			assert(scene.effects.warning(boss,old_row)==0 and not boss.has_node("Tell"))
+			var origin := brute.merged(c.Tactics.decode((base_row+",0,0,0,0").split(",")))
+			assert(c.Tactics.has_mark(origin) and origin.aim==Vector2i.ZERO)
+			var slam := brute.merged(c.Tactics.decode((base_row+",0,21,32,0").split(",")))
+			assert(c.Tactics.has_mark(slam) and "锁定格" in c.Tactics.hint(slam,c.here))
+			assert(not c.Tactics.has_mark(slam.merged({"elite":false},true)))
+			assert(c.Tactics.slam_cells(c,slam)==[Vector2i(21,32)])
+			assert(not c.Tactics.clear_tile(c,Vector2i(191,32),Vector2i(192,32)))
+			var wall_index: int=32*c.w+22
+			var old_block: int=c.blocked[wall_index]
+			c.blocked[wall_index]=1
+			var clipped: Array=c.Tactics.slam_cells(c,slam.merged({"after":33},true))
+			c.blocked[wall_index]=old_block
+			assert(Vector2i(22,32) not in clipped and Vector2i(21,32) in clipped)
+			assert(Vector2i(22,32) in c.Tactics.slam_cells(c,slam.merged({"after":33},true)))
 			scene.effects.warning(boss,slam)
 			var tell=boss.get_node("Tell")
 			assert(tell.visible and tell.get_child_count()==6 and tell.get_child(1).visible)
 			for i in range(2,6):
 				assert(not tell.get_child(i).visible)
-			slam.after=33
-			slam.aim=Vector2i(22,31)
+			slam=brute.merged(c.Tactics.decode((base_row+",0,22,31,33,0").split(",")))
+			assert(c.Tactics.has_mark(slam) and "十字" in c.Tactics.hint(slam,c.here))
 			scene.effects.warning(boss,slam)
 			var cross=[Vector3.ZERO,Vector3.LEFT,Vector3.RIGHT,Vector3.BACK,Vector3.FORWARD]
 			for i in range(1,6):
@@ -1056,7 +1086,12 @@ func run() -> void:
 				assert(tile.global_position.is_equal_approx(Vector3(22.5,.08,-31.5)+tile.position))
 				cross.erase(tile.position)
 			assert(cross.is_empty())
+			scene.effects.warning(boss,old_row)
+			assert(not tell.visible)
+			scene.effects.warning(boss,slam)
+			assert(tell.visible)
 			slam.wind=0
+			assert(not c.Tactics.has_mark(slam))
 			scene.effects.warning(boss,slam)
 			assert(not tell.visible)
 			boss.free()

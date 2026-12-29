@@ -485,7 +485,8 @@ func check_shopping(ui) -> void:
 	await wait_for(func():return ui.mode=="talk" and ui.options.has("商店"),"回城拜访药商")
 	ui.options["商店"].pressed.emit()
 	var money: int = s.coins
-	await click_button("购买    小生命药")
+	var count_before := stock(2100001)
+	await click_button("购买    小生命药\n随身 %d 瓶"%count_before)
 	await wait_for(func():return s.quote_id>0 and not s.trade_button.disabled,"取得药品报价")
 	assert(s.quote_total==100 and s.coins==money)
 	assert("100 AQUA" in s.trade_button.text and "100 AQUA" in s.trade_label.text)
@@ -497,6 +498,7 @@ func check_shopping(ui) -> void:
 	await shot("shop")
 	await click_button(s.trade_button.text)
 	await wait_for(func():return s.coins==money-100 and not s.trade_kind,"按报价成交一次")
+	assert(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].text.ends_with("随身 %d 瓶"%(count_before+1)))
 	ui.close()
 
 func click_control(grid: Control,point: Vector2,right := false) -> void:
@@ -1182,6 +1184,7 @@ func run(host) -> void:
 	s.roster_list.select(0)
 	gate.submit()
 	await wait_for(func():return game.active and game.map_name==town and s.live_job==job and not s.collecting_people,"进入 "+town)
+	assert((game.view.floor_node.mesh!=null)==(town=="royalia"))
 	assert(s.live_sex==gate.RoleArt.sex_of(card))
 	if sized:
 		await check_satchel()

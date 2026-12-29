@@ -13,6 +13,7 @@ var starter := ""
 var stance
 var lord := ""
 var gripping := false
+var fitted_sword := false
 var supporting := false
 var state := "idle"
 var moving := false
@@ -309,6 +310,9 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 		else:
 			sentry_reach=Vector3(-.075,-.367,.385-.052*step).lerp(Vector3(-.225,-.508,.409),raise)
 			sentry_reach=sentry_reach.lerp(Vector3(-.137,-.288,.348),slash)
+	# The fitted sword is steeper than the legacy prop. Roll the forearm
+	# into the cut before the slash reaches the server's release phase.
+	var blade_turn := smoothstep(.20,LOOSE,phase)*(1.-smoothstep(.66,1.,phase)) if fitted_sword and swing else 0.
 	var stride_scale := .29 if role=="lastiara" or lord=="ice_queen" else 1.0
 	var apron:=socket.has("Apron_L")
 	var robe:=socket.has("Overskirt")
@@ -404,6 +408,19 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 				turn.x = .045*sin(clock*3.0+side)+.23*gait+.08*step+.11*raise
 				if role=="lastiara" and key in ["Train","Hem"]:
 					turn.x = -.04*gait-.02*absf(step)
+		if fitted_sword:
+			match key:
+				"Arm_R":
+					# Leave space for the sleeve on the return past the belt.
+					turn.z -= .18*blade_turn
+					turn.x += (.24 if state=="skill" else .04)*raise
+				"Elbow_R":
+					turn.x += (.10 if state=="skill" else .04)*slash
+					turn.y += .54*blade_turn
+				"Hand_R":
+					# Lift the point when the right hand swings back at speed.
+					turn.x += .035*slash-.12*maxf(0.,step)*gait
+					turn.y += (.34 if state=="skill" else .43)*blade_turn
 		if supporting and starter in ["paladin","swordswoman"]:
 			# The shield has a vertical grip. Lead the swing with the elbow,
 			# and leave the wrist enough range to keep the guard facing out.

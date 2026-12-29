@@ -9,6 +9,7 @@ var focus: Node3D
 var edged: Array[MeshInstance3D]=[]
 var outline := ShaderMaterial.new()
 const Comfort=preload("res://ui/comfort.gd")
+const Tactics=preload("res://view/field_tactics.gd")
 
 func highlight(actor: Node3D) -> void:
 	if is_instance_valid(focus) and actor==focus:
@@ -263,7 +264,7 @@ func make_warning(actor: Node3D,move: int,cross: bool) -> Node3D:
 # marked world-boss tile. Any player can enter the attack after it locks.
 func warning(actor: Node3D,m: Dictionary,field=null,viewer:=Vector3.INF) -> int:
 	var tell := actor.get_node_or_null("Tell") as Node3D
-	var slam: bool = m.move==0 and m.elite and m.kind=="B"
+	var slam := Tactics.slam(m)
 	var stage := Mark.IMPACT
 	var span := 1
 	if m.move==6:
@@ -325,7 +326,7 @@ func warning(actor: Node3D,m: Dictionary,field=null,viewer:=Vector3.INF) -> int:
 		tile.visible=i==1 or m.move==2 or m.after>0
 		if wild and tile.visible:
 			var cell := center+Vector2i(roundi(tile.position.x),-roundi(tile.position.z))
-			tile.visible=floori(cell.x/192.)==floori(m.x/192.) and field.field_mouse.clear_shot(field,Vector2i(m.x,m.y),cell)
+			tile.visible=Tactics.clear_tile(field,Vector2i(m.x,m.y),cell)
 			if tile.visible and field.here==cell and not field._player_safe():
 				danger=duration
 	if wild:

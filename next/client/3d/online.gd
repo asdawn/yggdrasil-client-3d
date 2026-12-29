@@ -63,6 +63,7 @@ func _ready() -> void:
 	shell = load("res://scenes/Main.tscn").instantiate()
 	add_child(shell)
 	shell.map_view.encounters = JSON.parse_string(FileAccess.get_file_as_string("res://maps/encounters.json"))
+	view.defer_city = true
 	add_child(view)
 	add_child(effects)
 	for boss in shell.map_view.encounters.bosses:
@@ -384,6 +385,7 @@ func transfer(c) -> void:
 	if field.visible:
 		Region.build(self,c)
 	else:
+		view.prepare_city()
 		view.climate.change("royalia",0,view.mat,view.gardens.mat)
 	Region.exits(self,c)
 	view.grid.pos = Grid.center(c.here)

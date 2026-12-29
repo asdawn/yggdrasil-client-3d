@@ -1004,7 +1004,7 @@ func _draw() -> void:
 		if follow_server:
 			if target_eid == m.eid:
 				draw_arc(mob_p + Vector2(k * 0.5, k * 0.7), k * 0.65, 0, TAU, 28, Color("ffd661"), 2)
-			if int(m.wind) > 0:
+			if int(m.wind) > 0 and not Tactics.slam(m):
 				_stamp("art/mark/telegraph.png", view.design_of(Vector2(mob_x,mob_y+1),cam), k)
 		elif adx * 1000 * adx * 1000 + ady * 1000 * ady * 1000 <= reach * reach:
 			_stamp("art/mark/telegraph.png", mob_p, k)

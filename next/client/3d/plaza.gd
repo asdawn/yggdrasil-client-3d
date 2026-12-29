@@ -12,6 +12,7 @@ const OBJECTIVES := ["查看委托看板", "把信交给伊娥", "回看板登�
 var grid := Grid.new()
 var editor
 var props := {}
+var defer_city := false
 var scenery := Node3D.new()
 var floor_node := MeshInstance3D.new()
 var terrain_path := "res://maps/royalia.json"
@@ -32,20 +33,12 @@ var sun := DirectionalLight3D.new()
 var gardens := preload("res://assets/groundcover.gd").new()
 var climate := preload("res://assets/climate.gd").new()
 
-func _ready() -> void:
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--terrain="):
-			terrain_path = arg.trim_prefix("--terrain=")
-	if not grid.load_map(terrain_path):
-		push_error("王都地图读取失败，请从仓库中的 next/client/3d 启动")
-		get_tree().quit(1)
+# The online client also hosts the entrance, the other two cities and all
+# hunting grounds. Only a transfer into Royalia needs its 3D fixtures.
+func prepare_city() -> void:
+	if floor_node.mesh:
 		return
 	floor_node.mesh = grid.terrain.mesh()
-	mat.shader = preload("res://paving.gdshader")
-	floor_node.material_override = mat
-	add_child(scenery)
-	scenery.add_child(floor_node)
-	floor_node.layers=climate.NO_REFLECTION
 	gardens.init(scenery,grid.terrain,"royalia")
 	var sign_font:=SystemFont.new()
 	sign_font.font_names=["Noto Sans CJK SC","Microsoft YaHei","PingFang SC"]
@@ -55,11 +48,8 @@ func _ready() -> void:
 		props[cell] = root
 		root.position = grid.world(Grid.center(cell))
 		var key: String = library.ROLES.get(cell, grid.fixtures[cell][0])
-		var prop := library.make(key,grid.fixtures[cell])
-		if gardens.fixture(key,cell,root.position):
-			prop.free()
-		else:
-			root.add_child(prop)
+		if not gardens.fixture(key,cell,root.position):
+			root.add_child(library.make(key,grid.fixtures[cell]))
 		# Both forge roofs cover the duplicate fixture label. The adjacent
 		# smith is the interaction target and retains his own nameplate.
 		if key!="forge" and library.catalog.get(key,{}).has("name"):
@@ -70,6 +60,22 @@ func _ready() -> void:
 	preload("res://assets/rampart.gd").new().build(grid,gardens,floor_node)
 	gardens.finish()
 	gardens.shade(mat)
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--terrain="):
+			terrain_path = arg.trim_prefix("--terrain=")
+	if not grid.load_map(terrain_path):
+		push_error("王都地图读取失败，请从仓库中的 next/client/3d 启动")
+		get_tree().quit(1)
+		return
+	mat.shader = preload("res://paving.gdshader")
+	floor_node.material_override = mat
+	add_child(scenery)
+	scenery.add_child(floor_node)
+	floor_node.layers=climate.NO_REFLECTION
+	if not defer_city:
+		prepare_city()
 	add_child(player)
 	preview(0)
 	add_child(marker)
@@ -89,7 +95,8 @@ func _ready() -> void:
 	camera.environment = env
 	add_child(climate)
 	climate.setup(self)
-	climate.change("royalia",0,mat,gardens.mat)
+	if not defer_city:
+		climate.change("royalia",0,mat,gardens.mat)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	for label in [hud, prompt]:

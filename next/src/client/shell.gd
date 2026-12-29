@@ -1186,6 +1186,8 @@ func _select_slot(item: Dictionary) -> void:
 func _sync_bag() -> void:
 	if collecting_people:
 		return
+	if is_instance_valid(trade_button):
+		Pages.paint_potion_stock(trade_button.get_parent(),cells)
 	if sized_bag:
 		var candidate:=PackGrid.new()
 		if not candidate.read_anchors(cells,Satchel.template,map_view.journal.rev):

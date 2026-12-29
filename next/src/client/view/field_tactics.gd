@@ -13,7 +13,8 @@ const ADVICE := ["","避开咬击格，别让两狼前后夹攻","落石砸两�
 
 static func decode(v: PackedStringArray) -> Dictionary:
 	if v.size()==10:
-		return {"move":0,"aim":Vector2i.ZERO,"after":0}
+		# A legacy row has no target. (0,0) itself can be a valid lock.
+		return {"move":0,"aim":Vector2i.ZERO,"after":0,"has_aim":false}
 	if v.size()==15:
 		if not v[14].is_valid_int() or int(v[14])<0 or int(v[14])>255:
 			return {}
@@ -37,15 +38,34 @@ static func tile(c,center: Vector2,radius: int,color: Color) -> void:
 		c.draw_line(rect.position,rect.end,Color.WHITE,3)
 		c.draw_line(center+Vector2(half.x,-half.y),center+Vector2(-half.x,half.y),Color.WHITE,3)
 
+static func slam(m: Dictionary) -> bool:
+	return m.get("move",-1)==0 and m.wind>0 and m.kind=="B" and m.elite and m.get("has_aim",true)
+
+static func has_mark(m: Dictionary) -> bool:
+	return m.get("move",0)!=0 or slam(m)
+
+static func clear_tile(c,source: Vector2i,cell: Vector2i) -> bool:
+	return floori(cell.x/192.)==floori(source.x/192.) and c.field_mouse.clear_shot(c,source,cell)
+
+static func slam_cells(c,m: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var source := Vector2i(m.x,m.y)
+	for delta in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var cell: Vector2i = m.aim+delta
+		if clear_tile(c,source,cell):
+			cells.append(cell)
+		if m.after==0:
+			break
+	return cells
+
 static func mark(c,m: Dictionary,cam: Vector2) -> void:
+	if slam(m):
+		for cell in slam_cells(c,m):
+			tile(c,View.design_of(Vector2(cell)+Vector2(0.5,0.5),cam),0,WARN)
+		return
 	var at := View.design_of(Vector2(m.x+0.5,m.y+0.5),cam)
 	var aim := View.design_of(Vector2(m.aim)+Vector2(0.5,0.5),cam)
 	var active: bool = m.wind>0
-	if m.move==0 and m.kind=="B" and m.elite and active:
-		tile(c,aim,0,WARN)
-		if m.after>0:
-			for delta in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-				tile(c,aim+delta*View.K,0,WARN)
 	match m.move:
 		1:
 			if active:
@@ -122,6 +142,8 @@ static func mark(c,m: Dictionary,cam: Vector2) -> void:
 		c.draw_arc(at,39,0,TAU,32,SAFE,4)
 
 static func hint(m: Dictionary, here: Vector2i) -> String:
+	if slam(m):
+		return "十字重击 · 从中心向斜角闪避" if m.after>0 else "重击 · 离开锁定格"
 	if m.move==1 and m.after>0:
 		if m.elite:
 			return "头狼扑空 · 绿环内反击伤害翻倍"
@@ -140,7 +162,7 @@ static func draw(c) -> void:
 	var best := -1000
 	var focus := {}
 	for m in c.mobs:
-		if not m.get("move",0):
+		if not has_mark(m):
 			continue
 		var d := maxi(absi(m.x-c.here.x),absi(m.y-c.here.y))
 		if d>15:

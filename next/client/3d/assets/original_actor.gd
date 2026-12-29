@@ -4,6 +4,8 @@ extends Node3D
 signal released(skill: int)
 const Bow = preload("res://assets/ranger_bow.gd")
 var armour := preload("res://assets/armour.gd").new()
+var landing
+var footing
 var moving := false
 var running := false
 var skeleton: Skeleton3D
@@ -61,6 +63,15 @@ func setup(visual: Node3D, role: String) -> bool:
 			main_hand = part
 		elif role=="lastiara" and part.name=="Costume":
 			fixed_armour = part
+	if role=="lastiara" and main_hand and main_hand.name=="Longsword":
+		motion.fitted_sword=not sword_axis(false).is_zero_approx()
+		if motion.fitted_sword:
+			var fall = preload("res://assets/lastiara_fall.gd").new()
+			if fall.bind(visual,skeleton):
+				landing = fall
+				var boots = preload("res://assets/lastiara_boots.gd").new()
+				if fall.face and boots.bind(fall.face,motion):
+					footing = boots
 	armour.split_skirt=stock.has(6)
 	if motion.socket.has("BowGrip"):
 		setup_string(visual)
@@ -114,8 +125,8 @@ func weapon_mesh() -> MeshInstance3D:
 
 # A sword may carry its rest-space direction from the hand to the tip.
 # Resizing along a different axis bends the blade away from the guard.
-func sword_axis() -> Vector3:
-	var standard:=Vector3(-.42,-.57,.74).normalized()
+func sword_axis(use_default:=true) -> Vector3:
+	var standard:=Vector3(-.42,-.57,.74).normalized() if use_default else Vector3.ZERO
 	var extra: Variant=main_hand.get_meta("extras",{})
 	if not extra is Dictionary or not extra.get("blade_axis") is Array:
 		return standard
@@ -249,7 +260,12 @@ func _process(delta: float) -> void:
 	motion.running = running
 	motion.advance(delta)
 	# Traversal changes each frame, after setup. Update the rig before its gear.
-	motion.pose(skeleton,get_meta("vault",0.),get_meta("brace",0.))
+	var vault: float = get_meta("vault",0.)
+	var brace: float = get_meta("brace",0.)
+	if not landing or not landing.pose(self,delta,vault,brace):
+		motion.pose(skeleton,vault,brace)
+	if footing:
+		footing.apply(skeleton,motion,maxf(vault,brace),landing.amount)
 	armour.update(motion)
 	draw_string()
 	if motion.release_now:

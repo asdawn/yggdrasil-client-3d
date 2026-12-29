@@ -249,6 +249,20 @@ func check_field_sales() -> void:
 	s._push_panel("商店")
 	s._push_panel("背包")
 	await get_tree().process_frame
+	var goods=s.trade_button.get_parent()
+	var tiles: Dictionary=goods.get_meta("potion_tiles")
+	assert(tiles.size()==6 and tiles[2100001].text.ends_with("随身 4 瓶"))
+	assert(tiles[2100002].text.ends_with("随身 0 瓶") and tiles[2100003].text.ends_with("随身 99 瓶"))
+	assert("含绑定 99 瓶" in tiles[2100003].tooltip_text and "含绑定 0 瓶" in tiles[2100001].tooltip_text)
+	for tile in tiles.values():
+		assert(tile.size.y<68 and tile.size.x<=330,"购药格尺寸 %s，面板 %s"%[tile.size,goods.size])
+	var extra: Array=[{"box":1,"tpl":2100001,"qty":99,"bound":1},{"box":1,"tpl":2100001,"qty":5}]
+	for box in [3,11,12]:
+		extra.append({"box":box,"tpl":2100001,"qty":10})
+	s.Pages.paint_potion_stock(goods,s.cells+extra)
+	assert("随身 108 瓶，含绑定 99 瓶" in tiles[2100001].tooltip_text)
+	s._sync_bag()
+	assert(tiles[2100001].text.ends_with("随身 4 瓶"))
 	var bag=s.satchel
 	var piece: Dictionary=bag.items[20]
 	assert(bag.trading() and not bag.rack.visible and not bag.command(bag.items[1])[1])
@@ -305,6 +319,16 @@ func check_field_sales() -> void:
 	click_control(s.trade_button,s.trade_button.size*.5)
 	await wait_for(func():return not s.trade_kind and s.coins==coins+902 and not s.collecting_people and bag.items[22].qty==2,"药品原堆余两瓶")
 	assert(bag.items[23].iid==813003 and bag.items[1].qty==99 and bag.items[1].bound)
+	tiles=s.trade_button.get_parent().get_meta("potion_tiles")
+	assert(tiles[2100001].text.ends_with("随身 2 瓶") and tiles[2100003].text.ends_with("随身 99 瓶"))
+	await get_tree().process_frame
+	await shot("potion-stock")
+	click_control(tiles[2100001],tiles[2100001].size*.5)
+	await wait_for(func():return s.quote_id and s.quote_total==100 and s.trade_qty==1,"按随身数量选购小生命药")
+	assert(tiles[2100001].text.ends_with("随身 2 瓶") and s.coins==coins+902)
+	click_control(s.trade_button,s.trade_button.size*.5)
+	await wait_for(func():return not s.trade_kind and s.coins==coins+802 and not s.collecting_people,"买回一瓶药")
+	assert(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].text.ends_with("随身 3 瓶"))
 
 func check_accessories() -> void:
 	await wait_for(func():return game.active and game.map_name=="arcana" and not s.collecting_people and s.max_hp>0,"法师回城")

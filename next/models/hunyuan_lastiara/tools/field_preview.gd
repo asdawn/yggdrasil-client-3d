@@ -25,6 +25,11 @@ var course := -1.  # Completed cycles, negative for stationary previews.
 var course_clear := true
 
 
+func silence(node: Node) -> void:
+    if node.get_script() == preload("res://soundscape.gd"):
+        node.playback_enabled = false
+
+
 func start() -> void:
     var args := OS.get_cmdline_user_args()
     if args.size() < 2:
@@ -34,7 +39,11 @@ func start() -> void:
     # client simulation, polling, login, controller or gameplay input.
     var scene := load("res://online.tscn").instantiate() as Node
     scene.process_mode = Node.PROCESS_MODE_DISABLED
+    # AudioDriver Dummy only mutes the device. Disable track loading too,
+    # before the map view selects its first track in _ready().
+    node_added.connect(silence)
     root.add_child(scene)
+    node_added.disconnect(silence)
     scene.shell.hide()
     view = scene.view
     view.visible = true

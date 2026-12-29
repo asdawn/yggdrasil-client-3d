@@ -262,9 +262,8 @@ static func dispatch(s,a: Array) -> void:
 
 const Loot = preload("res://view/loot.gd")
 
-static func product(sheet, title: String, y: int, tpl: int, action: Callable, enabled:=true) -> void:
+static func product(sheet, title: String, y: int, tpl: int, action: Callable, enabled:=true) -> Button:
 	var tile := button(sheet,title,y,action,enabled)
-	tile.size.y = 62
 	if Bag.group(tpl) and title.begins_with("购买"):
 		tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tile.tooltip_text = Bag.potion_hint(tpl)
@@ -283,12 +282,31 @@ static func product(sheet, title: String, y: int, tpl: int, action: Callable, en
 		art = AtlasTexture.new()
 		art.atlas = Loot.Plates.get_tex("art/icon/treasures.png")
 		art.region = Loot.REGIONS[Loot.kind(tpl,Bag.template(tpl))]
-	tile.icon = art
 	tile.expand_icon = true
 	tile.add_theme_constant_override("icon_max_width",52)
 	tile.add_theme_constant_override("h_separation",14)
+	tile.icon = art
+	tile.size.y = 62
 	tile.add_theme_color_override("font_color",Color("90dfc5") if title.begins_with("出售") else Color("f8d294"))
 	sheet.custom_minimum_size.y = maxi(sheet.custom_minimum_size.y,y+74)
+	return tile
+
+static func paint_potion_stock(sheet: Control,rows: Array) -> void:
+	if not sheet.has_meta("potion_tiles"):
+		return
+	var tiles: Dictionary = sheet.get_meta("potion_tiles")
+	var counts := {}
+	for row in rows:
+		if row.box!=Bag.BAG or not tiles.has(row.tpl):
+			continue
+		var qty: int = row.get("qty",1)
+		var count: Vector2i = counts.get(row.tpl,Vector2i.ZERO)
+		counts[row.tpl] = count + Vector2i(qty,qty if row.get("bound",0) else 0)
+	for tpl in tiles:
+		var tile: Button = tiles[tpl]
+		var stock: Vector2i = counts.get(tpl,Vector2i.ZERO)
+		tile.text = "购买    %s\n随身 %d 瓶"%[Bag.template(tpl).name,stock.x]
+		tile.tooltip_text = Bag.potion_hint(tpl)+"\n随身 %d 瓶，含绑定 %d 瓶。"%[stock.x,stock.y]
 
 static func shop(s,sheet,text,smith: bool) -> void:
 	s.quote_id = 0
@@ -355,10 +373,14 @@ static func shop(s,sheet,text,smith: bool) -> void:
 			product(sheet,title,y,h.tpl,s._server_price.bind(3,h.iid,name_),h.dur<h.max_dur)
 			y += 68
 		return
+	var tiles := {}
 	for tpl in [2100001,2100011,2100002,2100012,2100003,2100013]:
 		var name_: String = Bag.template(tpl).name
-		product(sheet,"购买    "+name_,y,tpl,s._server_price.bind(1,tpl,name_))
+		tiles[tpl] = product(sheet,"购买    "+name_,y,tpl,s._server_price.bind(1,tpl,name_))
 		y += 68
+	sheet.set_meta("potion_tiles",tiles)
+	if not s.collecting_people:
+		paint_potion_stock(sheet,s.cells)
 	if s.mentor_enabled and s.map_view.map_key=="royalia":
 		product(sheet,"逆衡露水  ·  导师重配  ·  角色绑定",y,2000050,s._server_price.bind(1,2000050,"逆衡露水"))
 		y+=68
