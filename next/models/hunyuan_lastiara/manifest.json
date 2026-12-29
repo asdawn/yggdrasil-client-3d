@@ -1,0 +1,1402 @@
+{
+  "schema": 1,
+  "asset_set": "hunyuan_lastiara",
+  "repository": "yggdrasil-client-3d",
+  "generated_at": "2026-12-28T18:15:56+0800",
+  "provider": {
+    "name": "Tencent TokenHub Hunyuan 3D",
+    "endpoint": "https://tokenhub.tencentmaas.com",
+    "submit_path": "/v1/api/3d/submit",
+    "query_path": "/v1/api/3d/query",
+    "paid_or_subscription_enabled": false,
+    "billing": "free trial credits only"
+  },
+  "input": {
+    "file": "input/lastiara_front_ref.png",
+    "width": 580,
+    "height": 1024,
+    "source": "next/doc/art/legends/draft-3d/16.png",
+    "source_crop_box_ltrb": [
+      80,
+      0,
+      660,
+      1024
+    ],
+    "source_size": [
+      1536,
+      1024
+    ],
+    "sha256": "3c31162364febd912609038123700371e81e06aaea5572fa595d39877405baf2",
+    "bytes": 787219,
+    "note": "left front full-body figure cropped from the two-view draft; background pixels (182,171,168) removed by crop only"
+  },
+  "coordinate_system": {
+    "handedness": "right-handed",
+    "up": "+Y",
+    "front": "+Z",
+    "origin": "horizontally centered, lowest point Y=0 (Hunyuan default); not yet normalized to project 1.747 m target",
+    "base_height_m": 1.026,
+    "game_height_m": 1.025,
+    "rig_from_fbx_height_m": 2.002
+  },
+  "assets": {
+    "base_highpoly": {
+      "files": [
+        "stages/base/lastiara_base_3_6.glb",
+        "stages/base/lastiara_base_3_6_obj.zip"
+      ],
+      "triangles": 496700,
+      "vertices": 286433,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "textures": 3,
+      "pbr_resolution": 4096,
+      "generator": "hy-3d-3.6",
+      "generate_type": "Normal",
+      "enable_pbr": true,
+      "tex_res": "4k",
+      "tex_fmt": "jpeg"
+    },
+    "lowpoly": {
+      "files": [
+        "stages/lowpoly/lastiara_lowpoly_polygen.{glb,fbx,obj}",
+        "stages/lowpoly/lastiara_lowpoly_polygen_18k.{glb,fbx,obj}"
+      ],
+      "selected_request_num_of_faces": 18000,
+      "selected_actual_triangles": 23108,
+      "selected_vertices": 25015,
+      "first_request_num_of_faces": 27000,
+      "first_actual_triangles": 36062,
+      "generator": "hy-3d-polygen-mesh-3.0",
+      "polygon_type": "triangle",
+      "disable_normalization": false,
+      "note": "first 27k request overshot the 30k UV4 limit; 18k request was selected for UV/texturing"
+    },
+    "uv_unwrap": {
+      "files": [
+        "stages/uv/lastiara_lowpoly_uv4.obj",
+        "stages/uv/lastiara_lowpoly_uv4.fbx",
+        "stages/uv/lastiara_lowpoly_uv4_from_fbx.glb",
+        "stages/uv/lastiara_lowpoly_uv4_quads_summary.json"
+      ],
+      "generator": "hy-3d-uv-4.0",
+      "triangles": 23089,
+      "vertices": 11653,
+      "uv_vertices": 17634,
+      "normals": 11648,
+      "parts": 45,
+      "materials": 0,
+      "note": "UV4 returned 45 part objects; texture API keep_uv=true requires single mesh/material, so final texturing used keep_uv=false"
+    },
+    "game_textured": {
+      "files": [
+        "stages/game/lastiara_game_texture3_6.glb",
+        "stages/game/lastiara_game_texture3_6_obj.obj",
+        "stages/game/lastiara_game_texture3_6.mtl",
+        "stages/game/lastiara_game_texture3_6_bundle.zip"
+      ],
+      "generator": "hy-3d-texture-3.6",
+      "triangles": 23089,
+      "vertices": 17634,
+      "mesh_nodes": 45,
+      "surfaces": 45,
+      "materials": 1,
+      "textures": 3,
+      "pbr_resolution": 4096,
+      "keep_uv": false,
+      "enable_pbr": true,
+      "bbox_min": [
+        -0.434981,
+        0.0,
+        -0.178725
+      ],
+      "bbox_max": [
+        0.222943,
+        1.024925,
+        0.220377
+      ],
+      "godot_load_check": "PASS: 45 mesh instances / 45 surfaces / 23089 triangles / 1 material"
+    },
+    "rig_and_animations": {
+      "files": [
+        "stages/rig/lastiara_rig_<action>.fbx",
+        "stages/rig/lastiara_rig_<action>_from_fbx.glb"
+      ],
+      "generator": "hy-3d-rigging",
+      "converter": "hy-3d-format",
+      "input": "stages/game/lastiara_game_texture3_6.glb converted back to FBX and GLB",
+      "triangles": 23089,
+      "mesh_nodes": 45,
+      "materials": 1,
+      "skeleton_bones": 29,
+      "actions": [
+        {
+          "name": "Idle",
+          "motion_type": 26,
+          "motion_label": "待机-1",
+          "duration_s": 2.017
+        },
+        {
+          "name": "Walk",
+          "motion_type": 23,
+          "motion_label": "走路-1",
+          "duration_s": 1.233
+        },
+        {
+          "name": "Run",
+          "motion_type": 34,
+          "motion_label": "奔跑",
+          "duration_s": 0.717
+        },
+        {
+          "name": "Attack",
+          "motion_type": 5,
+          "motion_label": "二连击打",
+          "duration_s": 1.383
+        },
+        {
+          "name": "Hit",
+          "motion_type": 8,
+          "motion_label": "受击",
+          "duration_s": 4.167
+        },
+        {
+          "name": "Death",
+          "motion_type": 11,
+          "motion_label": "受击倒地-1",
+          "duration_s": 4.167
+        }
+      ],
+      "note": "each action is a self-contained GLB with its own rest skeleton; files were not merged because node rest transforms differ between outputs"
+    },
+    "textures": {
+      "base_4k": [
+        "textures/base_4k/base_color.jpeg",
+        "textures/base_4k/metallic.jpeg",
+        "textures/base_4k/roughness.jpeg",
+        "textures/base_4k/normal.jpeg"
+      ],
+      "game_4k": [
+        "textures/game_4k/texture_image.jpeg",
+        "textures/game_4k/base_color.jpeg",
+        "textures/game_4k/metallic.jpeg",
+        "textures/game_4k/roughness.jpeg",
+        "textures/game_4k/normal.jpeg"
+      ],
+      "resolution": [
+        4096,
+        4096
+      ],
+      "color_space": "base color sRGB; metallic/roughness/normal linear; normal map OpenGL +Y"
+    }
+  },
+  "usage": {
+    "total_credits_consumed": 195,
+    "free_quota_breakdown": {
+      "hy-3d-3.6": {
+        "consumed": 45,
+        "free": 500,
+        "remaining": 455
+      },
+      "hy-3d-polygen-mesh-3.0": {
+        "consumed": 20,
+        "free": 500,
+        "remaining": 480
+      },
+      "hy-3d-uv-4.0": {
+        "consumed": 15,
+        "free": 500,
+        "remaining": 485
+      },
+      "hy-3d-texture-3.6": {
+        "consumed": 20,
+        "free": 500,
+        "remaining": 480
+      },
+      "hy-3d-rigging": {
+        "consumed": 60,
+        "free": 100,
+        "remaining": 40
+      },
+      "hy-3d-format": {
+        "consumed": 35,
+        "free": 100,
+        "remaining": 65
+      },
+      "hy-3d-motion": {
+        "consumed": 0,
+        "free": 100,
+        "remaining": 100,
+        "note": "two retarget attempts failed with FailedOperation.InnerError and consumed no credits; third submit not polled before session stopped"
+      },
+      "hy-3d-component": {
+        "consumed": 0,
+        "free": 100,
+        "remaining": 100,
+        "note": "not run before session stopped"
+      }
+    },
+    "all_consumption_from_free_trial_credits": true,
+    "auto_renew_or_postpaid_enabled": false
+  },
+  "known_limitations": [
+    "Assets are a standalone cloud test pack under next/models/hunyuan_lastiara; production next/art/3d/lastiara*.glb is untouched.",
+    "Model height is Hunyuan default ~1.025 m (rig GLBs ~2.002 m); not normalized to the project 1.747 m character height.",
+    "Rigged skeletons use 29 Hunyuan joints, not the existing production 26-bone rig / Hand_R/Sword convention.",
+    "UV4 output is split into 45 parts; textured game GLB was re-unwrapped by hy-3d-texture-3.6 with keep_uv=false.",
+    "hy-3d-motion retarget failed; no custom text-to-motion asset was included.",
+    "hy-3d-component, STL/USDZ/FBX conversions, and animation merge were not run before shutdown."
+  ],
+  "files": [
+    {
+      "path": "input/lastiara_front_ref.png",
+      "bytes": 787219,
+      "sha256": "3c31162364febd912609038123700371e81e06aaea5572fa595d39877405baf2"
+    },
+    {
+      "path": "previews/base_3_6_obj_preview.png",
+      "bytes": 1269860,
+      "sha256": "b1fa918bc0b97f7e33fc726e03a4d9627db8caa593e3b0f10f6db650a700ac22"
+    },
+    {
+      "path": "previews/base_3_6_preview.png",
+      "bytes": 1269860,
+      "sha256": "b1fa918bc0b97f7e33fc726e03a4d9627db8caa593e3b0f10f6db650a700ac22"
+    },
+    {
+      "path": "previews/lowpoly_polygen_18k_preview.png",
+      "bytes": 228541,
+      "sha256": "7a5b34286a391e3cf2c9aa9113811fab2c9912b51d662c74db4f50e299528ade"
+    },
+    {
+      "path": "previews/lowpoly_polygen_preview.png",
+      "bytes": 228790,
+      "sha256": "440b46fabf84c9c66817131441de02c0331326aee8ea5a064f762c2b799d2418"
+    },
+    {
+      "path": "previews/texture36_preview.png",
+      "bytes": 1247164,
+      "sha256": "eb1efd0e3297bc7f882c21a7f1010bd9c16b06519007c05ead29f98a082afbb8"
+    },
+    {
+      "path": "previews/uv4_layout.png",
+      "bytes": 909439,
+      "sha256": "02ad47faa07ac2f7c29a422efff08deceb743d8a0189a6d0859c34c895856f02"
+    },
+    {
+      "path": "previews/uv4_model_preview.png",
+      "bytes": 10231,
+      "sha256": "efde63f32f1587d1094e435a673735488cf4390c2ec82761116e25fa6c3d239c"
+    },
+    {
+      "path": "stages/base/lastiara_base_3_6.glb",
+      "bytes": 23267992,
+      "sha256": "f589591cc3d165ceb749c6be2ab2fe4f8394435847e0a14b7e52baaf63433175"
+    },
+    {
+      "path": "stages/base/lastiara_base_3_6_obj.zip",
+      "bytes": 19601138,
+      "sha256": "5a3919a74379ee5a3a782416ee8287d5217a03f5069bdc569466ee9061d162eb"
+    },
+    {
+      "path": "stages/game/lastiara_game_texture3_6.glb",
+      "bytes": 8681272,
+      "sha256": "2f100ec91bd7cb27adaa2615a7e935a92a56cde41dceef8a3198f0fd9e503ceb"
+    },
+    {
+      "path": "stages/game/lastiara_game_texture3_6.mtl",
+      "bytes": 249,
+      "sha256": "ca59c5f34b88e93f9460a8dbfc51773e66f53bb79b83db8c6956405b3a775b0d"
+    },
+    {
+      "path": "stages/game/lastiara_game_texture3_6_bundle.zip",
+      "bytes": 9433735,
+      "sha256": "c661b8853bb529908d9c6085dd84635bdd422d072027aeb84755a01465723f65"
+    },
+    {
+      "path": "stages/game/lastiara_game_texture3_6_obj.obj",
+      "bytes": 1683982,
+      "sha256": "e3bede1ba7a1ef429decf2e05060034f928bfe9e3b1d3ec338eeb60a3759d030"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen.fbx",
+      "bytes": 1346668,
+      "sha256": "fed8c232118e784f0bf2b06792aa3c3c9db5f00c238b45eb7abb70aac80e606d"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen.glb",
+      "bytes": 1262964,
+      "sha256": "43e09cc5346b95597e0e3a04d9c0c668e83def16d2c851d4eaf8a469f9fcd5a8"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen.obj",
+      "bytes": 3010928,
+      "sha256": "2a27741b427a686629d39b971b258feb4777a38e5c490ba24fbdefff349922ff"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.fbx",
+      "bytes": 881468,
+      "sha256": "a03b938c0f09c0de9ca4d1faa96ecace1b6aa161469e956c6a441ddac7f7c604"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.glb",
+      "bytes": 878624,
+      "sha256": "d3c897784019879b12fc69aa2479e1769bfcdc21a94d36671577c39c3bba9d54"
+    },
+    {
+      "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.obj",
+      "bytes": 1983850,
+      "sha256": "5a3eb7e0378fa0d9ffa81fb7919d30e5517c10247701defc720532da5db30c16"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_attack.fbx",
+      "bytes": 9495884,
+      "sha256": "bc278abe22e1ebd197eb8a107e50728416b5bb3f1bf10cdc9f26d460857a7ef8"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_attack_from_fbx.glb",
+      "bytes": 7639532,
+      "sha256": "a998c90099a4f6470d10a5abf3c9974f9fff1e5307c0158791d252088989377f"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_death.fbx",
+      "bytes": 9582476,
+      "sha256": "fa3e71366791d797f5150d662961a87889a40d4f5389edc82a22a9dfe4386aff"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_death_from_fbx.glb",
+      "bytes": 7696628,
+      "sha256": "582c3b35a9a9d5902fc3efed4c2670d5fd265c58b4f7de8046b7d1c27bd8d819"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_hit.fbx",
+      "bytes": 9536508,
+      "sha256": "579c24575e8847c67ec6ff2b692ed21201a29e035f64c5861065c857022ba532"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_hit_from_fbx.glb",
+      "bytes": 7696468,
+      "sha256": "a3a9092c04344d253f72a38340a3bbd2040af00056baca2b56142f32e557f765"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_idle.fbx",
+      "bytes": 9494444,
+      "sha256": "0f02ce2ecc097c2f510eb4bef5a49eee43c1d71e4d1f49222babb06e2ce6760e"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_idle_from_fbx.glb",
+      "bytes": 7654044,
+      "sha256": "2da177db4fbbe9ab99ec6e9f232f837dd9e58429c31da59c7a635d01bb180bc3"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_run.fbx",
+      "bytes": 9465308,
+      "sha256": "e168292b5f18fc7ea4aa5a518af7cd4d49abbb444abd4ef217dee12d74bb70a7"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_run_from_fbx.glb",
+      "bytes": 7625884,
+      "sha256": "3bff814fdf50620d5d52f1f16949b56527434f3116e1d78ae4fdc84992b5e3c1"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_walk.fbx",
+      "bytes": 9487804,
+      "sha256": "9bff121f6c16d6ebced346f7505583d7653c33f12e33bb3b93498a9e5681f42c"
+    },
+    {
+      "path": "stages/rig/lastiara_rig_walk_from_fbx.glb",
+      "bytes": 7636692,
+      "sha256": "fb9289e0e97a9dfe3bf2fac399c422d2b7b449c9a741827988a9617f75b0ee97"
+    },
+    {
+      "path": "stages/uv/lastiara_lowpoly_uv4.fbx",
+      "bytes": 1934364,
+      "sha256": "3cac16e3caac59ac669cac2c0dd43e0fb2f6d91391ff04db242c03276da66f1d"
+    },
+    {
+      "path": "stages/uv/lastiara_lowpoly_uv4.obj",
+      "bytes": 2201297,
+      "sha256": "84e3ffa9135195485439b8983582214c0111e4ca6f645cb8afe31fa99674c2f1"
+    },
+    {
+      "path": "stages/uv/lastiara_lowpoly_uv4_from_fbx.glb",
+      "bytes": 746256,
+      "sha256": "72a52806e007950280a58095f89112be4207c351988654582b4aff0f485dabf7"
+    },
+    {
+      "path": "stages/uv/lastiara_lowpoly_uv4_quads_summary.json",
+      "bytes": 156,
+      "sha256": "c7431ae75ddffa551960f365ca5e782c188611efeb5706db1ef07bc088f0b3f8"
+    },
+    {
+      "path": "textures/base_4k/base_color.jpeg",
+      "bytes": 4363225,
+      "sha256": "e83a21bcdb1870ca295c75f660e4edca96e83a7f6d0c78167d78258e30c55f17"
+    },
+    {
+      "path": "textures/base_4k/metallic.jpeg",
+      "bytes": 814053,
+      "sha256": "753f33eb18ecd7d9e4975e9ddeb3c88f24a74904b4cc0f9041cc65ba96a8c29e"
+    },
+    {
+      "path": "textures/base_4k/normal.jpeg",
+      "bytes": 2248733,
+      "sha256": "de298849f877b8f11718440165244be2d0e624d27a27cdc1daabd217165c0939"
+    },
+    {
+      "path": "textures/base_4k/roughness.jpeg",
+      "bytes": 1525420,
+      "sha256": "bfbc5e968122ee34b5e13ea9da2cec392cfa09e33109a19882f558f164095575"
+    },
+    {
+      "path": "textures/game_4k/base_color.jpeg",
+      "bytes": 4394912,
+      "sha256": "e872c47532ab6c54c4e2bdda44b3bca497d943794a9ab7326415fd5ec2c55a05"
+    },
+    {
+      "path": "textures/game_4k/metallic.jpeg",
+      "bytes": 882249,
+      "sha256": "1af4a188e8efb0c213312fb7bdf7f8ea9918ef8c16ab9758a375be86ebae68c8"
+    },
+    {
+      "path": "textures/game_4k/normal.jpeg",
+      "bytes": 2079986,
+      "sha256": "b1abd5d7d1dbee6cf7149a5a3ef02c67ef4a0b7f0d373c6ecac17240ae7da8e7"
+    },
+    {
+      "path": "textures/game_4k/roughness.jpeg",
+      "bytes": 1589577,
+      "sha256": "001d790246dc952745a7e79fac6510ea6574320722be86931446a11f8f68bb59"
+    },
+    {
+      "path": "textures/game_4k/texture_image.jpeg",
+      "bytes": 4394912,
+      "sha256": "025e36ca10a65f9da978ab418605e040e41973713455a4f410c6ba45d71f5530"
+    }
+  ],
+  "jobs": [
+    {
+      "key": "base_3_6",
+      "model": "hy-3d-3.6",
+      "id": "1529063151865053184",
+      "request_id": "a8fff7ce-0636-4cd5-86bc-735795eae5bb",
+      "submitted_local": "2026-12-28T17:51:04+0800",
+      "created_at": 1798451464,
+      "completed_at": 1798451750,
+      "status": "completed",
+      "params": {
+        "image_base64": "<omitted: see input/lastiara_front_ref.png>",
+        "generate_type": "Normal",
+        "face_count": 500000,
+        "enable_pbr": true,
+        "seam_less": false,
+        "tex_res": "4k",
+        "tex_fmt": "jpeg",
+        "bake_lighting": false
+      },
+      "result_credit_consumed": 45,
+      "result_credit_details": "{\"generate_type_normal\":45}",
+      "error": null,
+      "result_items": [
+        {
+          "type": "obj",
+          "index": 0
+        },
+        {
+          "type": "preview_image",
+          "index": 0
+        },
+        {
+          "type": "glb",
+          "index": 1
+        },
+        {
+          "type": "preview_image",
+          "index": 1
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "base_3_6:obj",
+          "path": "stages/base/lastiara_base_3_6_obj.zip",
+          "bytes": 19601138,
+          "sha256": "5a3919a74379ee5a3a782416ee8287d5217a03f5069bdc569466ee9061d162eb"
+        },
+        {
+          "record_key": "base_3_6:preview_obj",
+          "path": "previews/base_3_6_obj_preview.png",
+          "bytes": 1269860,
+          "sha256": "b1fa918bc0b97f7e33fc726e03a4d9627db8caa593e3b0f10f6db650a700ac22"
+        },
+        {
+          "record_key": "base_3_6:glb",
+          "path": "stages/base/lastiara_base_3_6.glb",
+          "bytes": 23267992,
+          "sha256": "f589591cc3d165ceb749c6be2ab2fe4f8394435847e0a14b7e52baaf63433175"
+        },
+        {
+          "record_key": "base_3_6:preview",
+          "path": "previews/base_3_6_preview.png",
+          "bytes": 1269860,
+          "sha256": "b1fa918bc0b97f7e33fc726e03a4d9627db8caa593e3b0f10f6db650a700ac22"
+        }
+      ]
+    },
+    {
+      "key": "lowpoly_polygen",
+      "model": "hy-3d-polygen-mesh-3.0",
+      "id": "1529064497267924992",
+      "request_id": "acf391cf-28f2-4fc2-912d-021ddd890687",
+      "submitted_local": "2026-12-28T17:56:24+0800",
+      "created_at": 1798451784,
+      "completed_at": null,
+      "status": "completed",
+      "params": {
+        "glb_url": "<remote-signed-url-omitted>",
+        "polygon_type": "triangle",
+        "num_of_faces": 27000,
+        "disable_normalization": false
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "quads_info",
+          "index": 0,
+          "value": ""
+        },
+        {
+          "type": "fbx_url",
+          "index": 0
+        },
+        {
+          "type": "obj_url",
+          "index": 0
+        },
+        {
+          "type": "glb_url",
+          "index": 0
+        },
+        {
+          "type": "image_url",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "lowpoly_polygen:glb",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen.glb",
+          "bytes": 1262964,
+          "sha256": "43e09cc5346b95597e0e3a04d9c0c668e83def16d2c851d4eaf8a469f9fcd5a8"
+        },
+        {
+          "record_key": "lowpoly_polygen:fbx",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen.fbx",
+          "bytes": 1346668,
+          "sha256": "fed8c232118e784f0bf2b06792aa3c3c9db5f00c238b45eb7abb70aac80e606d"
+        },
+        {
+          "record_key": "lowpoly_polygen:obj",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen.obj",
+          "bytes": 3010928,
+          "sha256": "2a27741b427a686629d39b971b258feb4777a38e5c490ba24fbdefff349922ff"
+        },
+        {
+          "record_key": "lowpoly_polygen:preview",
+          "path": "previews/lowpoly_polygen_preview.png",
+          "bytes": 228790,
+          "sha256": "440b46fabf84c9c66817131441de02c0331326aee8ea5a064f762c2b799d2418"
+        }
+      ]
+    },
+    {
+      "key": "lowpoly_polygen_18k",
+      "model": "hy-3d-polygen-mesh-3.0",
+      "id": "1529064838470385664",
+      "request_id": "de933af3-126f-4b2e-bfae-8d99e1cedc9e",
+      "submitted_local": "2026-12-28T17:57:46+0800",
+      "created_at": 1798451866,
+      "completed_at": null,
+      "status": "completed",
+      "params": {
+        "glb_url": "<remote-signed-url-omitted>",
+        "polygon_type": "triangle",
+        "num_of_faces": 18000,
+        "disable_normalization": false
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "quads_info",
+          "index": 0,
+          "value": ""
+        },
+        {
+          "type": "fbx_url",
+          "index": 0
+        },
+        {
+          "type": "obj_url",
+          "index": 0
+        },
+        {
+          "type": "glb_url",
+          "index": 0
+        },
+        {
+          "type": "image_url",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "lowpoly_polygen_18k:glb",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.glb",
+          "bytes": 878624,
+          "sha256": "d3c897784019879b12fc69aa2479e1769bfcdc21a94d36671577c39c3bba9d54"
+        },
+        {
+          "record_key": "lowpoly_polygen_18k:fbx",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.fbx",
+          "bytes": 881468,
+          "sha256": "a03b938c0f09c0de9ca4d1faa96ecace1b6aa161469e956c6a441ddac7f7c604"
+        },
+        {
+          "record_key": "lowpoly_polygen_18k:obj",
+          "path": "stages/lowpoly/lastiara_lowpoly_polygen_18k.obj",
+          "bytes": 1983850,
+          "sha256": "5a3eb7e0378fa0d9ffa81fb7919d30e5517c10247701defc720532da5db30c16"
+        },
+        {
+          "record_key": "lowpoly_polygen_18k:preview",
+          "path": "previews/lowpoly_polygen_18k_preview.png",
+          "bytes": 228541,
+          "sha256": "7a5b34286a391e3cf2c9aa9113811fab2c9912b51d662c74db4f50e299528ade"
+        }
+      ]
+    },
+    {
+      "key": "uv4",
+      "model": "hy-3d-uv-4.0",
+      "id": "1529065091860873216",
+      "request_id": "0939531b-911b-4548-98fe-13a07fbad782",
+      "submitted_local": "2026-12-28T17:58:46+0800",
+      "created_at": 1798451926,
+      "completed_at": null,
+      "status": "completed",
+      "params": {
+        "file": {
+          "type": "GLB",
+          "url": "<remote-signed-url-omitted>"
+        }
+      },
+      "result_credit_consumed": 15,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "obj_url",
+          "index": 0
+        },
+        {
+          "type": "fbx_url",
+          "index": 0
+        },
+        {
+          "type": "image_url",
+          "index": 0
+        },
+        {
+          "type": "uv_image_url",
+          "index": 0
+        },
+        {
+          "type": "quads_info",
+          "index": 0,
+          "value_note": "omitted large payload (2167667 chars)"
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "uv4:obj",
+          "path": "stages/uv/lastiara_lowpoly_uv4.obj",
+          "bytes": 2201297,
+          "sha256": "84e3ffa9135195485439b8983582214c0111e4ca6f645cb8afe31fa99674c2f1"
+        },
+        {
+          "record_key": "uv4:fbx",
+          "path": "stages/uv/lastiara_lowpoly_uv4.fbx",
+          "bytes": 1934364,
+          "sha256": "3cac16e3caac59ac669cac2c0dd43e0fb2f6d91391ff04db242c03276da66f1d"
+        },
+        {
+          "record_key": "uv4:model_preview",
+          "path": "previews/uv4_model_preview.png",
+          "bytes": 10231,
+          "sha256": "efde63f32f1587d1094e435a673735488cf4390c2ec82761116e25fa6c3d239c"
+        },
+        {
+          "record_key": "uv4:uv_layout",
+          "path": "previews/uv4_layout.png",
+          "bytes": 909439,
+          "sha256": "02ad47faa07ac2f7c29a422efff08deceb743d8a0189a6d0859c34c895856f02"
+        }
+      ]
+    },
+    {
+      "key": "format_uv_glb",
+      "model": "hy-3d-format",
+      "id": "1529065331011502080",
+      "request_id": "00fb5534-4b84-4d01-b244-2ed63dbc7a0c",
+      "submitted_local": "2026-12-28T17:59:43+0800",
+      "created_at": 1798451983,
+      "completed_at": 1798451994,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_uv_glb:glb",
+          "path": "stages/uv/lastiara_lowpoly_uv4_from_fbx.glb",
+          "bytes": 746256,
+          "sha256": "72a52806e007950280a58095f89112be4207c351988654582b4aff0f485dabf7"
+        }
+      ]
+    },
+    {
+      "key": "texture36_game",
+      "model": "hy-3d-texture-3.6",
+      "id": "1529065436796043264",
+      "request_id": "770b98ed-cafb-4405-af28-29d7dbf5bdf8",
+      "submitted_local": "2026-12-28T18:00:08+0800",
+      "created_at": 1798452008,
+      "completed_at": null,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "obj",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "image": {
+          "base64": "<omitted: see input/lastiara_front_ref.png>"
+        },
+        "keep_uv": false,
+        "enable_pbr": true,
+        "seam_less": false,
+        "texture_resolution": "4k",
+        "texture_format": "jpeg"
+      },
+      "result_credit_consumed": 20,
+      "result_credit_details": "{\"texture_4k\":20}",
+      "error": null,
+      "result_items": [
+        {
+          "type": "obj",
+          "index": 0
+        },
+        {
+          "type": "glb",
+          "index": 1
+        },
+        {
+          "type": "image",
+          "index": 2
+        },
+        {
+          "type": "texture_image",
+          "index": 3
+        },
+        {
+          "type": "mtl",
+          "index": 4
+        },
+        {
+          "type": "zip",
+          "index": 5
+        },
+        {
+          "type": "pbr_image",
+          "index": 6
+        },
+        {
+          "type": "pbr_metallic",
+          "index": 7
+        },
+        {
+          "type": "pbr_roughness",
+          "index": 8
+        },
+        {
+          "type": "pbr_normal",
+          "index": 9
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "texture36_game:glb",
+          "path": "stages/game/lastiara_game_texture3_6.glb",
+          "bytes": 8681272,
+          "sha256": "2f100ec91bd7cb27adaa2615a7e935a92a56cde41dceef8a3198f0fd9e503ceb"
+        },
+        {
+          "record_key": "texture36_game:obj",
+          "path": "stages/game/lastiara_game_texture3_6_obj.obj",
+          "bytes": 1683982,
+          "sha256": "e3bede1ba7a1ef429decf2e05060034f928bfe9e3b1d3ec338eeb60a3759d030"
+        },
+        {
+          "record_key": "texture36_game:zip",
+          "path": "stages/game/lastiara_game_texture3_6_bundle.zip",
+          "bytes": 9433735,
+          "sha256": "c661b8853bb529908d9c6085dd84635bdd422d072027aeb84755a01465723f65"
+        },
+        {
+          "record_key": "texture36_game:mtl",
+          "path": "stages/game/lastiara_game_texture3_6.mtl",
+          "bytes": 249,
+          "sha256": "ca59c5f34b88e93f9460a8dbfc51773e66f53bb79b83db8c6956405b3a775b0d"
+        },
+        {
+          "record_key": "texture36_game:preview",
+          "path": "previews/texture36_preview.png",
+          "bytes": 1247164,
+          "sha256": "eb1efd0e3297bc7f882c21a7f1010bd9c16b06519007c05ead29f98a082afbb8"
+        },
+        {
+          "record_key": "texture36_game:texture_image",
+          "path": "textures/game_4k/texture_image.jpeg",
+          "bytes": 4394912,
+          "sha256": "025e36ca10a65f9da978ab418605e040e41973713455a4f410c6ba45d71f5530"
+        },
+        {
+          "record_key": "texture36_game:pbr_image",
+          "path": "textures/game_4k/base_color.jpeg",
+          "bytes": 4394912,
+          "sha256": "e872c47532ab6c54c4e2bdda44b3bca497d943794a9ab7326415fd5ec2c55a05"
+        },
+        {
+          "record_key": "texture36_game:pbr_metallic",
+          "path": "textures/game_4k/metallic.jpeg",
+          "bytes": 882249,
+          "sha256": "1af4a188e8efb0c213312fb7bdf7f8ea9918ef8c16ab9758a375be86ebae68c8"
+        },
+        {
+          "record_key": "texture36_game:pbr_roughness",
+          "path": "textures/game_4k/roughness.jpeg",
+          "bytes": 1589577,
+          "sha256": "001d790246dc952745a7e79fac6510ea6574320722be86931446a11f8f68bb59"
+        },
+        {
+          "record_key": "texture36_game:pbr_normal",
+          "path": "textures/game_4k/normal.jpeg",
+          "bytes": 2079986,
+          "sha256": "b1abd5d7d1dbee6cf7149a5a3ef02c67ef4a0b7f0d373c6ecac17240ae7da8e7"
+        }
+      ]
+    },
+    {
+      "key": "rig_idle",
+      "model": "hy-3d-rigging",
+      "id": "1529066441889890304",
+      "request_id": "9829ce00-f4eb-49eb-97e5-5b1c9dc7aee5",
+      "submitted_local": "2026-12-28T18:04:08+0800",
+      "created_at": 1798452248,
+      "completed_at": 1798452294,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 26
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_idle:fbx",
+          "path": "stages/rig/lastiara_rig_idle.fbx",
+          "bytes": 9494444,
+          "sha256": "0f02ce2ecc097c2f510eb4bef5a49eee43c1d71e4d1f49222babb06e2ce6760e"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_idle_glb",
+      "model": "hy-3d-format",
+      "id": "1529066682009403392",
+      "request_id": "55c4f121-5f59-43d0-b838-92be50fd46dd",
+      "submitted_local": "2026-12-28T18:05:05+0800",
+      "created_at": 1798452305,
+      "completed_at": 1798452316,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_idle_glb:glb",
+          "path": "stages/rig/lastiara_rig_idle_from_fbx.glb",
+          "bytes": 7654044,
+          "sha256": "2da177db4fbbe9ab99ec6e9f232f837dd9e58429c31da59c7a635d01bb180bc3"
+        }
+      ]
+    },
+    {
+      "key": "rig_walk",
+      "model": "hy-3d-rigging",
+      "id": "1529066867267616768",
+      "request_id": "4e211ffd-3b15-45e5-ae13-c8e75e259f7e",
+      "submitted_local": "2026-12-28T18:05:49+0800",
+      "created_at": 1798452349,
+      "completed_at": 1798452390,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 23
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_walk:fbx",
+          "path": "stages/rig/lastiara_rig_walk.fbx",
+          "bytes": 9487804,
+          "sha256": "9bff121f6c16d6ebced346f7505583d7653c33f12e33bb3b93498a9e5681f42c"
+        }
+      ]
+    },
+    {
+      "key": "rig_run",
+      "model": "hy-3d-rigging",
+      "id": "1529067042988171264",
+      "request_id": "a15d03b7-630c-41f2-b0b1-dc2d1b82be45",
+      "submitted_local": "2026-12-28T18:06:31+0800",
+      "created_at": 1798452391,
+      "completed_at": 1798452431,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 34
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_run:fbx",
+          "path": "stages/rig/lastiara_rig_run.fbx",
+          "bytes": 9465308,
+          "sha256": "e168292b5f18fc7ea4aa5a518af7cd4d49abbb444abd4ef217dee12d74bb70a7"
+        }
+      ]
+    },
+    {
+      "key": "rig_attack",
+      "model": "hy-3d-rigging",
+      "id": "1529067218414747648",
+      "request_id": "11204512-382e-436d-af7b-96b976396963",
+      "submitted_local": "2026-12-28T18:07:13+0800",
+      "created_at": 1798452433,
+      "completed_at": 1798452473,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 5
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_attack:fbx",
+          "path": "stages/rig/lastiara_rig_attack.fbx",
+          "bytes": 9495884,
+          "sha256": "bc278abe22e1ebd197eb8a107e50728416b5bb3f1bf10cdc9f26d460857a7ef8"
+        }
+      ]
+    },
+    {
+      "key": "rig_hit",
+      "model": "hy-3d-rigging",
+      "id": "1529067393686511616",
+      "request_id": "0cc56b58-ce02-46a4-9a57-f3df51cd3d2a",
+      "submitted_local": "2026-12-28T18:07:55+0800",
+      "created_at": 1798452475,
+      "completed_at": 1798452515,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 8
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_hit:fbx",
+          "path": "stages/rig/lastiara_rig_hit.fbx",
+          "bytes": 9536508,
+          "sha256": "579c24575e8847c67ec6ff2b692ed21201a29e035f64c5861065c857022ba532"
+        }
+      ]
+    },
+    {
+      "key": "rig_death",
+      "model": "hy-3d-rigging",
+      "id": "1529067568068894720",
+      "request_id": "51060bfa-8b54-46fd-8546-373510150b0d",
+      "submitted_local": "2026-12-28T18:08:36+0800",
+      "created_at": 1798452516,
+      "completed_at": 1798452556,
+      "status": "completed",
+      "params": {
+        "file_3d": {
+          "type": "glb",
+          "url": "<remote-signed-url-omitted>"
+        },
+        "motion_type": 11
+      },
+      "result_credit_consumed": 10,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "fbx",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "rig_death:fbx",
+          "path": "stages/rig/lastiara_rig_death.fbx",
+          "bytes": 9582476,
+          "sha256": "fa3e71366791d797f5150d662961a87889a40d4f5389edc82a22a9dfe4386aff"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_walk_glb",
+      "model": "hy-3d-format",
+      "id": "1529067806796079104",
+      "request_id": "54e5a31a-d879-4340-8656-87ffd4fd615a",
+      "submitted_local": "2026-12-28T18:09:33+0800",
+      "created_at": 1798452573,
+      "completed_at": 1798452579,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_walk_glb:glb",
+          "path": "stages/rig/lastiara_rig_walk_from_fbx.glb",
+          "bytes": 7636692,
+          "sha256": "fb9289e0e97a9dfe3bf2fac399c422d2b7b449c9a741827988a9617f75b0ee97"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_run_glb",
+      "model": "hy-3d-format",
+      "id": "1529067881941245952",
+      "request_id": "e54fa19d-ef3c-4454-953b-67cc30da2465",
+      "submitted_local": "2026-12-28T18:09:51+0800",
+      "created_at": 1798452591,
+      "completed_at": 1798452597,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_run_glb:glb",
+          "path": "stages/rig/lastiara_rig_run_from_fbx.glb",
+          "bytes": 7625884,
+          "sha256": "3bff814fdf50620d5d52f1f16949b56527434f3116e1d78ae4fdc84992b5e3c1"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_attack_glb",
+      "model": "hy-3d-format",
+      "id": "1529067915445157888",
+      "request_id": "47f77e84-5f67-4e88-846e-9f9fa525ad34",
+      "submitted_local": "2026-12-28T18:09:59+0800",
+      "created_at": 1798452599,
+      "completed_at": 1798452605,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_attack_glb:glb",
+          "path": "stages/rig/lastiara_rig_attack_from_fbx.glb",
+          "bytes": 7639532,
+          "sha256": "a998c90099a4f6470d10a5abf3c9974f9fff1e5307c0158791d252088989377f"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_hit_glb",
+      "model": "hy-3d-format",
+      "id": "1529067950782365696",
+      "request_id": "138b3210-0668-41c6-998f-70bfb4231754",
+      "submitted_local": "2026-12-28T18:10:08+0800",
+      "created_at": 1798452608,
+      "completed_at": 1798452614,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_hit_glb:glb",
+          "path": "stages/rig/lastiara_rig_hit_from_fbx.glb",
+          "bytes": 7696468,
+          "sha256": "a3a9092c04344d253f72a38340a3bbd2040af00056baca2b56142f32e557f765"
+        }
+      ]
+    },
+    {
+      "key": "format_rig_death_glb",
+      "model": "hy-3d-format",
+      "id": "1529067986857549824",
+      "request_id": "a7c11e7f-bdbe-4930-8e9f-5a44e887171b",
+      "submitted_local": "2026-12-28T18:10:16+0800",
+      "created_at": 1798452616,
+      "completed_at": 1798452622,
+      "status": "completed",
+      "params": {
+        "file": {
+          "url": "<remote-signed-url-omitted>"
+        },
+        "format": "GLB"
+      },
+      "result_credit_consumed": 5,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [
+        {
+          "type": "glb",
+          "index": 0
+        }
+      ],
+      "downloads": [
+        {
+          "record_key": "format_rig_death_glb:glb",
+          "path": "stages/rig/lastiara_rig_death_from_fbx.glb",
+          "bytes": 7696628,
+          "sha256": "582c3b35a9a9d5902fc3efed4c2670d5fd265c58b4f7de8046b7d1c27bd8d819"
+        }
+      ]
+    },
+    {
+      "key": "motion_slash",
+      "model": "hy-3d-motion",
+      "id": "1529068736224509952",
+      "request_id": "c0e795aa-8452-462b-ad15-5e418ca8de3e",
+      "submitted_local": "2026-12-28T18:13:15+0800",
+      "created_at": 1798452795,
+      "completed_at": null,
+      "status": "failed",
+      "params": {
+        "prompt": "A heroic swordswoman slashes forward with her sword and returns to a ready stance.",
+        "duration": 3,
+        "enable_mesh": true,
+        "enable_rewrite": false,
+        "enable_duration_est": false,
+        "retarget_file": {
+          "url": "<remote-signed-url-omitted>"
+        }
+      },
+      "result_credit_consumed": null,
+      "result_credit_details": null,
+      "error": {
+        "message": "服务内部错误，请重试。",
+        "type": "api_error",
+        "code": "FailedOperation.InnerError"
+      },
+      "result_items": [],
+      "downloads": []
+    },
+    {
+      "key": "motion_slash2",
+      "model": "hy-3d-motion",
+      "id": "1529068903191166976",
+      "request_id": "cea0b3e3-451a-4704-8159-dfd25b1717fe",
+      "submitted_local": "2026-12-28T18:13:55+0800",
+      "created_at": 1798452835,
+      "completed_at": null,
+      "status": "failed",
+      "params": {
+        "prompt": "A heroic swordswoman slashes forward with her sword and returns to a ready stance.",
+        "duration": 3,
+        "enable_mesh": true,
+        "enable_rewrite": false,
+        "enable_duration_est": false,
+        "retarget_file": {
+          "type": "fbx",
+          "url": "<remote-signed-url-omitted>"
+        }
+      },
+      "result_credit_consumed": null,
+      "result_credit_details": null,
+      "error": {
+        "message": "服务内部错误，请重试。",
+        "type": "api_error",
+        "code": "FailedOperation.InnerError"
+      },
+      "result_items": [],
+      "downloads": []
+    },
+    {
+      "key": "motion_slash3",
+      "model": "hy-3d-motion",
+      "id": "1529069023689498624",
+      "request_id": "dea5ec81-15b6-41ce-bc36-95e10521c5bd",
+      "submitted_local": "2026-12-28T18:14:24+0800",
+      "created_at": 1798452863,
+      "completed_at": null,
+      "status": "in_progress",
+      "params": {
+        "prompt": "A heroic swordswoman slashes forward with her sword and returns to a ready stance.",
+        "duration": 3,
+        "enable_mesh": true,
+        "enable_rewrite": false,
+        "enable_duration_est": false,
+        "retarget_file": {
+          "type": "FBX",
+          "url": "<remote-signed-url-omitted>"
+        }
+      },
+      "result_credit_consumed": null,
+      "result_credit_details": null,
+      "error": null,
+      "result_items": [],
+      "downloads": []
+    }
+  ]
+}
