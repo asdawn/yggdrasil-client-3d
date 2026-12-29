@@ -8,8 +8,19 @@ func check_leap() -> void:
 	var meteor: bool="--check-meteor" in OS.get_cmdline_user_args() or "--check-recovery" in OS.get_cmdline_user_args()
 	assert(s.live_level==40 and f.learned & 4)
 	assert(s.live_job==2 if meteor else s.live_job==1 and f.leap_enabled)
+	assert(f.slow_enabled==s.field_slow_enabled)
+	if f.slow_enabled:
+		var slow_notes: String="".join(f.skill_notes(s.live_job,4 if meteor else 3))
+		assert(("30%" if meteor else "20%") in slow_notes and "15%" in slow_notes)
+		print("FIELD SLOW NOTES ",s.live_job," ",slow_notes)
+	if "--check-meteor" in OS.get_cmdline_user_args():
+		assert(f.frost_enabled and not (f.learned&32))
+		assert("精英 0.6 秒" in f.skill_notes(2,6)[1])
+		print("FROST SELF PASS mage before level 140")
 	await get_tree().process_frame
 	if "--check-recovery" in OS.get_cmdline_user_args():
+		# Ready before any mouse event, including the first weapon pointer update.
+		assert(s.Satchel.catalog.has(game.view.wardrobe.main))
 		# Finish streaming the first field before timing a six-tick window.
 		# The server keeps running even when the client stalls during loading.
 		var smooth:=0
@@ -38,6 +49,24 @@ func check_leap() -> void:
 			point=projected
 			target=foe
 	assert(not target.is_empty())
+	if "--check-meteor" in OS.get_cmdline_user_args():
+		# A loot nameplate can overlap a live wolf. Also cover the frame
+		# after the server removes the item but before the next layout.
+		var labels=game.journey.loot
+		var id:=987654321
+		assert(not f.drops.has(id) and not labels.boxes.has(id))
+		var seq: int=s.action_seq
+		labels.boxes[id]=Rect2(point-Vector2(60,12),Vector2(120,24))
+		f.drops[id]={"at":c.here,"coin":1,"tpl":0,"title":"1 AQUA"}
+		assert(game.enemy_at(point).is_empty())
+		click_point(point,true)
+		f.drops.erase(id)
+		assert(s.action_seq==seq and f.mode=="")
+		click_point(point)
+		assert(s.action_seq==seq and f.mode=="")
+		labels.boxes.erase(id)
+		assert(game.enemy_at(point).get("eid")==target.eid)
+		print("LOOT OCCLUSION PASS right click / expired left click")
 	if meteor:
 		await check_meteor(point,target.eid)
 		return
@@ -79,6 +108,44 @@ func combo_target(id: int) -> Vector2:
 			if game.enemy_at(point).get("eid")==id:
 				return point
 	return Vector2.ZERO
+
+func check_weapon_wait() -> void:
+	await wait_for(func():return game.active and game.map_name=="frostvalley" and not s.collecting_people and not queen(game).is_empty(),"武器间隔测试就绪")
+	var f=s.field_mouse
+	var id: int=queen(game).eid
+	await get_tree().process_frame
+	await wait_for(func():return not game.journey.hud.blocked and combo_target(id)!=Vector2.ZERO and combo_distance()<=3,"冰晶女王进入普攻范围")
+	var interval: int=s.Satchel.profile(s.main_tpl,s.live_job,s.weapon_reach_enabled).x
+	var hits: Array[int]=[]
+	var waits: Array[Dictionary]=[]
+	s.hit_confirmed.connect(func(eid,_damage,_crit,skill,seq):
+		if eid==id and skill==0:
+			hits.append(seq))
+	s.basic_deferred.connect(func(eid,seq,ms):
+		waits.append({"id":eid,"seq":seq,"ms":ms,"mode":f.mode,"prediction":game.predicted_target,
+			"remaining":f.basic_ready_tick-f.rejected_tick,"stamp":f.rejected_tick}))
+	# Prime the server's weapon interval without advancing the local mouse
+	# timer. The second action goes through the normal left-click path.
+	var point:=combo_target(id)
+	s._server_attack(id)
+	var first: int=s.action_seq
+	click_point(point)
+	var early: int=s.action_seq
+	print("WEAPON CLICK ",id," at ",point," / ",first," -> ",early," / ",f.mode," / ",f.last_basic," / ",f.target)
+	# Mouse pursuit can issue a movement stop before the basic action.
+	assert(early>first and f.mode=="attack" and f.last_basic==early and f.target==id)
+	await wait_for(func():return not waits.is_empty() or early in hits,"核对过早普攻回执")
+	assert(waits.size()==1 and early not in hits)
+	var receipt: Dictionary=waits[0]
+	print("WEAPON WAIT ",receipt," interval ",interval)
+	assert(receipt.id==id and receipt.seq==early and receipt.mode=="attack" and not receipt.prediction)
+	assert(receipt.stamp>0 and receipt.remaining>0 and receipt.remaining<=interval)
+	assert(receipt.ms==receipt.remaining*50+12)
+	await wait_for(func():return hits.size()>=2,"武器间隔结束后自动续击")
+	assert(hits[0]==first and hits[1]>early and early not in hits and waits.size()==1)
+	assert(f.mode=="attack" and f.target==id and f.cooldown_left()==0)
+	print("WEAPON WAIT PASS ",hits," skipped ",early," / ",receipt.remaining," ticks")
+	get_tree().quit()
 
 func combo_distance() -> int:
 	var boss:=queen(game)
@@ -219,56 +286,66 @@ func check_focus_shot() -> void:
 	print("FOCUS SHOT PASS 224% / one shot / 188% / recharge / safe camp")
 	get_tree().quit()
 
-func check_slip(strike: bool) -> void:
+func check_slip(strike: bool,hero:=false) -> void:
 	var hud=game.journey.hud
 	var c=s.map_view
-	await wait_for(func():return game.active and game.map_name=="grassland" and not s.collecting_people and hud.slots.has(3) and s.move_origin,"错步猎场就绪")
+	var slot:=2 if hero else 3
+	var id:=9002 if hero else 503
+	var tag:="hero-step" if hero else "slip"
+	await wait_for(func():return game.active and game.map_name=="grassland" and not s.collecting_people and hud.slots.has(slot) and s.move_origin,"穿行猎场就绪")
 	var f=s.field_mouse
 	var start: Vector2i=c.here
 	var dest:=start+Vector2i(4 if strike else -4,0)
+	if hero:
+		dest=start+(Vector2i(3,0) if strike else Vector2i(-3,2))
 	var before: int=s.move_origin
-	var mastery: int=f.mastery[2]
+	var mastery: int=f.mastery[slot-1]
+	var old_mp: int=s.mp
 	var seq: int=s.action_seq
-	assert(s.live_job==5 and f.slip_enabled and f.combo_enabled and not f.wind_enabled and f.charge==0)
+	if hero:
+		assert(s.live_job==90 and f.hero_step_enabled and not f.slip_enabled and not f.combo_enabled)
+	else:
+		assert(s.live_job==5 and f.slip_enabled and f.combo_enabled and not f.wind_enabled and f.charge==0)
 	await get_tree().process_frame
 	assert(f.ground_skill(s)==0)
-	click_control(hud.strip,hud.slots[3].get_center())
-	assert(f.ground_skill(s)==503 and "点空地" in f.skill_notes(5,3)[1])
+	click_control(hud.strip,hud.slots[slot].get_center())
+	assert(f.ground_skill(s)==id and "点空地" in f.skill_notes(s.live_job,slot)[1])
 	var camera=game.view.camera
 	var far: Vector2=camera.unproject_position(game.field_ground.world(Vector2(start)+Vector2(.5,5.5)))
 	click_point(far,true)
-	assert(s.action_seq==seq and "4 格" in f.tip and f.mode=="")
+	assert(s.action_seq==seq and ("3.8 格" if hero else "4 格") in f.tip and f.mode=="")
 	var point: Vector2=camera.unproject_position(game.field_ground.world(Vector2(dest)+Vector2(.5,.5)))
 	point_at(point)
-	await wait_for(func():return is_instance_valid(game.step_guide) and game.step_guide.visible and game.step_limit.visible,"四格范围和落点方向")
-	assert(game.step_kind==503 and is_equal_approx(game.step_guide.basis.z.length(),4.))
+	await wait_for(func():return is_instance_valid(game.step_guide) and game.step_guide.visible and game.step_limit.visible,"穿行范围和落点方向")
+	assert(game.step_kind==id and is_equal_approx(game.step_guide.basis.z.length(),start.distance_to(dest)))
 	assert(f.active_notice(Time.get_ticks_msec())!=f.step_error(s.live_job))
 	assert(c.here==start and s.action_seq==seq and game.actor_at(point).is_empty())
 	var starts: Array[PackedByteArray]=[]
 	var hits: Array[int]=[]
 	s.field_action.connect(func(_target,skill,_windup,packet):
-		if skill==503:
+		if skill==id:
 			starts.append(packet))
 	s.hit_confirmed.connect(func(eid,damage,_crit,skill,_req):
-		if skill==503 and damage>0:
+		if skill==id and damage>0:
 			hits.append(eid))
 	var name_:="hit" if strike else "empty"
 	print("SLIP AIM ",name_," ",start," -> ",dest)
-	await shot("slip-"+name_+"-aim")
+	await shot(tag+"-"+name_+"-aim")
 	click_point(point,true)
-	await wait_for(func():return c.here==dest and s.move_origin!=before and f.cooldown_left()>0,"错步实际落点")
+	await wait_for(func():return c.here==dest and s.move_origin!=before and f.cooldown_left()>0,"穿行实际落点")
 	assert(starts.size()==1 and s._u32_of(starts[0],4)==0 and s._u8_of(starts[0],23)==1)
 	assert(Vector2i(s._u16_of(starts[0],18),s._u16_of(starts[0],19))==dest*4+Vector2i(2,2))
-	await shot("slip-"+name_+"-land")
+	await shot(tag+"-"+name_+"-land")
 	await wait_for(func():return not game.leap.body and game.view.player.position.distance_to(game.target)<.02,"位移结束")
-	print("SLIP RESULT ",name_," ",hits," points ",f.charge," mastery ",f.mastery[2]-mastery," ",s.swing_note)
+	print(tag," RESULT ",name_," ",hits," points ",f.charge," mastery ",f.mastery[slot-1]-mastery," ",s.swing_note)
 	assert(f.mode=="" and not game.step_guide.visible and not game.step_limit.visible)
-	assert(f.barrier==0 and f.charge==int(strike) and f.mastery[2]==mastery+int(strike))
+	assert(f.barrier==0 and f.charge==int(strike and not hero) and f.mastery[slot-1]==mastery+int(strike)*(2 if hero else 1))
+	assert(s.mp<old_mp and game.leap.skill_id==id)
 	if strike:
-		assert(3 in hits)
+		assert(not hits.is_empty() if hero else 3 in hits)
 	else:
 		assert(hits.is_empty() and "穿行未命中" in s.swing_note)
-	print("SLIP PASS ",name_," ",start," -> ",dest)
+	print("HERO STEP PASS " if hero else "SLIP PASS ",name_," ",start," -> ",dest)
 	get_tree().quit()
 
 func check_windstep() -> void:

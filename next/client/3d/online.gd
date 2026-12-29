@@ -279,7 +279,7 @@ func on_range_rejected(request: int) -> void:
 		leap.clear(barriers)
 		if shell.hp>0:
 			live_avatar().act("idle")
-			var step_name: String="错步" if leap.slip else "风之步"
+			var step_name: String="穿步" if leap.skill_id==9002 else ("错步" if leap.slip else "风之步")
 			shell.field_mouse.notice(step_name+"落点已失效，请重选空地" if leap.dash else "跃斩落点已失效，请重新选敌")
 
 func on_action(eid: int, skill: int, windup: float, cast:=PackedByteArray()) -> void:
@@ -299,7 +299,7 @@ func on_action(eid: int, skill: int, windup: float, cast:=PackedByteArray()) -> 
 	if skill:
 		skill_motion_until=Time.get_ticks_msec()+ceili(windup*1000.)
 		pending_area=Vector2i.ZERO
-	var dodge:=skill in [304,503] and eid==0
+	var dodge:=skill in [304,503,9002] and eid==0
 	if (skill==103 or dodge) and leap.begin(self,cast,windup,dodge):
 		aim_valid=false
 		cast_path={}
@@ -655,27 +655,30 @@ func update_step_limit(c) -> void:
 	if is_instance_valid(step_guide):
 		step_guide.hide()
 	if show_limit:
-		var reach:=int(f.skill_reach(shell.live_job,f.bound))
+		var reach: float=f.skill_reach(shell.live_job,f.bound)
 		if not is_instance_valid(step_limit) or step_kind!=id:
 			if is_instance_valid(step_limit):
 				step_limit.queue_free()
+			if is_instance_valid(step_guide):
+				step_guide.queue_free()
+				step_guide=null
 			step_kind=id
-			step_limit=Area.marker(reach,leap.SLIP_COLOR if id==503 else Color("7fffd8"))
+			step_limit=Area.marker(reach,leap.tint(id) if f.can_cross(id) else Color("7fffd8"))
 			step_limit.transparency=.45
 			view.add_child(step_limit)
 		step_limit.position=field_ground.world(Grid.center(c.here))+Vector3.UP*.045
-		if id==503 and actor_at(pointer).is_empty():
+		if f.can_cross(id) and actor_at(pointer).is_empty():
 			var camera:=view.camera
 			var cell: Vector2i=field_ground.pick(camera.project_ray_origin(pointer),camera.project_ray_normal(pointer))
 			if f.step_clear(c,cell,reach):
 				if not is_instance_valid(step_guide):
-					step_guide=leap.guide()
+					step_guide=leap.guide(id)
 					view.add_child(step_guide)
 				var axis: Vector3=field_ground.world(Grid.center(cell))-field_ground.world(Grid.center(c.here))
 				step_guide.transform=Transform3D(Basis(Vector3.UP.cross(axis).normalized(),Vector3.UP,axis),step_limit.position)
 				step_guide.show()
 				if f.expires>Time.get_ticks_msec() and f.tip==f.step_error(shell.live_job):
-					f.notice("错步   ·   右键沿线穿行")
+					f.notice(f.skill_name(shell.live_job)+"   ·   右键沿线穿行")
 	if is_instance_valid(step_limit):
 		step_limit.visible=show_limit
 

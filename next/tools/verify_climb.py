@@ -48,6 +48,10 @@ def seed_books(db):
                         "beasts=10,fangs=5 WHERE job=1")
     if result.rowcount != 1:
         raise RuntimeError("Expected one disposable level-9 sword wielder")
+    seed_full_locker(db)
+
+
+def seed_full_locker(db):
     # The locker uses bag revision numbers as server-side slots. Reserve a
     # disjoint range for these test items, away from the next transfer.
     db.executemany("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) "
@@ -56,6 +60,7 @@ def seed_books(db):
 
 
 STARTER_JOBS = {"--check-starter": 2, "--check-starter-elf": 3, "--check-starter-hero": 90}
+MAZE_MODES = ("--check-maze", "--check-drops", "--check-auto-loot")
 
 
 def seed_role(db, mode):
@@ -140,17 +145,21 @@ def seed_role(db, mode):
             dur = 1000 if tpl == 1001002 else 0
             db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,?,?,1,?,1,?,?,? FROM roster",
                        (825000+i,tpl,slot,bind,qty,dur,dur))
-    elif mode in ("--check-harmony", "--check-harmony-hero"):
+    elif mode in ("--check-harmony", "--check-harmony-hero", "--check-guard-exchange", "--check-guard-exchange-hero"):
         hero = mode.endswith("-hero")
         result = db.execute("UPDATE roster SET map_key='royalia',x=27,y=35,bag_rev=bag_rev+1 WHERE job=?", (90 if hero else 1,))
         if result.rowcount != 1:
             raise RuntimeError("Expected one smith visitor")
         db.execute("UPDATE wallet SET coin=0,rev=rev+1")
         free = sorted(set(range(48))-{row[0] for row in db.execute("SELECT slot FROM holding WHERE container=1")})
-        # With no empty space, use the last shard stack or top up a gem
-        # to 999. Unbound shards must be excluded from both quotations.
-        pieces = [(2000003,4,1),(2000004,998,1)] if hero else [(2000003,3,1)]
-        pieces.append((2000003,5,0))
+        # Fill all slots. The exchange must reuse a freed slot or top
+        # up an existing bound stack. Leave unbound materials untouched.
+        if mode.startswith("--check-guard-exchange"):
+            pieces = [(2000011,5,1),(2000003,998,1)] if hero else [(2000011,4,1)]
+            pieces.append((2000011,5,0))
+        else:
+            pieces = [(2000003,4,1),(2000004,998,1)] if hero else [(2000003,3,1)]
+            pieces.append((2000003,5,0))
         for i, slot in enumerate(free):
             tpl, qty, bind = pieces[i] if i < len(pieces) else (1001002,1,0)
             dur = 1000 if tpl==1001002 else 0
@@ -178,6 +187,11 @@ def seed_role(db, mode):
             tpl, qty, bind, dur = [(2000011,2,1,0),(2000008,9,0,0)][i] if i<2 else (1001002,1,0,1000)
             db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,?,?,1,?,1,?,?,? FROM roster",
                        (820000+i,tpl,slot,bind,qty,dur,dur))
+    elif mode in ("--check-hero-step", "--check-hero-step-hit"):
+        spawn = (17,32) if mode == "--check-hero-step" else (404,32)
+        result = db.execute("UPDATE roster SET map_key='grassland',x=?,y=?,level=20,hp=9999 WHERE job=90",spawn)
+        if result.rowcount != 1:
+            raise RuntimeError("Expected one level 20 hero")
     elif mode in ("--check-slip", "--check-slip-hit"):
         spawn = (20, 32) if mode == "--check-slip" else (26, 36)
         result = db.execute("UPDATE roster SET map_key='grassland',x=?,y=?,level=40,kit=5,hp=9999 WHERE job=5",spawn)
@@ -187,6 +201,17 @@ def seed_role(db, mode):
         result = db.execute("UPDATE roster SET map_key='frostvalley',x=451,y=32,level=160,kit=61,hp=4600 WHERE job=4")
         if result.rowcount != 1:
             raise RuntimeError("Expected one cleric at the ice queen")
+    elif mode == "--check-guard-salvage":
+        result = db.execute("UPDATE roster SET map_key='royalia',x=48,y=28 WHERE job=2")
+        if result.rowcount != 1:
+            raise RuntimeError("Expected a disposable mage")
+        for slot, tpl, bound, plus, dur in [(20,1078195,1,9,0),(21,1077155,0,0,1000)]:
+            db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur,plus,grade) "
+                       "SELECT ?,cid,?,?,1,?,1,1,?,1000,?,6 FROM roster", (824000+slot,tpl,slot,bound,dur,plus))
+    elif mode == "--check-weapon-wait":
+        result = db.execute("UPDATE roster SET map_key='frostvalley',x=451,y=32,level=160,kit=61,hp=9999 WHERE job=2")
+        if result.rowcount != 1:
+            raise RuntimeError("Expected one disposable mage at the ice queen")
     elif mode == "--check-combo":
         result = db.execute("UPDATE roster SET map_key='frostvalley',x=451,y=32,level=160,kit=61,hp=9999 WHERE job=5")
         if result.rowcount != 1:
@@ -211,7 +236,7 @@ def seed_role(db, mode):
     elif mode == "--check-books":
         seed_books(db)
     else:
-        spawn = ("grassland", 30, 32) if mode in ("--check-maze", "--check-drops") else ("tower", 48, 32)
+        spawn = ("grassland", 30, 32) if mode in MAZE_MODES else ("tower", 48, 32)
         if mode == "--check-boss":
             spawn = ("frostvalley", 449, 32)
         if mode == "--check-sales":
@@ -230,6 +255,9 @@ def seed_role(db, mode):
         result = db.execute("UPDATE roster SET map_key=?, x=?, y=?, level=200, kit=61, hp=9999 WHERE job=2",spawn)
         if result.rowcount != 1:
             raise RuntimeError("Expected one disposable mage")
+        if mode == "--check-sales":
+            db.execute("UPDATE roster SET hp=1500 WHERE job=2")
+            db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty) SELECT 813004,cid,2100002,24,1,1,1,1 FROM roster")
         db.execute("UPDATE holding SET tpl=1003200 WHERE slot=1 AND container=2")
         for slot in range(3,8):
             db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,?,?,1,0,2,1,1000,1000 FROM roster",
@@ -242,7 +270,10 @@ def seed_role(db, mode):
             for i in range(3):
                 db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,?,?,1,0,1,1,1000,1000 FROM roster",
                            (812000+i,1061001+i,42+i))
-    if mode in ("--check-books", "--full-bag", "--check-vault"):
+    if mode == "--check-auto-loot":
+        seed_full_locker(db)
+        db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT 812000,cid,1061001,42,1,0,1,1,1000,1000 FROM roster")
+    if mode in ("--check-books", "--full-bag", "--check-vault", "--check-auto-loot"):
         used = {r[0] for r in db.execute("SELECT slot FROM holding WHERE container=1")}
         for slot in sorted(set(range(48))-used):
             db.execute("INSERT INTO holding(iid,cid,tpl,slot,rev,bind,container,qty,dur,max_dur) SELECT ?,cid,1001002,?,1,0,1,1,1000,1000 FROM roster",
@@ -250,15 +281,15 @@ def seed_role(db, mode):
 
 
 def check(mode="", shots=None):
-    maze = mode in ("--check-maze", "--check-drops")
+    maze = mode in MAZE_MODES
     job = 1 if mode in ("--check-books", "--check-leap", "--check-guard", "--check-mentor") else (3 if mode in ("--check-rune-stacks", "--check-spine", "--check-windstep", "--check-focus") else 2)
     if mode in STARTER_JOBS:
         job = STARTER_JOBS[mode]
     elif mode == "--check-feather":
         job = 3
-    elif mode in ("--check-mentor-hero","--check-harmony-hero","--check-pattern-hero"):
+    elif mode in ("--check-mentor-hero","--check-harmony-hero","--check-pattern-hero","--check-guard-exchange-hero","--check-hero-step","--check-hero-step-hit"):
         job = 90
-    elif mode in ("--check-harmony","--check-pattern","--check-offhand"):
+    elif mode in ("--check-harmony","--check-pattern","--check-offhand","--check-guard-exchange"):
         job = 1
     elif mode == "--check-divine":
         job = 4
@@ -266,6 +297,9 @@ def check(mode="", shots=None):
         job = 5
     expected = {**{key: f"STARTER SUPPLIES PASS {value} " for key, value in STARTER_JOBS.items()},
                 "--check-field-guard": "FIELD GUARD VAULT PASS",
+                "--check-weapon-wait": "WEAPON WAIT PASS",
+                "--check-guard-salvage": "GUARD POWDER PASS",
+                "--check-hero-step": "HERO STEP PASS empty", "--check-hero-step-hit": "HERO STEP PASS hit",
                 "--check-accessories": "ACCESSORIES PASS",
                 "--check-sales": "FIELD SALES PASS",
                 "--check-offhand": "OFFHAND PASS",
@@ -275,7 +309,9 @@ def check(mode="", shots=None):
                 "--check-divine": "DIVINE PARTY PASS", "--check-spine": "SPINE BOW PASS", "--check-slip": "SLIP PASS empty", "--check-slip-hit": "SLIP PASS hit",
                 "--check-combo": "COMBO CAST PASS", "--check-bound-vault": "BOUND VAULT PASS",
                 "--check-harmony": "HARMONY PASS 1 ", "--check-harmony-hero": "HARMONY PASS 90 ",
+                "--check-guard-exchange": "GUARD EXCHANGE PASS 1 ", "--check-guard-exchange-hero": "GUARD EXCHANGE PASS 90 ",
                 "--check-mentor": "MENTOR PASS 1 ", "--check-mentor-hero": "MENTOR PASS 90 ", "--check-guard": "GUARD FORGE PASS", "--check-focus": "FOCUS SHOT PASS", "--check-recovery": "BASIC RETRY PASS", "--check-windstep": "WINDSTEP PASS", "--check-meteor": "METEOR PASS", "--check-leap": "LEAP LANDING PASS", "--check-hazard": "TOWER HAZARD PASS", "--check-books": "BOOK LOCKER PASS", "--check-boss": "BOSS MARKER PASS", "--check-rings": "RINGS PASS", "--check-maze": "MAZE LOOT PASS",
+                "--check-auto-loot": "AUTO LOOT PASS",
                 "--check-drops": "DENSE LOOT PASS", "--check-vault": "VAULT STACK PASS"}.get(mode, "CLIMB PASS")
     engine = os.getenv("GODOT_BIN") or shutil.which("godot") or ROOT.parent/"builds/toolchain/godot/Godot_v4.4.1-stable_win64_console.exe"
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory(dir=ROOT/"src", prefix=".climb-") as project:
@@ -374,17 +410,24 @@ if __name__=="__main__":
     modes.add_argument("--check-bound-vault", dest="mode", action="store_const", const="--check-bound-vault", help="Verify personal storage for bound gear, sockets and smith supplies")
     modes.add_argument("--check-vault", dest="mode", action="store_const", const="--check-vault", help="Merge personal and shared vault stacks and verify a full bag after relog")
     modes.add_argument("--check-drops", dest="mode", action="store_const", const="--check-drops", help="Clear a maze and pick up more than one page at the entrance")
+    modes.add_argument("--check-auto-loot", dest="mode", action="store_const", const="--check-auto-loot", help="Fill both stores and free a bag slot after automatic pickup was refused")
     modes.add_argument("--check-boss", dest="mode", action="store_const", const="--check-boss", help="Swap two players under a real boss telegraph")
     modes.add_argument("--check-books", dest="mode", action="store_const", const="--check-books", help="Try a hunt book with both grids full, free space and retry")
     modes.add_argument("--check-recovery", dest="mode", action="store_const", const="--check-recovery", help="Left-click before a meteor lands and verify busy recovery")
+    modes.add_argument("--check-weapon-wait", dest="mode", action="store_const", const="--check-weapon-wait", help="Verify an early left click during a weapon interval and the next automatic basic")
+    modes.add_argument("--check-guard-salvage", dest="mode", action="store_const", const="--check-guard-salvage", help="Preview, cancel and salvage two eligible guard items in a disposable bag")
     modes.add_argument("--check-mentor", dest="mode", action="store_const", const="--check-mentor", help="Buy dew and reassign attributes at the capital mentor")
     modes.add_argument("--check-mentor-hero", dest="mode", action="store_const", const="--check-mentor-hero", help="Reassign compressed hero history without losing pending points")
     modes.add_argument("--check-harmony", dest="mode", action="store_const", const="--check-harmony", help="Exchange three bound tower shards at the capital smith")
     modes.add_argument("--check-harmony-hero", dest="mode", action="store_const", const="--check-harmony-hero", help="Merge a harmony gem into the hero's full bag")
+    modes.add_argument("--check-guard-exchange", dest="mode", action="store_const", const="--check-guard-exchange", help="Trade four bound guard patterns for a harmony shard")
+    modes.add_argument("--check-guard-exchange-hero", dest="mode", action="store_const", const="--check-guard-exchange-hero", help="Add a harmony shard to the hero's full bag")
     modes.add_argument("--check-guard", dest="mode", action="store_const", const="--check-guard", help="Forge a bound guard item with no spare bag slot in a temporary world")
     modes.add_argument("--check-feather", dest="mode", action="store_const", const="--check-feather", help="Craft two forest cloaks and verify material priority, fees and first-wear binding")
     modes.add_argument("--check-slip", dest="mode", action="store_const", const="--check-slip", help="Cross empty ground with Shadow Step without gaining points")
     modes.add_argument("--check-slip-hit", dest="mode", action="store_const", const="--check-slip-hit", help="Strike a wolf between the start and landing")
+    modes.add_argument("--check-hero-step", dest="mode", action="store_const", const="--check-hero-step", help="Cross empty ground diagonally with a level 20 hero")
+    modes.add_argument("--check-hero-step-hit", dest="mode", action="store_const", const="--check-hero-step-hit", help="Hit a quarry lizard with the hero's ground step")
     modes.add_argument("--check-combo", dest="mode", action="store_const", const="--check-combo", help="Use smoke and a multi-hit skill to charge the assassin finisher against the ice queen")
     modes.add_argument("--check-focus", dest="mode", action="store_const", const="--check-focus", help="Build focus, bind piercing shot and confirm consumption at release")
     modes.add_argument("--check-windstep", dest="mode", action="store_const", const="--check-windstep", help="Right-click clear ground with the elf's fourth skill")
@@ -394,7 +437,9 @@ if __name__=="__main__":
     parser.add_argument("--shots", type=Path, help="Save screenshots of the selected live check")
     opts = parser.parse_args()
     visual_modes = ("--check-field-guard", "--check-rune-stacks", "--check-pattern", "--check-pattern-hero", "--check-divine", "--check-spine", "--check-slip", "--check-slip-hit", "--check-combo", "--check-bound-vault", "--check-harmony", "--check-harmony-hero",
-                    "--check-boss", "--check-books", "--check-hazard", "--check-leap", "--check-meteor",
+                    "--check-boss", "--check-books", "--check-hazard", "--check-leap", "--check-meteor", "--check-guard-salvage",
+                    "--check-guard-exchange", "--check-guard-exchange-hero",
+                    "--check-hero-step", "--check-hero-step-hit",
                     "--check-focus", "--check-guard", "--check-feather", "--check-offhand", "--check-accessories", "--check-sales", "--check-mentor", "--check-mentor-hero", "--check-windstep")
     if opts.shots and opts.mode not in visual_modes and opts.mode not in STARTER_JOBS:
         parser.error("--shots requires one of " + ", ".join(visual_modes))

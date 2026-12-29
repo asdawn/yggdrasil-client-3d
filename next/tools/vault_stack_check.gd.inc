@@ -82,11 +82,16 @@ func check_field_guard() -> void:
 		var tip: String=bag._get_tooltip(cursor)
 		assert(("首次穿戴绑定" in tip)==(i<2) and not row.bound)
 		assert(bag.template(row.tpl).slot==slot)
+		assert(bag.can_salvage(row)==(i<2 and s.guard_salvage_enabled))
 		var sends: int=s.seq
 		click_control(bag,cursor,true)
 		if i<2:
 			assert(stored(iid,1) and sends==s.seq and bag.action.text=="确认穿戴并绑定")
-			assert(("护甲 +71" if i==0 else "护甲 +90") in tip and not bag.salvage.visible)
+			assert(("护甲 +71" if i==0 else "护甲 +90") in tip)
+			assert(bag.salvage.visible==s.guard_salvage_enabled)
+			if bag.salvage.visible:
+				assert(bag.powder_yield(row)==6+i and not bag.preview.visible)
+				assert(not bag.action.get_rect().intersects(bag.salvage.get_rect()))
 			await shot("guard-armour" if i==0 else "guard-gloves")
 			click_control(bag.action,bag.action.size*.5)
 		await wait_for(func():return stored(iid,2) and bag.equipped[slot].iid==iid,"穿戴检查 %d"%iid)
@@ -110,6 +115,7 @@ func check_field_guard() -> void:
 		click_control(vault,vault.tab_rect(1,2).get_center())
 		click_control(bag,bag.rect_for(piece.slot).get_center(),true)
 		assert(bag.action.disabled and "不可共享" in bag.action.text)
+		assert(not bag.salvage.visible and not bag.can_salvage(piece))
 		click_control(vault,vault.tab_rect(0,2).get_center())
 		await transfer_at(bag,piece.slot)
 		await wait_for(func():return stored(iid,11),"绑定套装存入个人仓 %d"%iid)

@@ -14,12 +14,17 @@ var elapsed: float
 var flight: float
 var dash:=false
 var slip:=false
+var skill_id:=0
 const SLIP_COLOR:=Color("ff85b5")
+const HERO_COLOR:=Color("ffda88")
 const HALF_WIDTH:=.65
+
+static func tint(id: int) -> Color:
+	return HERO_COLOR if id==9002 else SLIP_COLOR
 
 # The local z axis runs from the current cell to the aimed cell. Only its
 # length changes on pointer motion, never the two edges of the hit corridor.
-static func guide() -> MeshInstance3D:
+static func guide(id:=503) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()
 	var mesh:=ImmediateMesh.new()
 	var mat:=StandardMaterial3D.new()
@@ -30,7 +35,7 @@ static func guide() -> MeshInstance3D:
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
 	for sign_x in [-1.,1.]:
 		for seg in [[HALF_WIDTH,.06,HALF_WIDTH,.97],[.35,.80,0.,1.],[.25,.65,0.,.82]]:
-			mesh.surface_set_color(Color.WHITE if Comfort.contrast or seg[0]<HALF_WIDTH else SLIP_COLOR)
+			mesh.surface_set_color(Color.WHITE if Comfort.contrast or seg[0]<HALF_WIDTH else tint(id))
 			var a:=Vector3(sign_x*seg[0],0.,seg[1])
 			var b:=Vector3(sign_x*seg[2],0.,seg[3])
 			var w:=Vector3(.039,0.,0.)
@@ -52,9 +57,10 @@ func clear(barriers) -> void:
 
 func begin(game,cast: PackedByteArray,seconds: float,dodge:=false) -> bool:
 	var s=game.shell
-	var crossing: bool=dodge and s._u32_of(cast,5)==503
+	skill_id=s._u32_of(cast,5)
+	var crossing: bool=dodge and skill_id in [503,9002]
 	if crossing:
-		if not s.field_mouse.slip_enabled or not s.move_origin or s._u8_of(cast,23)!=1 or s._u32_of(cast,4)!=0:
+		if not s.field_mouse.can_cross(skill_id) or not s.move_origin or s._u8_of(cast,23)!=1 or s._u32_of(cast,4)!=0:
 			return false
 	elif cast.is_empty() or not (s.field_mouse.wind_enabled if dodge else s.field_mouse.leap_enabled):
 		return false
@@ -67,8 +73,10 @@ func begin(game,cast: PackedByteArray,seconds: float,dodge:=false) -> bool:
 	var radius: float=s._u16_of(cast,15)*.001
 	if (radius<=0. and not dodge) or not s.map_view.walkable(landing.x,landing.y):
 		return false
-	if crossing and (source.distance_squared_to(landing)>16 or source!=s.map_view.here):
-		return false
+	if crossing:
+		var reach: float=s.field_mouse.skill_reach(skill_id/100,skill_id%100)
+		if source.distance_squared_to(landing)>reach*reach or source!=s.map_view.here:
+			return false
 	slip=crossing
 	dash=dodge
 	request=s._u32_of(cast,2)
@@ -84,7 +92,7 @@ func begin(game,cast: PackedByteArray,seconds: float,dodge:=false) -> bool:
 	var direction:=dest-start
 	game.view.player.rotation.y=atan2(direction.x,direction.z)
 	var area=preload("res://assets/ground_cast.gd")
-	mark=area.marker(.46,SLIP_COLOR if slip else Color("9effe6")) if dash else area.marker(radius)
+	mark=area.marker(.46,tint(skill_id) if slip else Color("9effe6")) if dash else area.marker(radius)
 	game.effects.add_child(mark)
 	mark.visible=not dash
 	mark.position=dest+Vector3.UP*.053
@@ -118,7 +126,7 @@ func advance(game,cell: Vector2i,revision: int,goal: Vector3,delta: float) -> bo
 		if dash and not Comfort.reduced:
 			var trace:=preload("res://assets/release.gd").new()
 			game.effects.add_child(trace)
-			trace.step_wake(start,goal,SLIP_COLOR if slip else Color("99ffe6"),HALF_WIDTH if slip else .24)
+			trace.step_wake(start,goal,tint(skill_id) if slip else Color("99ffe6"),HALF_WIDTH if slip else .24)
 	flight+=delta
 	var progress:=minf(1.,flight/.165)
 	game.view.player.position=start.lerp(goal,progress) if not Comfort.reduced else goal

@@ -18,6 +18,7 @@ var skill_cost := [0,0,0,0,0,0]
 var leap_enabled := false
 var wind_enabled := false
 var slip_enabled := false
+var hero_step_enabled := false
 var focus_enabled := false
 var combo_enabled := false
 var divine_enabled := false
@@ -65,6 +66,7 @@ func sync_skills(s,body: PackedByteArray) -> void:
 	leap_enabled = (steps&1)!=0
 	wind_enabled = (steps&2)!=0
 	slip_enabled = (steps&16)!=0 and s.live_job==5 and (learned&4)!=0
+	hero_step_enabled = s.hero_step_enabled and s.live_job==90 and s.live_level>=20 and (learned&2)!=0
 	# Older gates also send 57 (zero). They cannot promise this bonus.
 	focus_enabled = (steps&4)!=0 and s.live_job==3 and s.live_level>=80 and (learned&16)!=0
 	combo_enabled = (steps&8)!=0 and s.live_job==5
@@ -195,6 +197,8 @@ func skill_notes(job: int,no: int) -> PackedStringArray:
 	var reach := str(int(distance)) if distance==floorf(distance) else String.num(distance,2)
 	if job==4 and divine_enabled:
 		return divine_notes(no,reach)
+	if job==90 and no==2 and hero_step_enabled:
+		return PackedStringArray(["右键点敌 · 原地直线攻击 %s 格"%reach,"右键点空地 · 穿行至落点，最多击中 5 敌","落点需避开敌人和预警，不可穿墙","空穿消耗法力并冷却，不增加熟练度"])
 	if job==5 and no==3 and slip_enabled:
 		var lines:=PackedStringArray(["右键点敌 · 原地直线攻击 %s 格"%reach,"右键点空地 · 穿行至落点，最多击中 4 敌","空穿不积点，落点需避开敌人和预警"])
 		if combo_enabled:
@@ -506,11 +510,16 @@ func click(s,event: InputEventMouseButton) -> void:
 func wind_bound(s) -> bool:
 	return wind_enabled and s.live_job==3 and bound==4 and (learned&8)!=0
 
+func can_cross(id: int) -> bool:
+	return (id==503 and slip_enabled) or (id==9002 and hero_step_enabled)
+
 func ground_skill(s) -> int:
 	if wind_bound(s):
 		return 304
 	if s.live_job==5 and bound==3 and slip_enabled and learned&4 and s.move_origin:
 		return 503
+	if s.live_job==90 and bound==2 and hero_step_enabled and learned&2 and s.move_origin:
+		return 9002
 	return 0
 
 static func open_step(c,cell: Vector2i) -> bool:
@@ -519,7 +528,7 @@ static func open_step(c,cell: Vector2i) -> bool:
 # Walking uses a stricter corner check than shooting. Never detour or
 # select a different landing. Moving enemies and hazards are checked again
 # by the server at release, so this is only a local ground preview.
-static func step_clear(c,cell: Vector2i,reach: int) -> bool:
+static func step_clear(c,cell: Vector2i,reach: float) -> bool:
 	var start: Vector2i=c.here
 	if start==cell or start.distance_squared_to(cell)>reach*reach or not open_step(c,start):
 		return false
@@ -536,7 +545,9 @@ static func step_clear(c,cell: Vector2i,reach: int) -> bool:
 	return c.mob_at(cell.x,cell.y).get("hp",0)<=0
 
 func step_error(job: int) -> String:
-	return "%s需要 %d 格内无阻挡的空地"%[skill_name(job),int(skill_reach(job,bound))]
+	var reach:=skill_reach(job,bound)
+	var label:=str(int(reach)) if reach==floorf(reach) else String.num(reach,2)
+	return "%s需要 %s 格内无阻挡的空地"%[skill_name(job),label]
 
 func step_to_ground(s,cell: Vector2i) -> void:
 	var id:=ground_skill(s)
@@ -547,7 +558,7 @@ func step_to_ground(s,cell: Vector2i) -> void:
 	if c._player_safe():
 		notice("离开安全区后可使用"+label)
 		return
-	var reach:=int(skill_reach(s.live_job,bound))
+	var reach:=skill_reach(s.live_job,bound)
 	if s.floor_id or not step_clear(c,cell,reach):
 		notice(step_error(s.live_job))
 		return

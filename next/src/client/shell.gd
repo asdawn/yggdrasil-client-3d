@@ -233,6 +233,7 @@ var accessories_enabled:=false
 var field_sales_enabled:=false
 var guard_salvage_enabled:=false
 var field_slow_enabled:=false
+var hero_step_enabled:=false
 var weapon_reach_enabled:=false
 var stat_invested := [0, 0, 0, 0]
 var stat_draft := [0, 0, 0, 0]
@@ -1663,6 +1664,7 @@ func _drop_link(why: String) -> void:
 	field_sales_enabled=false
 	guard_salvage_enabled=false
 	field_slow_enabled=false
+	hero_step_enabled=false
 	trade_sale={}
 	weapon_reach_enabled=false
 	retry_at = 0
@@ -2162,6 +2164,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			field_sales_enabled=false
 			guard_salvage_enabled=false
 			field_slow_enabled=false
+			hero_step_enabled=false
 			weapon_reach_enabled=false
 			respawn_enabled=false
 			sized_capable=false
@@ -2179,6 +2182,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			field_sales_enabled=(training_flags&8)!=0 and (_u32_of(body,4)&(1<<5))!=0
 			guard_salvage_enabled=(training_flags&64)!=0 and (_u32_of(body,4)&(1<<5))!=0
 			field_slow_enabled=(training_flags&128)!=0
+			var field_flags:=_u8_of(body,25) if (_u32_of(body,4)&(1<<26))!=0 else 0
+			hero_step_enabled=(field_flags&1)!=0
 			weapon_reach_enabled=(training_flags&16)!=0
 			respawn_enabled=(_u32_of(body,4)&RESPAWN_BITS)==RESPAWN_BITS
 			sized_capable=(CAPS & _u32_of(body,4) & SIZED_BITS)==SIZED_BITS
@@ -2528,8 +2533,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			if _u32_of(body, 1) != live_scene:
 				return
 			var step_id:=_u32_of(body,5)
-			if (step_id==304 or (step_id==503 and field_mouse.slip_enabled)) and _u32_of(body,3)!=0 and _u32_of(body,4)==_u32_of(body,3) and _q_of(body,9)==0 and _u16_of(body,8)==0:
-				swing_note="风之步   ·   位移护盾" if step_id==304 else "错步   ·   穿行未命中"
+			if (step_id==304 or field_mouse.can_cross(step_id)) and _u32_of(body,3)!=0 and _u32_of(body,4)==_u32_of(body,3) and _q_of(body,9)==0 and _u16_of(body,8)==0:
+				swing_note="风之步   ·   位移护盾" if step_id==304 else ("穿步" if step_id==9002 else "错步")+"   ·   穿行未命中"
 				field_mouse.notice(swing_note)
 				_update_hp(_u32_of(body,11))
 				_sync_map()

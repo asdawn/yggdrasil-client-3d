@@ -23,6 +23,9 @@
 	if "--check-harmony" in OS.get_cmdline_user_args() or "--check-harmony-hero" in OS.get_cmdline_user_args():
 		await check_harmony("--check-harmony-hero" in OS.get_cmdline_user_args())
 		return
+	if "--check-guard-exchange" in OS.get_cmdline_user_args() or "--check-guard-exchange-hero" in OS.get_cmdline_user_args():
+		await check_harmony("--check-guard-exchange-hero" in OS.get_cmdline_user_args(),true)
+		return
 	if "--check-pattern" in OS.get_cmdline_user_args() or "--check-pattern-hero" in OS.get_cmdline_user_args():
 		await check_patterns("--check-pattern-hero" in OS.get_cmdline_user_args())
 		return
@@ -32,14 +35,23 @@
 	if "--check-guard" in OS.get_cmdline_user_args():
 		await check_guard_forge()
 		return
+	if "--check-guard-salvage" in OS.get_cmdline_user_args():
+		await check_guard_salvage()
+		return
 	if "--check-feather" in OS.get_cmdline_user_args():
 		await check_feather_forge()
 		return
 	if "--check-slip" in OS.get_cmdline_user_args() or "--check-slip-hit" in OS.get_cmdline_user_args():
 		await check_slip("--check-slip-hit" in OS.get_cmdline_user_args())
 		return
+	if "--check-hero-step" in OS.get_cmdline_user_args() or "--check-hero-step-hit" in OS.get_cmdline_user_args():
+		await check_slip("--check-hero-step-hit" in OS.get_cmdline_user_args(),true)
+		return
 	if "--check-combo" in OS.get_cmdline_user_args():
 		await check_combo_cast()
+		return
+	if "--check-weapon-wait" in OS.get_cmdline_user_args():
+		await check_weapon_wait()
 		return
 	if "--check-focus" in OS.get_cmdline_user_args():
 		await check_focus_shot()
@@ -79,7 +91,7 @@
 		await check_vault_stacks()
 		return
 	var dense: bool="--check-drops" in OS.get_cmdline_user_args()
-	if dense or "--check-maze" in OS.get_cmdline_user_args():
+	if dense or "--check-maze" in OS.get_cmdline_user_args() or "--check-auto-loot" in OS.get_cmdline_user_args():
 		await check_maze(dense)
 		return
 	await wait_for(func():return game.active and game.map_name=="tower" and not s.collecting_people,"进入营地")
@@ -100,6 +112,7 @@
 		await check_tower_hazards(ui,c)
 		return
 	var full: bool="--full-bag" in OS.get_cmdline_user_args()
+	assert(s.live_level==200)
 	if full:
 		await wait_for(func():return s.cells.filter(func(row):return row.box==1).size()==48,"背包全满")
 	var rewards = stock(2000003)
@@ -121,11 +134,16 @@
 			s.field_mouse.start(s,"attack",mob.eid,Vector2i(mob.x,mob.y))
 			await wait_for(func():return c.tower_floor==floor_no and not c.mobs.any(func(m):return m.eid==mob.eid),"清怪 "+str(mob.name))
 		ui.tower_go()
+		# This fixture starts at the level cap in a fresh world. Check the
+		# complete first-clear line even if a second receipt shares the HUD.
+		var receipt: String="高塔  第 %d 层首通，已满级，本层无经验。"%floor_no
 		if floor_no in [3,6,9,10]:
 			var item: String = "卫队图样" if floor_no==10 else "谐音碎片"
 			var where: String = "已存入背包 → 暂存" if full else "已收入背包"
-			var receipt: String = "第 %d 层奖励%s ×1 %s"%[floor_no,item,where]
-			await wait_for(func():return game.view.prompt.visible and receipt in game.view.prompt.text,receipt)
+			receipt+="%s ×1 %s。"%[item,where]
+		await wait_for(func():return game.view.prompt.visible and receipt in game.view.prompt.text.split("\n"),receipt)
+		if floor_no in [3,6,9,10]:
+			await wait_for(func():return tower_delivery(floor_no,full,rewards,prize),"第 %d 层背包与暂存实收"%floor_no)
 	await wait_for(func():return c.tower_floor==0 and game.floor_number==0 and c.tower_checkpoint==10,"通关返回营地")
 	if full:
 		await wait_for(func():return stashed(2000003)==3 and stashed(2000011)==1,"四次奖励均已暂存")
@@ -138,6 +156,15 @@
 	await wait_for(func():return c.tower_floor==0,"撤回营地")
 	print("CLIMB PASS ", "locker" if full else "bag")
 	get_tree().quit()
+
+func tower_delivery(floor_no: int,full: bool,rewards: int,prize: int) -> bool:
+	if s.collecting_people:
+		return false
+	var shards:=floori(floor_no/3.0)
+	var pattern:=int(floor_no==10)
+	if full:
+		return stock(2000003)==rewards and stock(2000011)==prize and stashed(2000003)==shards and stashed(2000011)==pattern
+	return stock(2000003)==rewards+shards and stock(2000011)==prize+pattern and stashed(2000003)==0 and stashed(2000011)==0
 
 func pulse_imminent(c) -> bool:
 	var ms: int=c.tower_remaining()
@@ -227,6 +254,22 @@ func check_starter_supplies() -> void:
 	var claim: Button=ui.options[label]
 	assert(ui.supply==[0,0,0] and ui.scroll.get_global_rect().encloses(claim.get_global_rect()))
 	await shot("starter-offer")
+	if job in [2,3]:
+		var board: Button=ui.options["前往委托看板"]
+		assert(ui.scroll.get_global_rect().encloses(board.get_global_rect()),"看板应在任务首页完整可点 %s / %s"%[board.get_global_rect(),ui.scroll.get_global_rect()])
+		var previous_size: bool=game.Comfort.large
+		game.Comfort.large=true
+		ui.tasks()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		board=ui.options["前往委托看板"]
+		assert(ui.scroll.get_global_rect().encloses(board.get_global_rect()),"大字模式看板被裁切 %s / %s"%[board.get_global_rect(),ui.scroll.get_global_rect()])
+		await shot("starter-large")
+		game.Comfort.large=previous_size
+		ui.tasks()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		claim=ui.options[label]
 	click_control(claim,claim.size*.5)
 	await wait_for(func():return not s.collecting_people and not s.starter_supplies and ui.supply==[2,5,3],"领取绑定补给并刷新快捷栏")
 	var potions:={}
@@ -245,6 +288,9 @@ func check_starter_supplies() -> void:
 func check_field_sales() -> void:
 	await wait_for(func():return game.active and game.map_name=="royalia" and stored(813000,1),"法师在药商旁持有四件可售物品")
 	assert(s.field_sales_enabled)
+	# Drink before the trading checks. Town regeneration during a long
+	# series of quotes could otherwise fill the character's health.
+	await check_potion_picker()
 	var coins: int=s.coins
 	s._push_panel("商店")
 	s._push_panel("背包")
@@ -255,7 +301,10 @@ func check_field_sales() -> void:
 	assert(tiles[2100002].text.ends_with("随身 0 瓶") and tiles[2100003].text.ends_with("随身 99 瓶"))
 	assert("含绑定 99 瓶" in tiles[2100003].tooltip_text and "含绑定 0 瓶" in tiles[2100001].tooltip_text)
 	for tile in tiles.values():
+		var dose: Label=tile.get_child(0)
 		assert(tile.size.y<68 and tile.size.x<=330,"购药格尺寸 %s，面板 %s"%[tile.size,goods.size])
+		assert(tile.get_global_rect().encloses(dose.get_global_rect()),"药效说明超出购药格")
+	print("POTION LAYOUT ",tiles[2100001].size," / ",tiles[2100001].get_child(0).size)
 	var extra: Array=[{"box":1,"tpl":2100001,"qty":99,"bound":1},{"box":1,"tpl":2100001,"qty":5}]
 	for box in [3,11,12]:
 		extra.append({"box":box,"tpl":2100001,"qty":10})
@@ -329,6 +378,43 @@ func check_field_sales() -> void:
 	click_control(s.trade_button,s.trade_button.size*.5)
 	await wait_for(func():return not s.trade_kind and s.coins==coins+802 and not s.collecting_people,"买回一瓶药")
 	assert(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].text.ends_with("随身 3 瓶"))
+
+func check_potion_picker() -> void:
+	var ui=game.journey
+	ui.close()
+	var hud=ui.hud
+	var picker=hud.picker
+	var red: Control=hud.controls["生命药"]
+	await wait_for(func():return red.is_visible_in_tree() and not hud.blocked and not s.collecting_people and stored(813004,1),"底栏与三档药品就绪")
+	assert(s.max_hp-s.hp>800 and stock(2100001)==4 and stock(2100002)==1 and stock(2100003)==99)
+	assert(s.Satchel.choose_potion(s.cells,1,s.max_hp-s.hp).tpl==2100003)
+	var before: int=s.action_seq
+	click_control(red,red.size*.5,true)
+	await wait_for(func():return picker.visible and picker.kind==1,"右键查看生命药")
+	var blue: Control=hud.controls["法力药"]
+	click_control(blue,blue.size*.5,true)
+	assert(picker.visible and picker.kind==2)
+	click_control(picker,picker.row_rect(1).get_center())
+	assert(picker.visible and s.action_seq==before)
+	escape()
+	assert(not picker.visible and not ui.modal())
+	click_control(red,red.size*.5,true)
+	assert(picker.visible and picker.kind==1)
+	await get_tree().process_frame
+	if game.view.prompt.visible:
+		assert(not picker.get_global_rect().intersects(game.view.prompt.get_global_rect()))
+	await shot("potion-picker")
+	var life: int=s.hp
+	click_control(picker,picker.row_rect(1).get_center())
+	await wait_for(func():return not s.collecting_people and not picker.visible and stock(2100002)==0 and s.hp>=life+800,"指定中瓶，保留小瓶和大瓶")
+	assert(stock(2100001)==4 and stock(2100003)==99 and s.field_mouse.potion_left(1)>100)
+	click_control(red,red.size*.5,true)
+	click_control(picker,picker.row_rect(2).get_center())
+	await shot("potion-cooldown")
+	assert(picker.visible and stock(2100003)==99 and s.action_seq==before)
+	click_control(picker,picker.row_rect(2).get_center(),true)
+	assert(not picker.visible)
+	print("POTION PICKER PASS right click / mana / escape / missing / exact medium / shared cooldown / no skill")
 
 func check_accessories() -> void:
 	await wait_for(func():return game.active and game.map_name=="arcana" and not s.collecting_people and s.max_hp>0,"法师回城")

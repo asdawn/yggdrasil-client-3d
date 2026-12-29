@@ -77,18 +77,29 @@ func check_maze(dense: bool) -> void:
 		assert(s.move_origin>0 and s.move_origin!=origin)
 		print("MAZE EXIT ORIGIN ",origin," -> ",s.move_origin)
 	await wait_for(func():return not f.drops.is_empty() and not ui.hud.blocked,"返回野外接收掉落")
+	if "--check-auto-loot" in OS.get_cmdline_user_args():
+		await check_auto_room(ui,f)
+		return
 	if dense:
 		for large in [false,true]:
 			if game.Comfort.large!=large:
 				ui.menu("大字显示")
 			var font:=19 if large else 15
-			await wait_for(func():return f.drops.size()==12 and ui.loot.boxes.size()==12 and ui.loot.font_px==font,"同时显示十二件拾取标签 · %dpx"%font)
+			# A replacement page can arrive between layout and this frame.
+			# Equal counts alone don't guarantee we're checking the same IDs.
+			await wait_for(func():return f.drops.size()==12 and ui.loot.boxes.size()==12 and ui.loot.boxes.has_all(f.drops.keys()) and ui.loot.font_px==font,"同步十二件拾取标签与地面编号 · %dpx"%font)
 			for id in f.drops:
 				var rect: Rect2=ui.loot.boxes[id]
 				var part=game.actors["d"+str(id)].get_child(0)
+				assert(not part.get_parent().has_node("Tag"))
+				var row: Dictionary=f.drops[id]
+				var expected: String="%d AQUA"%row.coin if row.coin else s.Satchel.template(row.tpl).get("name","物品")
+				assert(row.title==expected and expected in ui.loot.titles[id])
 				assert(part.has_meta("scatter") and ui.loot.anchors.has(id))
 				assert(part.name==("aqua" if f.drops[id].coin else "Loot_"+game.GroundLoot.shape(f.drops[id].tpl)))
-				assert(game.actor_at(ui.loot.anchors[id])=="d"+str(id))
+				var anchor: Vector2=ui.loot.anchors[id]
+				var target: String=game.actor_at(anchor)
+				assert(target=="d"+str(id),"Drop %s at %s slot %s selected '%s'"%[id,anchor,row.get("slot"),target])
 				assert(ui.loot.hit(rect.get_center())==id and not ui.hud.captures(rect.get_center()))
 				assert(not ui.loot.player_box.intersects(rect))
 				for other in f.drops:
@@ -129,4 +140,31 @@ func check_maze(dense: bool) -> void:
 		assert(seen.has(id))
 	print("EVACUATED ",saved.size()," floor drops / ",seen.size()," total")
 	print("DENSE LOOT PASS" if dense else "MAZE LOOT PASS")
+	get_tree().quit()
+
+func check_auto_room(ui,f) -> void:
+	await wait_for(func():return ui.supply[0]==48 and s.locker_total==48,"确认行囊与暂存各 48 件")
+	var items: Array=f.drops.keys().filter(func(id):return not f.drops[id].coin)
+	assert(not items.is_empty())
+	var before: Dictionary=f.drops.duplicate(true)
+	var policy=ui.pickup
+	policy.automatic=3
+	await wait_for(func():return items.all(func(id):return policy.attempted.has(id)) and policy.nearest(s,f.drops)==-1,"自动拾取尝试满包地面件")
+	await get_tree().create_timer(.85).timeout
+	assert(items.all(func(id):return f.drops.has(id) and policy.waiting_for_room.has(id)))
+	assert(policy.nearest(s,f.drops)==-1)
+	ui.menu("背包")
+	await wait_for(func():return s.satchel.items.has(42),"找到可穿戴的戒指")
+	await get_tree().process_frame
+	click_control(s.satchel,s.satchel.rect_for(42).get_center(),true)
+	await wait_for(func():return ui.supply[0]==47 and not s.collecting_people,"右键穿戴空出一格")
+	assert(items.all(func(id):return f.drops.has(id) and f.drops[id].rev==before[id].rev))
+	ui.close()
+	await wait_for(func():return ui.supply[0]==48 and items.any(func(id):return not f.drops.has(id)),"原地自动拾取重新装满行囊")
+	assert(s.locker_total==48 and not s.collecting_people)
+	assert(items.filter(func(id):return not f.drops.has(id)).size()==1)
+	var next_request: int=policy.next_request
+	await get_tree().create_timer(.85).timeout
+	assert(policy.next_request==next_request and policy.nearest(s,f.drops)==-1)
+	print("AUTO LOOT PASS full / wait / equip / one slot / same ground revision")
 	get_tree().quit()

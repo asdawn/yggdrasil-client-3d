@@ -123,6 +123,14 @@ func check_divine_party() -> void:
 	await wait_for(func():return s.party_id and other.party_id==s.party_id and s.formation.vitals.has(other.live_cid),"队友生命同步")
 	ui.close()
 	await wait_for(func():return hud.roster.visible and hud.blessing_range(s.map_view.here,s.people_rows,other.live_cid)=="可支援","队友在支援范围")
+	await wait_for(func():return "支援范围" in hud.roster.tooltip_text,"神官队伍提示")
+	var chart=ui.chart
+	assert(not chart.support_box().has_area())
+	click_control(chart,Vector2(32,17))
+	await wait_for(func():return chart.expanded and chart.support_box().has_point(chart.marker(other.map_view.here)),"支援框覆盖同伴")
+	await shot("divine-map")
+	click_control(chart,Vector2(32,17))
+	await wait_for(func():return not chart.expanded and not ui.modal() and hud.strip.is_visible_in_tree() and not hud.blocked,"收起支援地图并恢复技能栏")
 	var id: int=queen(game).eid
 	var hits: Array[int]=[]
 	var refused: Array[int]=[]

@@ -9,6 +9,7 @@ const Loot = preload("res://view/loot.gd")
 class Host:
 	var game := {"active":true,"pointer":Vector2(-1,-1),"view":{"wardrobe":{"panel":{"visible":false}}}}
 	var s := {"map_view":{"noa":0},"live_cid":1,"live_job":1,"live_level":150,"hp":1870,"mp":371,"max_hp":2210,"max_mp":483,
+		"live_scene":1,"collecting_people":false,"wallet_rev":1,
 		"formation":{},"party_id":0,"coins":2360,"live_xp":8346,"next_xp":13000,"invite_party":0,"starter_supplies":false}
 	var c = preload("res://map_view.gd").new()
 	var mode := ""
@@ -71,6 +72,7 @@ func run() -> void:
 		f.focus_enabled = card==3
 		f.combo_enabled = card==5
 		f.divine_enabled = card==4
+		f.frost_enabled = card==2
 		ui.s.hp = 420 if card in [2,3] else 1870
 		ui.supply[1] = 0 if card==3 else 8
 		if row==jobs.size():
@@ -110,6 +112,12 @@ func run() -> void:
 				assert(hud.get_theme_default_font().get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=318)
 		if card==2:
 			assert("0.4 秒" in f.skill_notes(2,3)[0] and "1 秒" in f.skill_notes(2,3)[1])
+			var frost: PackedStringArray=f.skill_notes(2,6)
+			assert("3.5 格" in frost[0] and "8 个目标" in frost[0])
+			assert("1.2 秒" in frost[1] and "0.6 秒" in frost[1])
+			assert("扑击" in frost[2] and "免疫" in frost[3])
+			f.frost_enabled=false
+			assert(f.skill_notes(2,6)==PackedStringArray([frost[0]]))
 		if card==3:
 			assert("三轮" in f.skill_notes(3,2)[0] and "锁定地面" in f.skill_notes(3,6)[1])
 		if card in [1,11]:
@@ -325,7 +333,27 @@ func check_potion_preview(hud,ui) -> void:
 	host.hp-=1
 	life.mouse_entered.emit()
 	assert("绑定" in life.tooltip_text and ("超出上限 %d"%(799-small)) in life.tooltip_text)
+	var picker=hud.picker
+	picker.toggle(1)
+	assert("右键" in life.tooltip_text and hud.captures(picker.get_rect().get_center()))
+	assert(picker.selected(2100001).iid==10 and picker.selected(2100002).iid==11)
+	assert(picker.selected(2100003).is_empty())
+	host.cells.append({"box":1,"slot":3,"tpl":2100001,"iid":15,"bound":1})
+	assert(picker.selected(2100001).iid==15)
+	host.collecting_people=true
+	assert(picker.selected(2100001).is_empty())
+	host.collecting_people=false
+	host.live_scene+=1
+	assert(picker.selected(2100001).is_empty())
+	picker.tick()
+	assert(not picker.visible)
+	host.live_scene-=1
+	picker.toggle(1)
 	host.field_mouse.potion_until[1]=Time.get_ticks_msec()+4000
+	assert(picker.selected(2100002).is_empty())
+	picker.toggle(2)
+	assert(picker.kind==2 and picker.selected(2100011).iid==12 and picker.selected(2100012).is_empty())
+	picker.toggle(1)
 	life.mouse_entered.emit()
 	assert("冷却中" in life.tooltip_text)
 	mana.mouse_entered.emit()
@@ -333,7 +361,9 @@ func check_potion_preview(hud,ui) -> void:
 	host.field_mouse.potion_until[1]=0
 	host.hp=host.max_hp
 	life.mouse_entered.emit()
-	assert(life.tooltip_text=="生命已满")
+	assert(life.tooltip_text.begins_with("生命已满") and picker.selected(2100001).is_empty())
+	picker.toggle(1)
+	assert(not picker.visible)
 	host.cells=[]
 	mana.mouse_entered.emit()
 	assert(mana.tooltip_text.begins_with("法力药已用完") and "药商" in mana.tooltip_text)
@@ -343,7 +373,7 @@ func check_potion_preview(hud,ui) -> void:
 	assert("新手补给" in life.tooltip_text and "×5" in life.tooltip_text)
 	ui.supply[1]=8
 	life.mouse_entered.emit()
-	assert(life.tooltip_text=="生命已满")
+	assert(life.tooltip_text.begins_with("生命已满"))
 	host.starter_supplies=false
 	host.hp=saved[0]
 	host.mp=saved[1]
@@ -826,6 +856,19 @@ func check_bound_gear(bag) -> void:
 				row.dur=0
 				assert(bag.Mark.stat(row,slot)==0)
 	print("FIELD GUARD PASS elite grade / old grades / adjacent levels / personal / damaged")
+	for tpl in [1076110,1077110,1078110,1077155,1078195]:
+		var piece:={"tpl":tpl,"grade":6,"qty":1,"bound":0,"max_dur":1000,"dur":1000}
+		for plus in 16:
+			piece.plus=plus
+			for bind in [0,1]:
+				piece.bound=bind
+				for dur in [0,1000]:
+					piece.dur=dur
+					assert(bag.Mark.salvage_powder(piece)==0)
+					assert(bag.Mark.salvage_powder(piece,true)==(6 if tpl==1077155 else 7)+plus/3)
+		for invalid in [{"grade":2},{"grade":3},{"grade":5},{"tpl":1076111},{"tpl":1076195},{"qty":2},{"bound":2},{"r1":1},{"r2":1},{"max_dur":0},{"dur":1001},{"dur":-1},{"plus":-1},{"plus":16}]:
+			assert(bag.Mark.salvage_powder(piece.merged(invalid,true),true)==0)
+	print("GUARD SALVAGE PASS five templates / 16 levels / binding / sockets / damaged / legacy")
 	for tpl in [1076110,1077110,1078110,1073022,2000050]:
 		var row:={"tpl":tpl,"bound":1,"grade":6 if tpl in bag.GUARD_GEAR else 0}
 		assert(bag.may_store(row,false) and not bag.may_store(row,true))
@@ -1146,6 +1189,47 @@ func check_job_training(shell) -> void:
 	assert(not line.visible and hand.visible)
 	print("JOB TRAINING PASS 6 classes / jobless / 5 gates / layout / legacy")
 
+func check_frost_flag(shell) -> void:
+	var f=shell.field_mouse
+	var job: int=shell.live_job
+	shell.live_job=2
+	for bits in [128,192,64,255,0]:
+		f.sync_skills(shell,shell._u8(63,bits))
+		assert(f.training_enabled==bool(bits&64))
+		assert(f.frost_enabled==bool(bits&128))
+		assert(("定身" in "".join(f.skill_notes(2,6)))==bool(bits&128))
+		assert("定身" not in "".join(f.skill_notes(2,5)))
+	shell.live_job=1
+	f.sync_skills(shell,shell._u8(63,128))
+	assert(not f.frost_enabled)
+	shell.live_job=job
+	print("FROST NOTES PASS legacy / caster / training / reset / other skills")
+
+func check_slow_flag(shell) -> void:
+	var f=shell.field_mouse
+	var saved: Array=[shell.live_job,shell.field_slow_enabled]
+	for job in [1,2,3]:
+		shell.live_job=job
+		for slow in [true,false]:
+			shell.field_slow_enabled=slow
+			for bits in [1,129,128,0]:
+				f.sync_skills(shell,shell._u8(63,bits))
+				var no:=3 if job==1 else 4
+				var lines: PackedStringArray=f.skill_notes(job,no)
+				var joined:="".join(lines)
+				var expected: bool=slow and (job==2 or job==1 and bits&1)
+				assert(("减速" in joined)==expected)
+				assert(f.frost_enabled==(job==2 and bool(bits&128)))
+				if expected:
+					assert("15%" in joined and "扑击" in joined)
+					assert(("20%，持续 1.5 秒" if job==1 else "30%，持续 2 秒") in joined)
+				for line in lines:
+					assert(shell.get_theme_default_font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=318)
+	shell.live_job=saved[0]
+	shell.field_slow_enabled=saved[1]
+	f.sync_skills(shell,PackedByteArray())
+	print("SLOW NOTES PASS leap / ice / root flag independent / boss / legacy")
+
 func check_main_training(shell) -> void:
 	var f=shell.field_mouse
 	var saved: Array=[shell.live_level,shell.mastery[2],shell.main_iid,shell.main_tpl]
@@ -1239,6 +1323,27 @@ func check_ground_step(shell) -> void:
 	field.h=64
 	field.blocked.resize(field.w*field.h)
 	field.here=Vector2i(20,32)
+	var hero_saved: Array=[shell.hero_step_enabled,shell.live_level]
+	f.bound=2
+	for state in [[90,20,3,1,false],[90,19,3,1,true],[90,20,1,1,true],[5,20,3,1,true],[90,20,3,0,true],[90,20,3,1,true]]:
+		shell.live_job=state[0]
+		shell.live_level=state[1]
+		f.learned=state[2]
+		shell.move_origin=state[3]
+		shell.hero_step_enabled=state[4]
+		f.sync_skills(shell,shell._u8(63,16))
+		var enabled: bool=state==[90,20,3,1,true]
+		assert(f.ground_skill(shell)==(9002 if enabled else 0))
+		if not f.hero_step_enabled:
+			assert("点空地" not in "".join(f.skill_notes(90,2)))
+	assert("3.8 格" in f.step_error(90) and "5 敌" in f.skill_notes(90,2)[1])
+	assert(f.step_clear(field,Vector2i(23,34),f.skill_reach(90,2)))
+	assert(not f.step_clear(field,Vector2i(24,32),f.skill_reach(90,2)))
+	for line in f.skill_notes(90,2):
+		assert(shell.get_theme_default_font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=318)
+	shell.hero_step_enabled=hero_saved[0]
+	shell.live_level=hero_saved[1]
+	print("HERO STEP PASS level / learned / legacy / origin / diagonal / 3.8")
 	assert(f.step_clear(field,Vector2i(24,32),4))
 	assert(not f.step_clear(field,Vector2i(24,33),4))
 	assert(not f.step_clear(field,field.here,4))
@@ -1315,6 +1420,53 @@ func check_combo(shell) -> void:
 	f.sync_skills(shell,PackedByteArray())
 	print("COMBO HUD PASS 0..5 / cap / 2-point shield / learned / class / legacy")
 
+func check_recent_gains() -> void:
+	var state:={"live_cid":3,"live_scene":8,"live_level":75,"live_xp":200,"coins":900,"wallet_rev":5,"collecting_people":false}
+	var gains:=FieldHud.RecentGains.new()
+	gains.read(state,0)
+	assert(gains.xp_gain==0 and gains.money_gain==0)
+	state.collecting_people=true
+	state.live_xp+=1542
+	state.coins+=4272
+	state.wallet_rev+=6
+	gains.read(state,10)
+	assert(gains.xp_gain==0 and gains.money_gain==0)
+	state.collecting_people=false
+	gains.read(state,20)
+	gains.read(state,21)
+	assert(gains.xp_gain==1542 and gains.money_gain==4272)
+	state.live_xp+=60
+	state.coins+=12
+	state.wallet_rev+=1
+	gains.read(state,210)
+	assert(gains.xp_gain==1602 and gains.money_gain==4284)
+	state.wallet_rev-=1
+	state.coins-=12
+	gains.read(state,215)
+	assert(gains.money_gain==4284)
+	state.wallet_rev+=2
+	state.coins-=88
+	gains.read(state,220)
+	assert(gains.money_gain==0 and gains.xp_gain==1602)
+	gains.read(state,20+gains.WINDOW_MS)
+	assert(gains.xp_gain==0)
+	state.live_level+=1
+	state.live_xp=5000
+	state.coins+=10
+	state.wallet_rev+=1
+	gains.read(state,3000)
+	assert(gains.xp_gain==0 and gains.money_gain==10)
+	state.live_scene+=1
+	state.live_xp+=200
+	gains.read(state,3010)
+	assert(gains.xp_gain==0 and gains.money_gain==0)
+	state.live_cid+=1
+	state.coins+=50000
+	state.wallet_rev+=1
+	gains.read(state,3020)
+	assert(gains.money_gain==0)
+	print("RECENT GAINS PASS snapshot / duplicate / batched kills / spend / expiry / level / scene / character")
+
 func flat_tasks() -> void:
 	var shell = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(shell)
@@ -1324,6 +1476,7 @@ func flat_tasks() -> void:
 	check_focus(shell)
 	check_combo(shell)
 	check_divine(shell)
+	check_recent_gains()
 	check_ground_step(shell)
 	shell.map_view.bell.ready = true
 	shell._gate_chrome()
@@ -1367,6 +1520,8 @@ func flat_tasks() -> void:
 	for i in range(1,tiles.size()):
 		assert(tiles[i-1].get_rect().end.y<=tiles[i].position.y,"skills %d %s %s in %s"%[i,tiles[i-1].get_rect(),tiles[i].get_rect(),body.size])
 	assert("嘲讽" in tiles[3].tooltip_text and "高塔" in tiles[3].tooltip_text)
+	check_frost_flag(shell)
+	check_slow_flag(shell)
 	check_main_training(shell)
 	shell._pop_panel()
 	var held := {"box":3,"slot":101,"iid":94,"rev":1,"tpl":2100001,"qty":1}

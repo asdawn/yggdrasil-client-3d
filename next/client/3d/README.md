@@ -151,6 +151,8 @@ python -B next/tools/verify_climb.py --check-pattern
 python -B next/tools/verify_climb.py --check-pattern-hero
 python -B next/tools/verify_climb.py --check-slip
 python -B next/tools/verify_climb.py --check-slip-hit
+python -B next/tools/verify_climb.py --check-hero-step
+python -B next/tools/verify_climb.py --check-hero-step-hit
 python -B next/tools/verify_climb.py --check-guard
 python -B next/tools/verify_climb.py --check-mentor
 python -B next/tools/verify_climb.py --check-mentor-hero
@@ -255,6 +257,7 @@ python -B next/tools/model_book.py --check
 
 ## 野外快捷操作
 
+- 拉丝媞雅拉 20 级学会穿步。点击第二格绑定后，右键点敌可原地直线攻击。服务器支持点地穿步时，右键点 3.8 格内的空地，沿金色箭头穿行，最多击中 5 个敌人。落点要避开怪物和危险预警，不能穿墙、跨区或进入营地。空穿消耗法力并进入冷却，不增加熟练度。用 `--check-hero-step` 测试斜向空穿，`--check-hero-step-hit` 测试命中及英灵双倍熟练度。
 - 左键点击红药或蓝药会按当前缺口选药。右键打开按小、中、大固定排列的药品面板，可查看预计回复量、随身数量及冷却。左键点击可用的一行只使用该档一瓶，右键或 Esc 收起面板。
 - 野外经验条上方短暂显示本级新增经验和 AQUA 收入。升级后切换到升级提示，消费会清除先前的收入提示。
 - 进入对应猎区后按 M，在大地图或「目的地」查看适合当前等级的练级点。到达后自行选怪攻击。部分营地提供绕行路线。

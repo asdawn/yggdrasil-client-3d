@@ -1,28 +1,52 @@
-func check_harmony(hero: bool) -> void:
+func check_harmony(hero: bool,exchange:=false) -> void:
 	var ui=game.journey
+	var title:="图样换碎片" if exchange else "谐音石合成"
+	var tag:="exchange" if exchange else "harmony"
+	var ingredient:=2000011 if exchange else 2000003
+	var product:=2000003 if exchange else 2000004
+	var need:=4 if exchange else 3
+	var recipe:=504 if exchange else 501
 	await wait_for(func():return game.active and game.map_name=="royalia" and not s.collecting_people and s.harmony_enabled,"王都铁匠可合成谐音石")
 	assert((s.live_job==90)==hero and s.guard_enabled!=hero and s.coins==0)
 	var purse: int=s.wallet_rev
 	var revision: int=s.map_view.journal.rev
-	var amount: int=4 if hero else 3
+	var amount: int=need+int(hero)
 	assert(s.cells.filter(func(row):return row.box==1).size()==48)
-	assert(stock(2000003)==amount+5)
-	s.harmony_enabled=false
-	s._push_panel("谐音石合成")
+	assert(stock(ingredient)==amount+5)
+	if exchange:
+		assert(s.guard_exchange_enabled)
+		s.guard_exchange_enabled=false
+		ui.visit(5)
+		await wait_for(func():return ui.mode=="talk" and ui.options.has("谐音石合成"),"旧服保留谐音石合成")
+		assert(not ui.options.has(title))
+		ui.close()
+	else:
+		s.harmony_enabled=false
+	s._push_panel(title)
 	assert(not is_instance_valid(s.guard_forge))
-	s.harmony_enabled=true
+	if exchange:
+		s.guard_exchange_enabled=true
+	else:
+		s.harmony_enabled=true
 	ui.visit(5)
-	await wait_for(func():return ui.mode=="talk" and ui.options.has("谐音石合成"),"拜访王都铁匠")
+	await wait_for(func():return ui.mode=="talk" and ui.options.has(title),"拜访王都铁匠")
 	assert(ui.options.has("卫队锻造")!=hero)
 	if hero:
 		assert(not s.feather_enabled and not ui.options.has("林羽披风"))
-	await shot("harmony-smith")
-	ui.options["谐音石合成"].pressed.emit()
-	await wait_for(func():return is_instance_valid(s.guard_forge) and s.guard_forge.is_visible_in_tree(),"打开合成")
+	await shot(tag+"-smith")
+	if exchange and not hero:
+		ui.options["修理"].pressed.emit()
+		await wait_for(func():return s._page_open("修理"),"修理台保留五项配方")
+		await shot("exchange-repair")
+		await click_button(title)
+	else:
+		ui.options[title].pressed.emit()
+	await wait_for(func():return is_instance_valid(s.guard_forge) and s.guard_forge.is_visible_in_tree(),"打开"+title)
 	var forge=s.guard_forge
 	assert(forge.harmony and forge.buttons.size()==1 and forge.buttons[0].icon)
-	assert(forge.shards.size()==3 and forge.shards.all(func(pic):return pic.texture!=null))
-	assert(forge.confirm.disabled and forge.stock(2000003)==amount)
+	assert(forge.exchange==exchange and forge.recipe_base==recipe)
+	assert(forge.shards.size()==need and forge.shards.all(func(pic):return pic.texture!=null))
+	assert(forge.confirm.disabled and forge.stock(ingredient)==amount)
 	for tpl in [2000003,2000004,2000008,2000011]:
 		var material: Dictionary={"tpl":tpl,"bound":1}
 		assert(s.Satchel.may_store(material,false) and not s.Satchel.may_store(material,true))
@@ -30,9 +54,13 @@ func check_harmony(hero: bool) -> void:
 		assert(not s.Satchel.may_store(material,false))
 	# A missing zero fee or zero grade must not authorize a free craft.
 	forge.selected=0
-	var sample: PackedByteArray=s._u32(1,s.live_scene)+s._q(7,14)+s._q(9,1)+s._q(12,501)+s._q(14,1)+s._u32(16,1)
-	sample+=s._u32(29,25)+s._q(30,purse)+s._u32(32,2000004)+s._u8(33,1)
-	for extra in [s._u8(34,0),s._q(19,0),s._q(19,1)+s._u8(34,0)]:
+	var sample: PackedByteArray=s._u32(1,s.live_scene)+s._q(7,14)+s._q(9,1)+s._q(12,recipe)+s._q(14,1)+s._u32(16,1)
+	sample+=s._u32(29,25)+s._q(30,purse)+s._u32(32,product)+s._u8(33,1)
+	var bad:=[s._u8(34,0)+s._q(23,0),s._q(19,0)+s._q(23,0),s._q(19,1)+s._u8(34,0)+s._q(23,0)]
+	if exchange:
+		bad.append(s._q(19,0)+s._u8(34,0))
+		bad.append(s._q(19,0)+s._u8(34,0)+s._q(23,1))
+	for extra in bad:
 		forge.request=25
 		forge.wallet=purse
 		forge.stage=forge.Stage.REQUEST
@@ -41,36 +69,46 @@ func check_harmony(hero: bool) -> void:
 	forge.stage=forge.Stage.COST
 	forge.quote=14
 	forge.binding=1
-	forge.cost(s._u32(1,s.live_scene)+s._q(7,14)+s._u16(9,1)+s._u32(10,2000003)+s._u32(11,3)+s._u32(12,8)+s._u8(13,0))
+	forge.cost(s._u32(1,s.live_scene)+s._q(7,14)+s._u16(9,1)+s._u32(10,ingredient)+s._u32(11,need)+s._u32(12,amount)+s._u8(13,0))
 	assert(forge.stage==forge.Stage.IDLE and forge.confirm.disabled)
+	if exchange:
+		click_control(forge.buttons[0],forge.buttons[0].size*.5)
+		await wait_for(func():return forge.stage==forge.Stage.REVIEW,"取消兑换前报价")
+		ui.close()
+		assert(not is_instance_valid(s.guard_forge) and stock(ingredient)==amount+5)
+		ui.visit(5)
+		await wait_for(func():return ui.mode=="talk" and ui.options.has(title),"取消后再次拜访")
+		ui.options[title].pressed.emit()
+		await wait_for(func():return is_instance_valid(s.guard_forge) and s.guard_forge.is_visible_in_tree(),"重新打开兑换")
+		forge=s.guard_forge
 	for attempt in 2:
 		click_control(forge.buttons[0],forge.buttons[0].size*.5)
-		await wait_for(func():return forge.stage==forge.Stage.REVIEW and not forge.confirm.disabled,"绑定碎片与零费用报价")
+		await wait_for(func():return forge.stage==forge.Stage.REVIEW and not forge.confirm.disabled,"绑定材料与零费用报价")
 		assert(forge.rows.size()==1 and forge.rows[0].have==amount and forge.binding==1)
-		assert("免费" in forge.confirm.text and s.coins==0 and stock(2000003)==amount+5)
+		assert("免费" in forge.confirm.text and s.coins==0 and stock(ingredient)==amount+5)
 		if not attempt:
 			forge.expires=Time.get_ticks_msec()-1
 			forge.submit()
 			assert(forge.confirm.disabled and forge.stage==forge.Stage.IDLE)
-	await shot("harmony-review")
+	await shot(tag+"-review")
 	var sends: int=s.seq
 	click_control(forge.confirm,forge.confirm.size*.5)
 	forge.submit()
 	assert(forge.confirm.disabled and s.seq==sends+1)
-	await wait_for(func():return not s.collecting_people and forge.stage==forge.Stage.DELIVERED,"背包满格交付谐音石")
+	await wait_for(func():return not s.collecting_people and forge.stage==forge.Stage.DELIVERED,"背包满格交付成品")
 	assert(s.coins==0 and s.wallet_rev==purse and s.map_view.journal.rev==revision+1)
-	assert(stock(2000003)==amount+2 and forge.stock(2000003)==amount-3)
+	assert(stock(ingredient)==amount+5-need and forge.stock(ingredient)==amount-need)
 	assert(s.cells.filter(func(row):return row.box==1).size()==48)
-	var gems: Array=s.cells.filter(func(row):return row.box==1 and row.tpl==2000004)
+	var gems: Array=s.cells.filter(func(row):return row.box==1 and row.tpl==product)
 	assert(gems.size()==1 and gems[0].bound==1 and gems[0].qty==(999 if hero else 1))
-	assert("已合成" in forge.status.text and "免费" in forge.fee.text)
-	await shot("harmony-success")
+	assert(("已兑换" if exchange else "已合成") in forge.status.text and "免费" in forge.fee.text)
+	await shot(tag+"-success")
 	click_control(forge.buttons[0],forge.buttons[0].size*.5)
 	assert(forge.confirm.disabled and "不足" in forge.status.text)
-	await shot("harmony-short")
+	await shot(tag+"-short")
 	ui.close()
 	assert(not is_instance_valid(s.guard_forge))
-	print("HARMONY PASS ",s.live_job," / bound only / no fee / full bag / qty ",gems[0].qty," / stale / single commit")
+	print("GUARD EXCHANGE PASS " if exchange else "HARMONY PASS ",s.live_job," / bound only / no fee / full bag / qty ",gems[0].qty," / stale / single commit")
 	get_tree().quit()
 
 func pattern_goods(tpl: int,bound: int) -> Dictionary:
@@ -302,6 +340,43 @@ func check_feather_forge() -> void:
 	await wait_for(func():return stored(loose.iid,2),"确认后穿戴披风")
 	assert(s.cells.any(func(row):return row.iid==loose.iid and row.bound==1 and row.slot==11))
 	print("FEATHER FORGE PASS bound priority / two quotes / 10000 each / bind on wear")
+	get_tree().quit()
+
+func check_guard_salvage() -> void:
+	await wait_for(func():return game.active and game.map_name=="royalia" and not s.collecting_people and stored(824021,1),"卫队装进入行囊")
+	assert(s.guard_salvage_enabled)
+	var coins: int=s.coins
+	s._push_panel("背包")
+	await get_tree().process_frame
+	var bag=s.satchel
+	for row in [[20,1,10],[21,0,6]]:
+		var slot: int=row[0]
+		var bound: int=row[1]
+		var gain: int=row[2]
+		var item: Dictionary=bag.items[slot].duplicate()
+		assert(bag.can_salvage(item) and bag.powder_yield(item)==gain)
+		s.guard_salvage_enabled=false
+		assert(not bag.can_salvage(item))
+		s.guard_salvage_enabled=true
+		var before:=stock(2000008)
+		click_control(bag,bag.rect_for(slot).get_center())
+		await wait_for(func():return bag.selected==slot and bag.salvage.visible,"选择卫队装")
+		click_point(bag.salvage.get_global_rect().get_center())
+		await wait_for(func():return bag.preview.visible and bag.current(item),"拆解前仍持有原件")
+		assert(("刻纹粉 ×%d"%gain) in bag.preview.dialog_text)
+		assert(("角色绑定" if bound else "未绑定") in bag.preview.dialog_text)
+		await shot("guard-powder-"+str(slot))
+		bag.preview.get_cancel_button().pressed.emit()
+		await wait_for(func():return not bag.preview.visible and bag.current(item),"取消拆解保留原件")
+		assert(before==stock(2000008) and s.coins==coins)
+		click_point(bag.salvage.get_global_rect().get_center())
+		await wait_for(func():return bag.preview.visible,"再次确认卫队装")
+		bag.preview.get_ok_button().pressed.emit()
+		await wait_for(func():return not s.collecting_people and not bag.current(item) and stock(2000008)==before+gain,"收到准确数量的刻纹粉")
+		assert(s.cells.any(func(cell):return cell.box==1 and cell.tpl==2000008 and cell.bound==bound and cell.qty==gain))
+		assert(s.coins==coins)
+		await get_tree().process_frame
+	print("GUARD POWDER PASS broken +9 bound 10 / unbound 6 / legacy / cancel / no fee")
 	get_tree().quit()
 
 func check_guard_forge() -> void:
