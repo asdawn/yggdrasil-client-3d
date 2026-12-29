@@ -100,6 +100,7 @@ func add(row: Control,title: String,action: Callable) -> Button:
 
 func enable(active: bool) -> void:
 	close()
+	hud.gains=hud.RecentGains.new()
 	s.panel_host = pages if active else null
 	root.visible = active
 	if active:
@@ -136,6 +137,7 @@ func refresh_supplies() -> void:
 	buttons["背包"].tooltip_text = tip
 	hud.controls["背包"].tooltip_text = "背包  ·  "+tip
 	supply = count
+	pickup.inventory_changed(s,count[0])
 
 func clear() -> void:
 	respawn_label=null
@@ -146,6 +148,7 @@ func clear() -> void:
 	box.reset_size()
 
 func close() -> void:
+	hud.picker.hide()
 	system_menu.hide()
 	chart.resize_map(false)
 	pending = -1
@@ -265,6 +268,7 @@ func pickup_menu(change := -1) -> void:
 	option("地面显示    "+pickup.LABELS[pickup.tier],pickup_menu.bind(0))
 	option("自动拾取    "+pickup.AUTO[pickup.automatic],pickup_menu.bind(1))
 	line("点击切换并保存。自动拾取只取两格内的可见物品，手动操作优先。")
+	line("行囊和暂存都放不下时，腾出位置后会再试一次。")
 	line("野外普通掉落",Color("8fe4eb"))
 	line("优先 · 首次命中者先拾取。\n同队 · 5 秒后，开战时的队友也能捡。\n公开 · 10 秒后，所有人都能捡。")
 	line("AQUA 仅本人可见和拾取。")
@@ -533,7 +537,24 @@ func travel_practice() -> void:
 func starter_option() -> void:
 	if s.starter_supplies:
 		icon_option("领取补给   小红药 ×5   小蓝药 ×3",interact_verb.bind(16),1)
-		line("每个角色可领一次。药品绑定，也可稍后回城领取。",s.Hud.GOLD)
+		line("每个角色限领一次，药品绑定。",s.Hud.GOLD)
+
+func profession_options() -> void:
+	var f = s.field_mouse
+	var job: Array = s.Pages.profession_task(s)
+	line(job[0],s.Hud.GOLD)
+	line(job[1])
+	practice_option()
+	if s.live_job==90 or (f.books&63)==63:
+		option("查看技能",menu.bind("技能"))
+	elif not f.books&2 and c.map_key in c.chart.CITIES:
+		icon_option("前往委托看板",visit.bind(6),3)
+	elif f.books&2 and not f.books&4 and c.map_key=="grassland":
+		icon_option("前往狼谷路口",travel.bind(Vector2i(240,32)),3)
+	elif f.books&4 and not f.books&8 and c.map_key=="royalia":
+		icon_option("前往委托看板",visit.bind(6),3)
+	else:
+		option("查看目的地",menu.bind("目的地"))
 
 func tasks() -> void:
 	shown_tasks = task_state()
@@ -551,8 +572,13 @@ func tasks() -> void:
 		list.add_child(HSeparator.new())
 	var f = s.field_mouse
 	var ready: bool = f.hunt_ready(s.live_job)
+	# Keep local objectives above the route to a different starting town.
+	var local_hunt: bool = c.map_key in ["arcana","sylvan"] and s.live_job!=90 and not f.books&2
 	if ready:
 		hunt_route()
+		list.add_child(HSeparator.new())
+	elif local_hunt:
+		profession_options()
 		list.add_child(HSeparator.new())
 	if c.bell.ready:
 		var goal := Itinerary.task(c)
@@ -566,21 +592,8 @@ func tasks() -> void:
 		else:
 			option("查看本地出口",menu.bind("目的地"))
 		list.add_child(HSeparator.new())
-	if not ready:
-		var job: Array = s.Pages.profession_task(s)
-		line(job[0],s.Hud.GOLD)
-		line(job[1])
-		practice_option()
-		if s.live_job==90 or (f.books&63)==63:
-			option("查看技能",menu.bind("技能"))
-		elif not f.books&2 and c.map_key in c.chart.CITIES:
-			icon_option("前往委托看板",visit.bind(6),3)
-		elif f.books&2 and not f.books&4 and c.map_key=="grassland":
-			icon_option("前往狼谷路口",travel.bind(Vector2i(240,32)),3)
-		elif f.books&4 and not f.books&8 and c.map_key=="royalia":
-			icon_option("前往委托看板",visit.bind(6),3)
-		else:
-			option("查看目的地",menu.bind("目的地"))
+	if not ready and not local_hunt:
+		profession_options()
 	Expedition.add_goals(self)
 	if not s.commission_map.is_empty():
 		s.rescue.tasks(self)
@@ -615,7 +628,37 @@ func destinations() -> void:
 		if c.tower_checkpoint>1:
 			option("从第 %d 层继续"%c.tower_checkpoint,tower_go.bind(12))
 	practice_option()
+	var turn:=Itinerary.wasteland_turn(c,s)
+	if turn==Itinerary.LAVA_TURN:
+		line("绕开战犬约多跑 8 秒，到点后再选熔岩区西营。",s.Hud.GOLD)
+		sign_option("先绕开战犬    (38, 30)",travel_turn.bind(turn),"目的地")
+	elif turn==Itinerary.PRISON_TURN:
+		line("避开混沌领主约多跑 27 秒，沿途仍有怪。",s.Hud.GOLD)
+		line("到点再从地图选东营，或从目的地选地下监牢西营。")
+		sign_option("先绕开混沌领主    (272, 96)",travel_turn.bind(turn),"目的地")
+	var stops:=Itinerary.training_stops(c,s)
+	if not stops.is_empty():
+		if Itinerary.GUARDIAN_WAIT in stops.values():
+			line("第六招 · 在西侧等守卫，上下走一格躲陨石。",s.Hud.GOLD)
+			line("小心海将，向东追击或有人引怪时可能遭遇。")
+		elif Itinerary.HOUNDS_WAIT in stops.values():
+			line("备好生命药，从西营跑去等 147 级战犬。",s.Hud.GOLD)
+		elif Itinerary.LAVA_WAIT in stops.values():
+			line("补满血，备好大生命药，再去等 155 级焰犬。",s.Hud.GOLD)
+		elif Itinerary.PRISON_WAIT in stops.values():
+			line("带好生命药，等 165 级狱卒。攒钱可回熔岩区。",s.Hud.GOLD)
+		elif Itinerary.CITADEL_WAIT in stops.values():
+			line("补满血，从西营出发等 180 级盾卫。",s.Hud.GOLD)
+		elif Itinerary.THRONE_WAIT in stops.values():
+			line("补满血，从西营出发等 195 级黑卫。",s.Hud.GOLD)
+		else:
+			line("本区练级    到达后左键点怪",s.Hud.GOLD)
+		for title in stops:
+			var at: Vector2i=stops[title]
+			sign_option("%s    (%d, %d)"%[title,at.x,at.y],travel_training.bind(title,at),"讨伐")
 	if c.map_key==Expedition.OUTPOST_MAP:
+		if Itinerary.needs_outpost(c,s):
+			line("击败破门兽取得凭证，80 级可用第五招。",s.Hud.GOLD)
 		sign_option("哨所 · 破门兽",travel_hunt.bind(Expedition.OUTPOST),"讨伐")
 	for boss in c.encounters.bosses:
 		if c._on_map(boss.zone):
@@ -667,9 +710,27 @@ func travel_hunt(spawn: Vector2i) -> void:
 	travel(at)
 	s.field_mouse.notice("前往刷新点西侧 4 格等候  (%d, %d)"%[at.x,at.y])
 
+func travel_turn(at: Vector2i) -> void:
+	if Itinerary.wasteland_turn(c,s)==at:
+		travel(at)
+	elif mode=="目的地":
+		destinations()
+
+func travel_training(title: String,at: Vector2i) -> void:
+	# The player may cross a zone seam or gain a level with this page open.
+	if Itinerary.training_stops(c,s).get(title)!=at:
+		if mode=="目的地":
+			destinations()
+		return
+	travel(at)
+
 func travel(at: Vector2i) -> void:
 	close()
 	game.go(at)
+
+func walk_to(at: Vector2i) -> void:
+	close()
+	game.go(at,0,true)
 
 func visit(index: int) -> void:
 	close()
@@ -785,7 +846,10 @@ func speak(i: int) -> void:
 			sign_option("守卫粮车",interact_verb.bind(2),"营救")
 	if i in [4,5]:
 		var page := "商店" if i==4 else "修理"
-		icon_option(page,menu.bind(page),1 if i==4 else 4)
+		if i==5:
+			sign_option(page,menu.bind(page),page)
+		else:
+			icon_option(page,menu.bind(page),1)
 	if i==4:
 		starter_option()
 	if s.mentor_enabled and c.map_key=="royalia":
@@ -800,13 +864,15 @@ func speak(i: int) -> void:
 	if i==5 and c.map_key=="royalia" and s.feather_enabled:
 		sign_option("林羽披风",menu.bind("林羽披风"),"林羽披风")
 	if i==5 and c.map_key=="royalia" and s.guard_enabled and s.live_job!=90:
-		icon_option("卫队锻造",menu.bind("卫队锻造"),4)
+		sign_option("卫队锻造",menu.bind("卫队锻造"),"卫队锻造")
 	if i==5 and c.map_key=="royalia" and s.harmony_enabled:
-		icon_option("谐音石合成",menu.bind("谐音石合成"),9)
+		sign_option("谐音石合成",menu.bind("谐音石合成"),"谐音石合成")
+	if i==5 and c.map_key=="royalia" and s.guard_exchange_enabled:
+		sign_option("图样换碎片",menu.bind("图样换碎片"),"图样换碎片")
 	if i==5 and c.map_key=="royalia" and s.pattern_enabled:
-		icon_option("纹片配方",menu.bind("纹片配方"),9)
+		sign_option("纹片配方",menu.bind("纹片配方"),"纹片配方")
 	if i==5 and c.map_key=="royalia" and b.ready:
-		icon_option("嵌件工坊",workshop.bind(-1),9)
+		sign_option("嵌件工坊",workshop.bind(-1),"工坊")
 	if i==10 and c._player_safe():
 		camp_actions()
 	if i==6:

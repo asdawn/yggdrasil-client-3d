@@ -103,8 +103,9 @@ var guard_enabled := false
 var feather_enabled := false
 var starter_supplies := false
 var harmony_enabled := false
+var guard_exchange_enabled := false
 var pattern_enabled := false
-const SMITH_PAGES := ["林羽披风","卫队锻造","谐音石合成","纹片配方"]
+const SMITH_PAGES := ["林羽披风","卫队锻造","谐音石合成","纹片配方","图样换碎片"]
 var guard_forge
 var mentor_enabled := false
 var char_rev := 0
@@ -230,6 +231,8 @@ var job_training_enabled:=false
 var offhand_enabled:=false
 var accessories_enabled:=false
 var field_sales_enabled:=false
+var guard_salvage_enabled:=false
+var field_slow_enabled:=false
 var weapon_reach_enabled:=false
 var stat_invested := [0, 0, 0, 0]
 var stat_draft := [0, 0, 0, 0]
@@ -692,6 +695,8 @@ func _push_panel(title: String) -> void:
 		return
 	if title=="谐音石合成" and (not harmony_enabled or map_view.map_key!="royalia"):
 		return
+	if title=="图样换碎片" and (not guard_exchange_enabled or map_view.map_key!="royalia"):
+		return
 	if title=="纹片配方" and (not pattern_enabled or map_view.map_key!="royalia"):
 		return
 	# All smith recipes use the same quote channel. Do not leave an inactive
@@ -980,7 +985,8 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		else:
 			guard_forge=preload("res://ui/guard_forge.gd").new()
 			guard_forge.feather=title=="林羽披风"
-		guard_forge.setup(self,sheet,text,title=="谐音石合成")
+			guard_forge.exchange=title=="图样换碎片"
+		guard_forge.setup(self,sheet,text,title in ["谐音石合成","图样换碎片"])
 	elif title=="精灵符文":
 		sheet.custom_minimum_size.y = 432
 		preload("res://ui/elven_craft.gd").new().setup(self,sheet,text)
@@ -1243,6 +1249,7 @@ func _reset_result() -> void:
 	feather_enabled=false
 	starter_supplies=false
 	harmony_enabled=false
+	guard_exchange_enabled=false
 	pattern_enabled=false
 	mentor_enabled=false
 	char_rev=0
@@ -1654,6 +1661,8 @@ func _drop_link(why: String) -> void:
 	offhand_enabled=false
 	accessories_enabled=false
 	field_sales_enabled=false
+	guard_salvage_enabled=false
+	field_slow_enabled=false
 	trade_sale={}
 	weapon_reach_enabled=false
 	retry_at = 0
@@ -1992,6 +2001,7 @@ func _apply_scene(body: PackedByteArray) -> void:
 	mentor_enabled=key=="royalia" and (_u8_of(body,45)&2)!=0
 	guard_enabled=key=="royalia" and (_u8_of(body,45)&1)!=0
 	harmony_enabled=key=="royalia" and (_u8_of(body,45)&4)!=0
+	guard_exchange_enabled=key=="royalia" and (_u8_of(body,45)&64)!=0
 	pattern_enabled=key=="royalia" and (_u8_of(body,45)&8)!=0
 	feather_enabled=key=="royalia" and live_job in range(1,6) and (_u8_of(body,45)&16)!=0
 	floor_id = _u8_of(body,25)
@@ -2150,6 +2160,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			offhand_enabled=false
 			accessories_enabled=false
 			field_sales_enabled=false
+			guard_salvage_enabled=false
+			field_slow_enabled=false
 			weapon_reach_enabled=false
 			respawn_enabled=false
 			sized_capable=false
@@ -2165,6 +2177,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			offhand_enabled=(training_flags&2)!=0
 			accessories_enabled=(training_flags&4)!=0
 			field_sales_enabled=(training_flags&8)!=0 and (_u32_of(body,4)&(1<<5))!=0
+			guard_salvage_enabled=(training_flags&64)!=0 and (_u32_of(body,4)&(1<<5))!=0
+			field_slow_enabled=(training_flags&128)!=0
 			weapon_reach_enabled=(training_flags&16)!=0
 			respawn_enabled=(_u32_of(body,4)&RESPAWN_BITS)==RESPAWN_BITS
 			sized_capable=(CAPS & _u32_of(body,4) & SIZED_BITS)==SIZED_BITS

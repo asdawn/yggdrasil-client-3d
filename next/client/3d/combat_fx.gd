@@ -172,7 +172,6 @@ func defeat(actor: Node3D) -> void:
 	deaths += 1
 	actor.set_meta("dying",true)
 	actor.reparent(self,true)
-	actor.get_node("Tag").hide()
 	if actor.has_node("Tell"):
 		actor.get_node("Tell").hide()
 	var body := actor.get_child(0) as Node3D
@@ -229,6 +228,18 @@ func make_warning(actor: Node3D,move: int,cross: bool) -> Node3D:
 	# the occupied cells and the hollow centre away from the world grid.
 	tell.top_level = true
 	actor.add_child(tell)
+	if move==7:
+		# Each spider has a different initial aim and a separate cast clock.
+		var thread := MeshInstance3D.new()
+		var silk := PlaneMesh.new()
+		silk.size=Vector2(15,15)
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("res://assets/silk.gdshader")
+		silk.material=ink
+		thread.mesh=silk
+		thread.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tell.add_child(thread)
+		return tell
 	var ring := MeshInstance3D.new()
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = .40
@@ -278,7 +289,7 @@ func warning(actor: Node3D,m: Dictionary,field=null,viewer:=Vector3.INF) -> int:
 		span=3
 	elif m.move==2 and m.wind<=0:
 		stage=Mark.ECHO
-	var live: bool = m.wind>0 and (slam or m.move in [1,2,5,6,8,9,10])
+	var live: bool = m.wind>0 and (slam or m.move in [1,2,5,6,7,8,9,10])
 	match stage:
 		Mark.ECHO: live=m.after>=20
 		Mark.SNARE: live=m.after>0
@@ -295,6 +306,16 @@ func warning(actor: Node3D,m: Dictionary,field=null,viewer:=Vector3.INF) -> int:
 	var wild: bool = field!=null and (slam or m.move==9) and m.elite and world_bosses.get(m.zone,"")==m.name
 	if not tell:
 		tell=make_warning(actor,m.move,cross)
+	if m.move==7:
+		# Silk follows one player. The projected aim only shows its initial
+		# direction, so don't mark it as a damaging tile or a personal hit.
+		tell.global_position=Vector3(m.x+.5,.08,-m.y-.5)
+		var ink: ShaderMaterial=tell.get_child(0).mesh.material
+		ink.set_shader_parameter("aim",Vector2(m.aim.x-m.x,m.y-m.aim.y))
+		ink.set_shader_parameter("progress",1.-clampf(m.wind/32.,0.,1.))
+		ink.set_shader_parameter("strong",Comfort.contrast)
+		tell.show()
+		return 0
 	if wild and (not tell.visible or not tell.has_meta("duration")):
 		# Damage during the tell must not change its original duration.
 		var enraged: bool = m.after>0 if slam else m.hp*2<=m.max and m.wind<=26

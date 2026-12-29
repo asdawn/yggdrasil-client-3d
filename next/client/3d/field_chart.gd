@@ -1,13 +1,24 @@
 extends Control
 ## One region, with the same north-up transform as the flat client.
 const Expedition = preload("res://expedition.gd")
+const Itinerary = preload("res://itinerary.gd")
 const HUNT := -7
 const PRACTICE := -8
+const TRAINING := -9
+const CAMP := -10
+const EXIT := -11
 const GOLD := Color("f5cf87")
 const TEAL := Color("84ffe4")
 const SKY := Color("90dbff")
 const INK := Color("08131f")
 const ORIGIN := Vector2(12,34)
+const DETOUR_BUTTON := Rect2(715,430,211,33)
+const DETOURS := {
+	"cave.horn": Vector2i(528,96),
+	"frostvalley.grotto": Vector2i(528,96),
+	"sands.temple": Vector2i(720,96),
+	"frostvalley.foot": Vector2i(72,80),
+}
 var ui
 var c
 var s
@@ -51,6 +62,14 @@ func resize_map(big: bool) -> void:
 
 func marker(cell: Vector2i) -> Vector2:
 	return ORIGIN+Vector2(cell.x-start+.5,c.chart.rows-.5-cell.y)*pixels
+
+# Resolve the same grid square for the tooltip and the movement request.
+func local_cell(point: Vector2) -> Vector2i:
+	return Vector2i((point-ORIGIN)/pixels)
+
+func grid_cell(point: Vector2) -> Vector2i:
+	var local := local_cell(point)
+	return Vector2i(start+local.x,c.chart.rows-1-local.y)
 
 func update_zone() -> void:
 	var index: int = c.chart.zone_index(c)
@@ -124,7 +143,7 @@ func trim(box: Rect2) -> void:
 func starter() -> String:
 	if c.tower_floor or c.maze_floor or s.hp<=0:
 		return ""
-	return ui.Itinerary.practice(hunting,c.map_key,c.here,s.live_level,s.field_mouse.beasts)
+	return Itinerary.practice(hunting,c.map_key,c.here,s.live_level,s.field_mouse.beasts)
 
 func refresh() -> void:
 	update_zone()
@@ -154,7 +173,7 @@ func refresh() -> void:
 		if c._on_map(boss.zone):
 			add_pin(Vector2i(boss.x,boss.y),boss.name,HUNT,Color("ff986d"))
 	for cell in c.chart.EXITS[c.map_key]:
-		add_pin(cell,"出口 · "+c.chart.EXITS[c.map_key][cell],-1,SKY)
+		add_pin(cell,"出口 · "+c.chart.EXITS[c.map_key][cell],EXIT,SKY)
 	if c.map_key in c.chart.CITIES:
 		add_pin(s.Satchel.COUNTER,"仓库",-2,TEAL)
 	if s.treasure.is_here(c):
@@ -169,7 +188,18 @@ func refresh() -> void:
 	if expanded and c.map_key not in c.chart.CITIES:
 		var prey:=starter()
 		if not prey.is_empty():
-			add_pin(ui.Itinerary.TRAINING_CELL,"新手猎场 · "+prey,PRACTICE,Color("c1ef90"))
+			add_pin(Itinerary.TRAINING_CELL,"新手猎场 · "+prey,PRACTICE,Color("c1ef90"))
+		var stops: Dictionary=Itinerary.training_stops(c,s)
+		for title in stops:
+			var at: Vector2i=stops[title]
+			if near_pin(marker(at)).is_empty():
+				add_pin(at,title,TRAINING,Color("c1ef90"))
+		if c.chart.cols==192:
+			for x in [8,183]:
+				var at:=Vector2i(start+x,32)
+				# Keep existing quest or portal actions at the camp itself.
+				if c.walkable(at.x,at.y) and near_pin(marker(at)).is_empty():
+					add_pin(at,"西营" if x==8 else "东营",CAMP,TEAL)
 	position_labels()
 
 func add_pin(cell: Vector2i,title: String,action: int,tint: Color) -> void:
@@ -177,6 +207,30 @@ func add_pin(cell: Vector2i,title: String,action: int,tint: Color) -> void:
 	if area.has_point(point):
 		var caption:=title
 		var detail:=title
+		if action==CAMP:
+			detail="%s  (%d, %d)    走到营地中心"%[title,cell.x,cell.y]
+		if action==TRAINING:
+			if cell==Itinerary.GUARDIAN_WAIT:
+				caption="第六招 · "+title
+				detail="(635, 32) 等守卫    上下走一格躲陨石，向东追可能引来海将"
+			elif cell==Itinerary.HOUNDS_WAIT:
+				caption="练级 · "+title
+				detail="(39, 13) 等 147 级战犬    备好生命药，从西营跑过去"
+			elif cell==Itinerary.LAVA_WAIT:
+				caption="练级 · "+title
+				detail="(207, 32) 等 155 级焰犬    先补满血，备好大生命药"
+			elif cell==Itinerary.PRISON_WAIT:
+				caption="练级 · "+title
+				detail="(400, 32) 等 165 级狱卒    备好生命药，想攒钱可留在熔岩区"
+			elif cell==Itinerary.CITADEL_WAIT:
+				caption="练级 · "+title
+				detail="(592, 32) 等 180 级盾卫    从中央要塞西营出发，先补满血"
+			elif cell==Itinerary.THRONE_WAIT:
+				caption="练级 · "+title
+				detail="(784, 32) 等 195 级黑卫    从王座厅西营出发，先补满血"
+			else:
+				caption="练级 · "+title
+				detail="%s  (%d, %d)    抵达后左键点怪"%[title,cell.x,cell.y]
 		if action==HUNT:
 			for row in c.respawns.values():
 				if row.pos==cell:
@@ -192,6 +246,9 @@ func position_labels() -> void:
 	if not expanded:
 		return
 	var occupied: Array[Rect2]=[Rect2(marker(c.here)-Vector2(15,15),Vector2(30,30))]
+	var turn:=detour_cell(walk_modifier())
+	if turn!=Vector2i.ZERO:
+		occupied.append(Rect2(marker(turn)-Vector2(13,13),Vector2(26,26)))
 	for pin in pins:
 		occupied.append(Rect2(pin.point-Vector2(7,7),Vector2(14,14)))
 	for pin in pins:
@@ -221,6 +278,12 @@ func near_pin(point: Vector2) -> Dictionary:
 	for pin in pins:
 		var d: float = point.distance_to(pin.point)
 		if d<best:
+			# The centre of a field camp is just five minimap pixels from
+			# the exit. Preserve direct walking in its central 3x3 cells.
+			if not expanded and pin.action==EXIT and c.chart.cols==192:
+				var at:=grid_cell(point)-Vector2i(start,32)
+				if absi(at.y)<=1 and (absi(at.x-8)<=1 or absi(at.x-183)<=1):
+					continue
 			best = d
 			nearest = pin
 	if expanded and nearest.is_empty():
@@ -229,24 +292,59 @@ func near_pin(point: Vector2) -> Dictionary:
 				return pin
 	return nearest
 
+func walk_modifier() -> bool:
+	return Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_SHIFT)
+
+# Re-check the live portals on click. Never redirect an exit or queue leg two.
+func detour_cell(walking:=false) -> Vector2i:
+	if not expanded or c.maze_floor or map_key!=c.map_key:
+		return Vector2i.ZERO
+	var key: String=entry.get("key","")
+	if map_key=="wasteland":
+		if c.here.x<start or c.here.x>=start+192:
+			return Vector2i.ZERO
+		return Itinerary.wasteland_turn(c,s,walking)
+	if not DETOURS.has(key):
+		return Vector2i.ZERO
+	# At the foothill only offer the bend right by west camp. Heading
+	# farther east here can already draw the bandit off the road.
+	var last:=13 if key=="frostvalley.foot" else 32
+	if c.here.x<start+3 or c.here.x>start+last or absi(c.here.y-32)>5:
+		return Vector2i.ZERO
+	var at: Vector2i=DETOURS[key]
+	return at if Itinerary.open_detour(c,at) else Vector2i.ZERO
+
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
 	accept_event()
 	if not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:
 		return
+	var walking: bool=event.ctrl_pressed and not event.shift_pressed
 	if expanded and event.position.x>area.end.x+12 and event.position.y>31:
+		if DETOUR_BUTTON.has_point(event.position):
+			var at:=detour_cell(walking)
+			if at!=Vector2i.ZERO:
+				resize_map(false)
+				if walking:
+					ui.walk_to(at)
+				else:
+					ui.travel(at)
 		return
 	if not area.has_point(event.position):
 		resize_map(not expanded)
 		return
+	var shown := near_pin(event.position)
 	refresh()
 	var pin := near_pin(event.position)
-	var local := Vector2i((event.position-ORIGIN)/pixels)
+	if shown.get("action") in [TRAINING,CAMP] and (pin.get("action")!=shown.action or pin.cell!=shown.cell or pin.title!=shown.title):
+		return
+	var local := local_cell(event.position)
 	resize_map(false)
 	if not pin.is_empty():
 		match pin.action:
 			PRACTICE: ui.travel_practice()
+			TRAINING: ui.travel_training(pin.title,pin.cell)
 			HUNT: ui.travel_hunt(pin.cell)
 			-6: ui.portal(pin.cell)
 			-5:
@@ -257,7 +355,12 @@ func _gui_input(event: InputEvent) -> void:
 					ui.travel(s.rescue.approach())
 			-3: ui.tower_go()
 			-2: ui.visit_vault()
-			-1: ui.travel(pin.cell)
+			CAMP:
+				if walking:
+					ui.walk_to(pin.cell)
+				else:
+					ui.travel(pin.cell)
+			-1,EXIT: ui.travel(pin.cell)
 			_: ui.visit(pin.action)
 		return
 	ui.close()
@@ -278,7 +381,7 @@ func compass(at: Vector2) -> void:
 	draw_circle(at,3,GOLD)
 	label(at-Vector2(16,27),"北",32,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
 
-func guide() -> void:
+func guide(pointer: Vector2) -> void:
 	var x := 707
 	draw_rect(Rect2(x-10,10,1,size.y-20),Color("706043"))
 	if c.maze_floor:
@@ -335,9 +438,73 @@ func guide() -> void:
 			label(Vector2(x+1+53*i,347),loot[i],54,Color("e4dbbb"),HORIZONTAL_ALIGNMENT_CENTER)
 		label(Vector2(x+9,373),"普通怪可掉药品，精英不掉药",215,Color("abc4c5"))
 	draw_rect(Rect2(x+8,396,211,1),Color("45524b"))
+	var walking:=walk_modifier()
+	var waypoint:=detour_cell(walking)
+	if waypoint!=Vector2i.ZERO:
+		var hot:=DETOUR_BUTTON.has_point(pointer)
+		var foothill: bool=entry.key=="frostvalley.foot"
+		var heading:=("绕开路霸" if foothill else "西营往东")+("  ·  多走约 41 秒" if walking else "  ·  多跑约 25 秒")
+		if waypoint==Itinerary.LAVA_TURN:
+			heading="绕开战犬  ·  "+("多走约 13 秒" if walking else "多跑约 8 秒")
+		elif waypoint==Itinerary.PRISON_TURN:
+			heading="避开混沌领主  ·  "+("多走约 43 秒" if walking else "多跑约 27 秒")
+		elif waypoint==Itinerary.CITADEL_TURN:
+			heading="绕开刑官  ·  多走约 43 秒"
+		elif waypoint==Itinerary.THRONE_TURN:
+			heading="绕开骑将  ·  多走约 40 秒"
+		label(Vector2(x+9,420),heading,211,GOLD)
+		draw_rect(DETOUR_BUTTON,Color("215556") if hot else Color("14383c"))
+		draw_rect(DETOUR_BUTTON,TEAL if hot else Color("527e77"),false)
+		label(Vector2(x+8,452),"前往绕行点  (%d, %d)"%[waypoint.x,waypoint.y],211,TEAL,HORIZONTAL_ALIGNMENT_CENTER)
+		var onward:="到达后再点东口，沿路仍有怪"
+		if foothill:
+			onward="到点再选「目的地」→ 雪原西营"
+		elif waypoint==Itinerary.LAVA_TURN:
+			onward="到点再选目的地 → 熔岩区西营"
+		elif waypoint==Itinerary.PRISON_TURN:
+			onward="到点再选东营或地下监牢西营"
+		elif waypoint==Itinerary.CITADEL_TURN:
+			onward="到点再选东营或中央要塞西营"
+		elif waypoint==Itinerary.THRONE_TURN:
+			onward="到点再选东营或王座厅西营"
+		label(Vector2(x+9,486),onward,218,Color("d1dfdc"))
+		draw_arc(marker(waypoint),10.,0.,TAU,32,TEAL,3. if hot else 1.5,true)
+		return
 	label(Vector2(x+9,422),"鼠标左键",200,GOLD)
 	label(Vector2(x+9,448),"点地标前往    ·    点空地寻路",215,Color("d1dfdc"))
-	label(Vector2(x+9,478),"点击标题或按 Esc 收起",218,Color("abc4c5"))
+	var hint:="点击标题或按 Esc 收起"
+	if entry.get("key","") in ["wasteland.prison","wasteland.citadel"]:
+		hint="按住 Ctrl 可步行前往营地"
+	label(Vector2(x+9,478),hint,218,Color("abc4c5"))
+
+# Preview the cells around the caster, not the enemy's damage radius.
+# Clip at this hunting region's seam and leave terrain clicks untouched.
+func support_box() -> Rect2:
+	if not expanded or map_key!=c.map_key or not ui.hud.shows_support():
+		return Rect2()
+	var radius: float=(ui.hud.SUPPORT_RANGE+.5)*pixels
+	return Rect2(marker(c.here)-Vector2.ONE*radius,Vector2.ONE*radius*2).intersection(area)
+
+# At one cell apart the player arrow hides the entire teammate dot.
+# Keep their exact coordinates, but move the names clear of the preview.
+func support_peers(support: Rect2) -> void:
+	var occupied: Array[Rect2]=[support.grow(2.),Rect2(marker(c.here)-Vector2(15,15),Vector2(30,30))]
+	for pin in pins:
+		occupied.append(pin.label.grow(2.))
+		occupied.append(Rect2(pin.point-Vector2(7,7),Vector2(14,14)))
+	for peer in s.people_rows:
+		var point:=marker(Vector2i(peer.x,peer.y))
+		if not area.has_point(point) or not s.formation.members.has(peer.cid):
+			continue
+		var width:=get_theme_default_font().get_string_size(peer.name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+10.
+		var box:=place_label(point,width,occupied)
+		if box.has_area():
+			occupied.append(box.grow(2.))
+			draw_line(point,box.get_center(),Color("d5cbff"),1.,true)
+			draw_rect(box,Color("1b1730ef"))
+			label(box.position+Vector2(5,15),peer.name,int(width),Color("e3daff"))
+		draw_circle(point,4,INK)
+		draw_circle(point,2.8,Color("c0a8ff"))
 
 func _draw() -> void:
 	if zone<0 or not ui.game.active:
@@ -351,8 +518,9 @@ func _draw() -> void:
 	draw_rect(area,INK)
 	if relief:
 		draw_texture_rect(relief,area,false)
+	var pointer: Vector2=get_global_transform_with_canvas().affine_inverse()*ui.game.pointer
 	if expanded:
-		guide()
+		guide(pointer)
 		compass(Vector2(60,100))
 	for x in range(16,c.chart.cols,16):
 		draw_line(ORIGIN+Vector2(x*pixels,0),ORIGIN+Vector2(x*pixels,area.size.y),Color("bddfdb1c"))
@@ -364,14 +532,26 @@ func _draw() -> void:
 			var spot := marker(Vector2i(start+x,32))
 			draw_circle(spot,5*pixels,Color("6deabe30"))
 			draw_arc(spot,5*pixels,0,TAU,24,Color("52b59a"),1,true)
+	var support:=support_box()
+	if support.has_area():
+		draw_rect(support,Color("96f58132"))
+		draw_rect(support,Color("bfff98"),false,-1.)
 	for peer in s.people_rows:
 		var at := marker(Vector2i(peer.x,peer.y))
 		if area.has_point(at):
 			var ally: bool = s.formation.members.has(peer.cid)
+			if ally and support.has_area():
+				continue
 			draw_circle(at,4 if ally else 2,Color("ad9aff") if ally else SKY)
 			if ally and expanded:
 				label(at+Vector2(6,-4),peer.name,100,Color("d5cbff"))
-	var hovered := near_pin(get_local_mouse_position())
+	var hovered := near_pin(pointer)
+	if expanded and area.has_point(pointer):
+		var cell: Vector2i=grid_cell(pointer) if hovered.is_empty() else hovered.cell
+		var tint:=TEAL if not hovered.is_empty() or c.walkable(cell.x,cell.y) else Color("ffb697")
+		label(Vector2(165,23),"指向  (%d, %d)"%[cell.x,cell.y],map_width-330,tint,HORIZONTAL_ALIGNMENT_CENTER)
+		if hovered.is_empty():
+			draw_rect(Rect2(marker(cell)-Vector2.ONE*pixels*.5,Vector2.ONE*pixels),tint,false,1.)
 	if expanded:
 		for pin in pins:
 			var box: Rect2=pin.label
@@ -396,6 +576,9 @@ func _draw() -> void:
 	draw_circle(here,8,INK)
 	draw_colored_polygon(PackedVector2Array([here+tip,here+tip.rotated(2.4)*.75,here+tip.rotated(-2.4)*.75]),TEAL)
 	var legend := "点图寻路   ·   点标题展开" if not expanded else "青绿  仓库      金色  人物      蓝色  出口      紫色  队友      红色  怪物"
+	if support.has_area():
+		support_peers(support)
+		legend="绿框  支援范围预览（横纵各 6 格）    紫色  队友    蓝色  出口    红色  怪物"
 	if not hovered.is_empty():
 		legend = (hovered.detail if expanded else hovered.caption)+"  ›"
 		draw_arc(hovered.point,8,0,TAU,24,hovered.tint,1.4,true)

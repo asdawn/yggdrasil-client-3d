@@ -22,6 +22,8 @@ var focus_enabled := false
 var combo_enabled := false
 var divine_enabled := false
 var training_enabled := false
+var frost_enabled := false
+var slow_enabled := false
 var charge := 0
 var barrier := 0
 var cooldown_until := 0
@@ -68,6 +70,9 @@ func sync_skills(s,body: PackedByteArray) -> void:
 	combo_enabled = (steps&8)!=0 and s.live_job==5
 	divine_enabled = (steps&32)!=0 and s.live_job==4
 	training_enabled = (steps&64)!=0
+	frost_enabled = (steps&128)!=0 and s.live_job==2
+	# READY.24 and SELF.63 use the same bit for different effects.
+	slow_enabled = s.field_slow_enabled and s.live_job in [1,2]
 	if focus_enabled:
 		charge=clampi(charge,0,3)
 	elif combo_enabled or divine_enabled:
@@ -168,8 +173,12 @@ var basic_ready_tick := 0
 var deadline := 0
 var tip := ""
 var expires := 0
+const RECEIPT_MS := 8000
+const PRIORITY_MS := 1500
 var server_tip := ""
 var server_until := 0
+var paired_tip := ""
+var paired_until := 0
 
 func skill_name(job: int) -> String:
 	return SKILLS.get(job,SKILLS[1])[bound-1][0]
@@ -206,7 +215,11 @@ func skill_notes(job: int,no: int) -> PackedStringArray:
 	match job*100+no:
 		103:
 			if leap_enabled:
-				return PackedStringArray(["%s 格内跃向目标附近的空地"%reach,"落点半径 1.5 格   ·   最多 4 个目标"])
+				var leap:=PackedStringArray(["%s 格内跃向目标附近的空地"%reach,"落点半径 1.5 格   ·   最多 4 个目标"])
+				if slow_enabled:
+					leap.append("野外造成伤害后减速 20%，持续 1.5 秒")
+					leap.append("首领与破门兽上限 15%，不影响扑击")
+				return leap
 		104:
 			return PackedStringArray(["半径 %s 格   ·   最多 6 个目标"%reach,WAR_CRY])
 		304:
@@ -214,6 +227,16 @@ func skill_notes(job: int,no: int) -> PackedStringArray:
 				return PackedStringArray(["右键 3 格内空地   ·   冲刺并获得短时护盾","右键点敌仍会攻击，点地不造成伤害"])
 		203:
 			return PackedStringArray(["射程 %s 格   ·   前摇 0.4 秒后锁定地面"%reach,"再过 1 秒落下，半径 2 格，不追踪移动目标"])
+		204:
+			if slow_enabled:
+				return PackedStringArray(["射程 %s 格   ·   目标周围 2 格，最多 6 敌"%reach,"野外造成伤害后减速 30%，持续 2 秒","首领与破门兽上限 15%，不影响扑击","减速取较强效果，高塔怪免疫"])
+		206:
+			var notes:=PackedStringArray(["自身周围 %s 格   ·   最多 8 个目标"%reach])
+			if frost_enabled:
+				notes.append("野外定身 1.2 秒，精英 0.6 秒")
+				notes.append("只限移动，仍能攻击和扑击")
+				notes.append("首领、活动怪和高塔怪免疫定身")
+			return notes
 		205,302,306,403,504,605:
 			var pulse: String={205:"两次灼烧",302:"三轮箭雨",306:"三轮连射",403:"两次净水",504:"两次追记",605:"两次打击"}[job*100+no]
 			return PackedStringArray(["射程 %s 格   ·   %s"%[reach,pulse],"前摇结束锁定地面，后续攻击留在原处"])
@@ -230,17 +253,21 @@ func notice(value: String) -> void:
 	tip = value
 	expires = Time.get_ticks_msec()+2300
 
-# A system receipt may arrive immediately before a floor transition or
-# a pickup. Keep it available for eight seconds, including across floors.
+# A single tower clear can unlock a skill and award an item. Show the
+# latest two distinct receipts, each with its own expiry across floors.
 func system_notice(value: String) -> void:
+	var now := Time.get_ticks_msec()
+	if value!=server_tip:
+		paired_until=server_until if server_until-now>RECEIPT_MS-PRIORITY_MS else 0
+		paired_tip=value+"\n"+server_tip if paired_until else ""
 	server_tip=value
-	server_until=Time.get_ticks_msec()+8000
+	server_until=now+RECEIPT_MS
 	tip=value
 	expires=server_until
 
 func active_notice(now: int) -> String:
-	if now<server_until and (server_until-now>6500 or now>=expires):
-		return server_tip
+	if now<server_until and (tip==server_tip or server_until-now>RECEIPT_MS-PRIORITY_MS or now>=expires):
+		return paired_tip if now<paired_until else server_tip
 	return tip if now<expires else ""
 
 # A refused basic attack did not consume the weapon interval. Only adjust
@@ -328,9 +355,11 @@ func ground(s,body: PackedByteArray) -> void:
 				rows[id].priority=priority
 			continue
 		var now: float = s.map_view.tick_now+s.map_view.sub_tick
+		var item: Dictionary = Bag.template(tpl) if tpl else {}
 		rows[id] = {"rev":int(v[1]),"tpl":tpl,"at":Vector2i(int(v[3]),int(v[4])),
 			"grade":s._u8_of(body,32+i),"plus":s._u8_of(body,48+i),
-			"coin":amount,"icon":Loot.kind(tpl,Bag.template(tpl) if tpl else {}),"born":now,"priority":priority}
+			"title":"%d AQUA"%amount if amount else item.get("name","物品"),
+			"coin":amount,"icon":Loot.kind(tpl,item),"born":now,"priority":priority}
 		landed=true
 	if landed:
 		animate_until=s.map_view.tick_now+s.map_view.sub_tick+Loot.LAND_TICKS

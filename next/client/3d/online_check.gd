@@ -56,6 +56,8 @@ func duo() -> void:
 	other.roster_list.select(0)
 	gate.submit()
 	await wait_for(func():return peer.active and s.formation.candidates.has(other.live_cid) and remote_outfit().size()==6,"双端互见")
+	var peer_name: Label3D = projection().get_node("Tag")
+	assert(peer_name.visible and not peer_name.text.is_empty())
 	game.view.camera.current = true
 	game.journey.menu("队伍")
 	game.journey.options["创建队伍"].pressed.emit()
@@ -108,6 +110,7 @@ func duo() -> void:
 	await wait_for(func():return s.formation.vitals.get(other.live_cid,{}).get("area","")==outside and game.map_name!=outside,"异图队友")
 	game.exit_gate()
 	await wait_for(func():return game.map_name==outside and peer.map_name==outside and projection()!=null,"双人跨图")
+	assert(projection().has_node("Tag") and projection().get_node("Tag").visible)
 	game.go(Vector2i(21,32))
 	peer.go(Vector2i(17,32))
 	await wait_for(func():return s.map_view.here.x==21 and other.map_view.here.x==17 and not s.map_view.mobs.is_empty(),"组队狩猎")
@@ -410,6 +413,33 @@ func nearest():
 		if s._cheb(Vector2i(mob.x,mob.y),s.map_view.here)<s._cheb(Vector2i(m.x,m.y),s.map_view.here):
 			m = mob
 	return m
+
+# A nearby patrol can be below the screen even at the default zoom.
+# Pick a visible starter by geometry only. The separate hit test below must
+# still identify that exact model, including when another enemy is nearby.
+func first_hunt_target(starter: String) -> Dictionary:
+	var ui=game.journey
+	var best: Dictionary={}
+	var distance:=INF
+	for mob in s.map_view.mobs:
+		if mob.name!=starter or mob.hp<=0 or mob.level!=1 or mob.elite:
+			continue
+		var actor: Node3D=game.actors.get("m"+str(mob.eid))
+		if not is_instance_valid(actor):
+			continue
+		var aim:=actor.position+Vector3.UP
+		if game.view.camera.is_position_behind(aim):
+			continue
+		var at: Vector2=game.view.camera.unproject_position(aim)
+		if not ui.hud.get_rect().has_point(at) or ui.hud.captures(at):
+			continue
+		if ui.chart.visible and ui.chart.get_rect().has_point(at):
+			continue
+		var d: int=s._cheb(Vector2i(mob.x,mob.y),s.map_view.here)
+		if d<distance:
+			distance=d
+			best=mob
+	return best
 
 func record(id: int) -> void:
 	if id==0:
@@ -1268,7 +1298,7 @@ func run(host) -> void:
 	click_control(ui.buttons["背包"],Vector2(36,22))
 	await wait_for(func():return s._page_open("背包") and not ui.system_menu.visible,"从菜单打开背包")
 	escape()
-	await wait_for(func():return not ui.modal() and not ui.hud.blocked,"Esc 关闭背包")
+	await wait_for(func():return not ui.modal() and not ui.hud.blocked and chart.visible,"Esc 关闭背包")
 	var strip = ui.hud.strip
 	var locked := 4 if job==90 else 2
 	var before: int = s.action_seq
@@ -1280,6 +1310,10 @@ func run(host) -> void:
 	assert(s.field_mouse.bound==1 and s.action_seq==before and "Lv.10" in s.field_mouse.tip)
 	click_control(strip,ui.hud.slots[1].get_center(),true)
 	assert("右键已绑定" in s.field_mouse.tip and s.action_seq==before and s.field_mouse.skill_cost[0]>0)
+	# Let the closed inventory and its tab leave the GUI hit-test tree.
+	await get_tree().process_frame
+	point_at(chart.get_global_rect().position+Vector2(32,17))
+	await shot("minimap")
 	click_control(chart,Vector2(32,17))
 	await wait_for(func():return chart.expanded and ui.modal(),"展开区域地图")
 	await shot("map")
@@ -1323,7 +1357,9 @@ func run(host) -> void:
 	else:
 		var legs: Array = ui.Itinerary.route(s.map_view,"royalia")
 		assert(legs.size()==1 and legs[0].area=="royalia" and ui.options.has("先到 "+legs[0].title))
-		click_control(ui.options["前往委托看板"],Vector2(52,18))
+		var board: Button = ui.options["前往委托看板"]
+		assert(ui.scroll.get_global_rect().encloses(board.get_global_rect()),"看板按钮被任务列表裁切")
+		click_control(board,Vector2(52,18))
 		await wait_for(func():return ui.mode=="talk" and ui.options.has("提交猎证，领取第二技能书"),"本地猎证看板")
 		assert(ui.options["提交猎证，领取第二技能书"].disabled)
 		ui.close()
@@ -1410,14 +1446,19 @@ func run(host) -> void:
 		await shot("hunting")
 		ui.toggle_map()
 	await wait_for(func():return not ui.hud.blocked,"收起地图并恢复场景交互")
-	var m = nearest()
-	await wait_for(func():return game.actors.has("m"+str(m.eid)),"猎物进入视野")
+	await wait_for(func():return not first_hunt_target(starter).is_empty(),"猎物进入视野")
+	var m:=first_hunt_target(starter)
 	var foe: Node3D = game.actors["m"+str(m.eid)]
 	var cursor: Vector2 = game.view.camera.unproject_position(foe.position+Vector3.UP)
-	assert(not foe.get_node("Tag").visible)
+	assert(not foe.has_node("Tag"))
 	var focus: int = s.map_view.target_eid
 	var under: Dictionary = game.enemy_at(cursor)
+	print("HUNT PROJECTION ",job," / ",m.name," ",m.eid," ",Vector2i(m.x,m.y)," / ",cursor)
 	if under.is_empty() or under.eid!=m.eid:
+		for candidate in s.map_view.mobs:
+			var actor: Node3D=game.actors.get("m"+str(candidate.eid))
+			if actor:
+				print("HUNT CANDIDATE ",candidate.name," ",candidate.eid," ",Vector2i(candidate.x,candidate.y)," / ",game.view.camera.unproject_position(actor.position+Vector3.UP))
 		push_error("悬停与点击目标不一致  %s  %s  %s"%[cursor,game.actor_at(cursor),m.eid])
 		get_tree().quit(1)
 		return
@@ -1509,8 +1550,11 @@ func run(host) -> void:
 		await wait_for(func():return ui.loot.boxes.has(pile),"AQUA 标签")
 		assert(ui.loot.titles[pile]=="%d AQUA"%s.field_mouse.drops[pile].coin)
 		assert(game.actors["d"+str(pile)].get_child(0).name=="aqua")
+		var previous_balance: int=s.coins
+		var amount: int=s.field_mouse.drops[pile].coin
 		click_point(ui.loot.boxes[pile].get_center())
-		await wait_for(func():return s.coins>=100,"拾取 AQUA")
+		await wait_for(func():return s.coins==previous_balance+amount and ui.hud.gains.money_gain==amount,"拾取 AQUA 并显示实收")
+		await shot("wallet-gain")
 	var runes := "--runes" in OS.get_cmdline_user_args()
 	if runes:
 		await gather_runes()

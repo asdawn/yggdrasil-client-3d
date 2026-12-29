@@ -7,6 +7,8 @@ const AUTO := ["关","仅 AQUA","AQUA 和药品","所有显示的掉落"]
 var tier := 0
 var automatic := 0
 var attempted := {}
+var waiting_for_room := {}
+var fits_now := {}
 var next_request := 0
 
 func _init() -> void:
@@ -20,7 +22,7 @@ func cycle(filter: bool) -> void:
 		tier=(tier+1)%LEVELS.size()
 	else:
 		automatic=(automatic+1)%AUTO.size()
-	attempted.clear()
+	reset_attempts()
 	var cfg := ConfigFile.new()
 	cfg.set_value("loot","tier",tier)
 	cfg.set_value("loot","auto",automatic)
@@ -43,7 +45,7 @@ func nearest(s,rows: Dictionary) -> int:
 	var dist := 3
 	for id in rows:
 		var drop: Dictionary=rows[id]
-		if attempted.get(id,-1)==drop.rev:
+		if attempted.get(id,-1)==drop.rev and not fits_now.get(waiting_for_room.get(id),false):
 			continue
 		if not drop.coin and (automatic==1 or (automatic==2 and not s.Satchel.group(drop.tpl))):
 			continue
@@ -53,14 +55,50 @@ func nearest(s,rows: Dictionary) -> int:
 			dist=d
 	return best
 
+func reset_attempts() -> void:
+	attempted.clear()
+	waiting_for_room.clear()
+	fits_now.clear()
+
+func room_for(s,used: int,size: Vector2i) -> bool:
+	if s.locker_total<48:
+		return true
+	if not s.sized_bag:
+		return used<48
+	var grid=s.bag_layout
+	return grid!=null and grid.CAPACITY-grid.cells.size()>=size.x*size.y and grid.has_room(size)
+
+# The first request is authoritative, including for stackable items. A failed
+# pickup keeps its ground revision, so only rearm it when room actually opens.
+func record_attempt(s,used: int,id: int,drop: Dictionary) -> void:
+	attempted[id]=drop.rev
+	waiting_for_room.erase(id)
+	if drop.coin or s.locker_total<48 or (s.sized_bag and not s.bag_layout):
+		return
+	var size: Vector2i=s.Satchel.Grid.footprint(drop.tpl,s.Satchel.template(drop.tpl)) if s.sized_bag else Vector2i.ONE
+	if not room_for(s,used,size):
+		waiting_for_room[id]=size
+		fits_now[size]=false
+
+func inventory_changed(s,used: int) -> void:
+	if waiting_for_room.is_empty() or s.collecting_people:
+		return
+	# Recheck once per shape. If one pickup consumes the last free slot,
+	# the other drops stay blocked instead of all sending another request.
+	fits_now.clear()
+	for size in waiting_for_room.values():
+		if not fits_now.has(size):
+			fits_now[size]=room_for(s,used,size)
+
 func tick(game,rows: Dictionary) -> void:
 	var s=game.shell
 	var now := Time.get_ticks_msec()
-	if not automatic or now<next_request or s.hp<=0 or s.road.room or s.map_view.tower_floor or s.field_mouse.mode!="" or game.journey.pending>=0 or game.journey.modal() or game.view.wardrobe.panel.visible:
+	if not automatic or now<next_request or s.collecting_people or s.hp<=0 or s.road.room or s.map_view.tower_floor or s.field_mouse.mode!="" or game.journey.pending>=0 or game.journey.modal() or game.view.wardrobe.panel.visible:
 		return
 	for id in attempted.keys():
 		if not s.field_mouse.drops.has(id):
 			attempted.erase(id)
+			waiting_for_room.erase(id)
 	if rows.is_empty():
 		return
 	var id := nearest(s,rows)
@@ -68,5 +106,5 @@ func tick(game,rows: Dictionary) -> void:
 		return
 	# A delayed or rejected response must not flood the connection.
 	next_request=now+360
-	attempted[id]=rows[id].rev
+	record_attempt(s,game.journey.supply[0],id,rows[id])
 	s.field_mouse.request_pick(s,id)

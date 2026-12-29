@@ -90,6 +90,8 @@ func label_box(foot: Vector2,width: float,roster: Rect2,chart: Rect2,previous: R
 	return fallback
 
 func refresh(actors: Dictionary, camera: Camera3D, drops: Dictionary,ui,player: Vector3) -> void:
+	if drops.is_empty() and boxes.is_empty() and not player_box.has_area():
+		return
 	player_box=Rect2()
 	pointer=ui.game.pointer
 	var previous:=boxes
@@ -119,7 +121,7 @@ func refresh(actors: Dictionary, camera: Camera3D, drops: Dictionary,ui,player: 
 		var foot := camera.unproject_position(origin)
 		if not Rect2(Vector2.ZERO,size).has_point(foot):
 			continue
-		var title: String = node.get_node("Tag").text
+		var title: String = drops[eid].title
 		var grade := int(drops[eid].get("grade",0))
 		if grade in range(1,8):
 			title = "%s · %s +%d"%[art.Mark.NAMES[grade],title,drops[eid].get("plus",0)]

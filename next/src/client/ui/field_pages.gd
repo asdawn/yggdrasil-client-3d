@@ -262,6 +262,20 @@ static func dispatch(s,a: Array) -> void:
 
 const Loot = preload("res://view/loot.gd")
 
+static func fit_potion_lines(control: Control,sample: String) -> void:
+	# Some fallback fonts reserve nearly three em per line. Trim the
+	# outside leading only, keeping the actual glyph size and click area.
+	var font := control.get_theme_font("font")
+	var size := control.get_theme_font_size("font_size")
+	var height := font.get_string_size(sample,HORIZONTAL_ALIGNMENT_LEFT,-1,size).y
+	if height<=25:
+		return
+	var compact := FontVariation.new()
+	compact.base_font = font
+	compact.spacing_top = -ceili((height-25)*0.5)
+	compact.spacing_bottom = -floori((height-25)*0.5)
+	control.add_theme_font_override("font",compact)
+
 static func product(sheet, title: String, y: int, tpl: int, action: Callable, enabled:=true) -> Button:
 	var tile := button(sheet,title,y,action,enabled)
 	if Bag.group(tpl) and title.begins_with("购买"):
@@ -277,6 +291,10 @@ static func product(sheet, title: String, y: int, tpl: int, action: Callable, en
 		dose.add_theme_font_size_override("font_size",15)
 		dose.add_theme_color_override("font_color",Color("cae6dd"))
 		tile.add_child(dose)
+		fit_potion_lines(tile,title)
+		fit_potion_lines(dose,"同类冷却 5 秒")
+		dose.update_minimum_size()
+		dose.size.y = 54
 	var art := Loot.portrait(tpl)
 	if not art:
 		art = AtlasTexture.new()
@@ -343,14 +361,22 @@ static func shop(s,sheet,text,smith: bool) -> void:
 				recipes.append("卫队锻造")
 			if s.harmony_enabled:
 				recipes.append("谐音石合成")
+			if s.guard_exchange_enabled:
+				recipes.append("图样换碎片")
 			if s.pattern_enabled:
 				recipes.append("纹片配方")
 			for i in recipes.size():
-				var tile:=button(sheet,recipes[i],y+(i/2)*50,s._push_panel.bind(recipes[i]))
-				if i%2 or i+1<recipes.size():
-					tile.position.x+=170*(i%2)
+				var compact:=recipes.size()>4
+				var row:=i/3 if compact else i/2
+				var tile:=button(sheet,recipes[i],y+row*50,s._push_panel.bind(recipes[i]))
+				if compact and row==0:
+					tile.position.x+=114*i
+					tile.size.x=108
+					tile.add_theme_font_size_override("font_size",14)
+				elif compact or i%2 or i+1<recipes.size():
+					tile.position.x+=170*((i-3) if compact else i%2)
 					tile.size.x=160
-			y+=((recipes.size()+1)/2)*50
+			y+=mini(2,(recipes.size()+1)/2)*50
 		if s.map_view.map_key=="sylvan":
 			button(sheet,"精灵符文合成",y,s._push_panel.bind("精灵符文"))
 			y += 46

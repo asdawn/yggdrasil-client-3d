@@ -146,12 +146,19 @@ static func template(tpl: int) -> Dictionary:
 		var row := Mark.Elven.row(tpl)
 		return {"name":("大型护身符·" if Mark.Elven.charm(tpl) else "纹片·")+row.label,"kind":4}
 	if catalog.is_empty():
+		load_catalog()
+	return catalog.get(tpl,{})
+
+static func load_catalog() -> void:
+	if catalog.is_empty():
 		var file := FileAccess.open("res://settings/items.toml",FileAccess.READ)
 		if not file:
-			return {}
+			return
 		var current := {}
-		while file.get_position()<file.get_length():
-			var line := file.get_line().strip_edges()
+		# The first lookup can happen on a combat click. Avoid a file length
+		# query and a disk read for each line of the equipment catalogue.
+		for raw in file.get_as_text().split("\n",false):
+			var line := raw.strip_edges()
 			if line=="[[item]]":
 				current = {}
 			elif line.begins_with("id = "):
@@ -160,7 +167,6 @@ static func template(tpl: int) -> Dictionary:
 				current.name = line.get_slice('"',1)
 			elif line.begins_with("slot = ") or line.begins_with("alt_slot = ") or line.begins_with("kind = ") or line.begins_with("job = ") or line.begins_with("req_lv = ") or line.begins_with("skill = "):
 				current[line.get_slice(" ",0)] = int(line.get_slice(" ",2))
-	return catalog.get(tpl,{})
 
 const POTENCY := {2100001:132,2100002:800,2100003:2400,2100011:60,2100012:240,2100013:600}
 
@@ -310,12 +316,15 @@ func change_side() -> void:
 	chosen_side = info.alt_slot if equip_slot(item)==info.slot else info.slot
 	refresh()
 
+func powder_yield(item: Dictionary) -> int:
+	return Mark.salvage_powder(item,host.guard_salvage_enabled)
+
 func can_salvage(item: Dictionary) -> bool:
 	if item.get("box")!=BAG or (Mark.field_accessory(item) and not host.accessories_enabled):
 		return false
 	if Offhand.known(item.get("tpl",0)) and not host.offhand_enabled:
 		return false
-	return page==BAG and not trading() and not storing() and host.floor_id==0 and host.map_view.map_key in host.map_view.chart.CITIES and Mark.salvage_powder(item)>0
+	return page==BAG and not trading() and not storing() and host.floor_id==0 and host.map_view.map_key in host.map_view.chart.CITIES and powder_yield(item)>0
 
 func returns_offhand(item: Dictionary) -> bool:
 	if not host.offhand_enabled or not equipped.has(2) or template(item.tpl).get("slot")!=1:
@@ -329,7 +338,7 @@ func preview_salvage() -> void:
 	quoted = item.duplicate()
 	var binding := "角色绑定" if item.get("bound",0) else "未绑定"
 	var note := "装备和孔内纹片都会消失，不可撤销。" if item.get("r1",0) else "装备会消失，不可撤销。"
-	preview.dialog_text = "%s · %s +%d   Lv.%d\n获得刻纹粉 ×%d（%s），免费。\n%s"%[Mark.NAMES[Mark.grade(item)],template(item.tpl).get("name","装备"),item.get("plus",0),item.tpl%1000,Mark.salvage_powder(item),binding,note]
+	preview.dialog_text = "%s · %s +%d   Lv.%d\n获得刻纹粉 ×%d（%s），免费。\n%s"%[Mark.NAMES[Mark.grade(item)],template(item.tpl).get("name","装备"),item.get("plus",0),item.tpl%1000,powder_yield(item),binding,note]
 	preview.popup_centered()
 
 func confirm_salvage() -> void:
@@ -337,7 +346,7 @@ func confirm_salvage() -> void:
 	quoted = {}
 	if item.is_empty() or not current(item) or not can_salvage(item) or selected!=item.slot:
 		return
-	host._move_item(13,BAG,item.slot,item.get("bound",0),Mark.salvage_powder(item))
+	host._move_item(13,BAG,item.slot,item.get("bound",0),powder_yield(item))
 
 func is_storage() -> bool:
 	return page in [PERSONAL,SHARED]

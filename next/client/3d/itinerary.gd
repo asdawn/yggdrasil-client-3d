@@ -8,6 +8,98 @@ extends RefCounted
 const TRAINING_CELL := Vector2i(16,30)
 const STARTS := {"royalia":"grassland","sylvan":"greenmarch","arcana":"shadowmoor"}
 
+# Same local pack coordinates as notifyHuntLevel. Only show the final
+# leg inside its region, never a direct path across another region's boss.
+const GUARDIAN_WAIT := Vector2i(635,32)
+const HOUNDS_WAIT := Vector2i(39,13)
+const LAVA_TURN := Vector2i(38,30)
+const LAVA_WAIT := Vector2i(207,32)
+const PRISON_TURN := Vector2i(272,96)
+const PRISON_WAIT := Vector2i(400,32)
+const CITADEL_TURN := Vector2i(512,96)
+const CITADEL_WAIT := Vector2i(592,32)
+const THRONE_TURN := Vector2i(704,96)
+const THRONE_WAIT := Vector2i(784,32)
+const TRAINING := {
+	"cave": {
+		0:[24,29,{"幼蛛":Vector2i(48,15)}],
+		1:[38,42,{"壁蛛":Vector2i(240,51),"盲蝠":Vector2i(240,13)}],
+		2:[47,50,{"弓卫":Vector2i(432,50),"甲虫":Vector2i(432,14)}],
+	},
+	"frostvalley": {
+		1:[56,60,{"雪卫":Vector2i(240,48)}],
+		2:[69,72,{"雪灵":Vector2i(432,50),"冰卫":Vector2i(432,14)}],
+	},
+	"elfwood": {
+		1:[78,82,{"树人":Vector2i(240,50)}],
+		2:[89,93,{"腐木":Vector2i(432,13),"毒蕨":Vector2i(432,51)}],
+	},
+	"sands": {
+		0:[101,104,{"礁蟹":Vector2i(24,32)}],
+		1:[119,123,{"鱼群":Vector2i(216,32)}],
+		3:[138,145,{"等深海守卫":GUARDIAN_WAIT}],
+	},
+	"wasteland": {
+		0:[151,154,{"等战犬":HOUNDS_WAIT}],
+		1:[155,161,{"等焰犬":LAVA_WAIT}],
+		2:[171,175,{"等狱卒":PRISON_WAIT}],
+		3:[181,190,{"等盾卫":CITADEL_WAIT}],
+		4:[191,199,{"等黑卫":THRONE_WAIT}],
+	},
+}
+
+static func open_detour(c,at: Vector2i) -> bool:
+	for portal: Vector2i in c.portals:
+		if absi(portal.x-at.x)<=12 and absi(portal.y-at.y)<=12:
+			return false
+	return c.walkable(at.x,at.y)
+
+# Keep the turn close to the tested starting cells. Walking back from
+# the centre of either pack can be more dangerous than going east.
+static func wasteland_turn(c,s,walking:=false) -> Vector2i:
+	if c.map_key!="wasteland" or c.maze_floor:
+		return Vector2i.ZERO
+	if c.here.x<192 and s.live_level>=155 and s.live_level<=161:
+		var delta: Vector2i=(c.here-HOUNDS_WAIT).abs()
+		if delta.x<=2 and delta.y<=2 and open_detour(c,LAVA_TURN):
+			return LAVA_TURN
+	# The two overlapping five-cell areas around west camp and the
+	# hound pull share one crossing. It has no level requirement.
+	elif c.here.x>=195 and c.here.x<=212 and absi(c.here.y-32)<=5:
+		if open_detour(c,PRISON_TURN):
+			return PRISON_TURN
+	elif walking and c.here.x>=384 and c.here.x<768:
+		# Walking across these two roads exposes the player to many more
+		# attacks. Runners keep their shorter route without a detour hint.
+		var local: int=c.here.x%192
+		if local>=3 and local<=21 and absi(c.here.y-32)<=5:
+			var at:=CITADEL_TURN if c.here.x<576 else THRONE_TURN
+			if open_detour(c,at):
+				return at
+	return Vector2i.ZERO
+
+static func needs_outpost(c,s) -> bool:
+	return c.map_key=="elfwood" and c.here.x<384 and s.live_level>=78 and s.live_level<=82 \
+		and s.live_job!=90 and not (s.field_mouse.books&16)
+
+static func training_stops(c,s) -> Dictionary:
+	if c.maze_floor or not TRAINING.has(c.map_key) or needs_outpost(c,s):
+		return {}
+	var row: Array=TRAINING[c.map_key].get(c.here.x/192,[])
+	if row.is_empty() or s.live_level<row[0] or s.live_level>row[1]:
+		return {}
+	var stops: Dictionary=row[2].duplicate()
+	for title in row[2]:
+		var at: Vector2i=stops[title]
+		# Either proof may come first. The outpost alone never hides this stop.
+		if at==GUARDIAN_WAIT and (s.live_job==90 or s.field_mouse.books&32):
+			stops.erase(title)
+		elif at==HOUNDS_WAIT and s.live_job!=90 and not (s.field_mouse.books&32):
+			stops.erase(title)
+		elif not c.walkable(at.x,at.y) or c.portals.has(at):
+			stops.erase(title)
+	return stops
+
 static func practice(hunting: Dictionary,key: String,cell: Vector2i,level: int,kills: int) -> String:
 	if level<1 or level>=5 or kills>=10 or cell.x>=192:
 		return ""

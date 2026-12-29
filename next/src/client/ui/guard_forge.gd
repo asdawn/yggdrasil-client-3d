@@ -4,6 +4,7 @@ const Bag = preload("res://ui/satchel.gd")
 const Mark = preload("res://ui/inscription.gd")
 const Loot = preload("res://view/loot.gd")
 var harmony := false
+var exchange := false
 var feather := false
 var products := Bag.GUARD_GEAR
 var second_products := []
@@ -50,11 +51,11 @@ func setup(s,sheet,text,combine:=false) -> void:
 	host=s
 	harmony=combine
 	if harmony:
-		products=[2000004]
-		recipe_base=501
+		products=[2000003 if exchange else 2000004]
+		recipe_base=504 if exchange else 501
 		product_grade=0
-		ingredients=[2000003]
-		needs=[3]
+		ingredients=[2000011 if exchange else 2000003]
+		needs=[4 if exchange else 3]
 		amount=0
 	elif feather:
 		products=[Mark.FEATHER_CLOAK]
@@ -78,11 +79,14 @@ func setup(s,sheet,text,combine:=false) -> void:
 		source.text="阿卡狄亚 · 古树林、腐化林地\n击败精英更容易获得林羽材\n拆解装备可获得刻纹粉"
 		source.add_theme_color_override("font_color",Color("cabda8"))
 	if harmony:
-		for i in 3:
+		if exchange:
+			title.text="点击谐音碎片预览    ·    确认后才消耗图样"
+		var side:=36 if exchange else 46
+		for i in needs[0]:
 			var shard:=TextureRect.new()
 			shard.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-			shard.texture=Loot.portrait(2000003)
-			place(shard,Rect2(5+i*52,53,46,46))
+			shard.texture=Loot.portrait(ingredients[0])
+			place(shard,Rect2(5+i*(side+6),76-side/2,side,side))
 			shards.append(shard)
 		var arrow:=Label.new()
 		arrow.text="→"
@@ -91,6 +95,8 @@ func setup(s,sheet,text,combine:=false) -> void:
 		place(arrow,Rect2(164,32,56,88),26)
 		var source:=Label.new()
 		source.text="高塔第 3、6、9 层各可获得一份碎片"
+		if exchange:
+			source.text="每 3 份绑定碎片可合成 1 颗谐音石" if host.live_job==90 else "锻造每件卫队装备还需 2 张图样，请预留"
 		source.add_theme_color_override("font_color",Color("cabda8"))
 		place(source,Rect2(5,190,340,32))
 	title.add_theme_color_override("font_color",GOLD)
@@ -98,7 +104,7 @@ func setup(s,sheet,text,combine:=false) -> void:
 		var tile:=Button.new()
 		var info:=Bag.template(products[i])
 		tile.text="林羽披风" if feather else info.name.get_slice("·",0)
-		tile.icon=Loot.Gems.texture(products[i]) if harmony else Loot.portrait(products[i])
+		tile.icon=Loot.Gems.texture(products[i]) if harmony and not exchange else Loot.portrait(products[i])
 		tile.expand_icon=true
 		tile.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		tile.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
@@ -128,12 +134,16 @@ func setup(s,sheet,text,combine:=false) -> void:
 	place(note,Rect2(0,390,352,28),13)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	note.text="只用行囊内绑定碎片。个人仓和暂存中的请先取回。" if harmony else "材料取自行囊，优先消耗绑定材料。锻造不可撤销。"
+	if exchange:
+		note.text="只消耗行囊内绑定图样。未绑定的图样不会被使用。"
 	note.add_theme_color_override("font_color",Color("cabda8"))
 	host.equipment_ready.connect(snapshot)
 	refresh()
 
 func available() -> bool:
 	var enabled: bool=host.harmony_enabled if harmony else host.guard_enabled and host.live_job!=90
+	if exchange:
+		enabled=host.guard_exchange_enabled
 	if feather:
 		enabled=host.feather_enabled and host.live_job in range(1,6)
 	return enabled and host.hp>0 and host.floor_id==0 and host.map_view.map_key=="royalia" and host._near_smith(host.map_view.here)
@@ -155,7 +165,7 @@ func show_spent(i: int,qty: int) -> void:
 
 func show_comparison() -> void:
 	if harmony:
-		compare.text="绑定碎片 ×3   →   绑定谐音石 ×1"
+		compare.text="绑定卫队图样 ×4   →   绑定谐音碎片 ×1" if exchange else "绑定碎片 ×3   →   绑定谐音石 ×1"
 		var have:=stock(ingredients[0])
 		for i in shards.size():
 			shards[i].modulate=Color.WHITE if i<have else Color("79797877")
@@ -190,14 +200,16 @@ func refresh(message:="",warning:=false) -> void:
 		var lack: int=needs[i]-qty
 		var hint: String="缺 %d"%lack if lack>0 else ("含绑定" if rows.has(i) and rows[i].bound else "足够")
 		costs[i].text="%s   ×%d       持有 %d    %s"%[Bag.template(ingredients[i]).name,needs[i],qty,hint]
-		if harmony:
+		if exchange:
+			costs[i].text="行囊内绑定图样    %d    ·    %s"%[qty,"还差 %d 张"%lack if lack>0 else "换后剩 %d 张"%(qty-needs[i])]
+		elif harmony:
 			costs[i].text="行囊内可用碎片    %d    ·    %s"%[qty,"还差 %d 份"%lack if lack>0 else "材料足够"]
 		costs[i].add_theme_color_override("font_color",WARN if lack>0 else OKAY)
 		shortage=shortage or lack>0
 	var price_label:="%d,000 AQUA"%(amount/1000)
 	fee.text="费用 %s    余额 %d"%[price_label,host.coins]
 	if harmony:
-		fee.text="免费合成    ·    余额 %d AQUA"%host.coins
+		fee.text="%s    ·    余额 %d AQUA"%["免费兑换" if exchange else "免费合成",host.coins]
 	elif stage==Stage.DELIVERED:
 		fee.text="已支付 %s    余额 %d"%[price_label,host.coins]
 	elif host.coins<amount:
@@ -211,9 +223,13 @@ func refresh(message:="",warning:=false) -> void:
 		confirm.text="材料不足" if shortage else "余额不足"
 	if stage==Stage.SETTLE:
 		message="正在合成，请等待铁匠交付。" if harmony else "正在锻造，请等待铁匠交付。"
+		if exchange:
+			message="正在兑换，请等待铁匠交付。"
 		confirm.text="正在结算"
 	elif stage==Stage.DELIVERED:
 		message="已合成 1 颗绑定谐音石，已放入行囊。" if harmony else "已锻造%s，成品已放入行囊。"%buttons[selected].text
+		if exchange:
+			message="已兑换 1 份绑定谐音碎片，已放入行囊。"
 		if feather:
 			message="已将「%s」放入行囊。%s"%[Bag.template(products[selected]).name,"已绑定本角色。" if binding else "首次穿戴后绑定。"]
 		confirm.text="已交付"
@@ -229,10 +245,18 @@ func refresh(message:="",warning:=false) -> void:
 		if feather:
 			message="成品「%s」  ·  %s\n消耗材料后，行囊需留出%s。"%[Bag.template(products[selected]).name,result,"连续 2×3 格" if host.sized_bag else "一个空格"]
 		confirm.text="确认锻造%s  ·  %s"%[buttons[selected].text,price_label]
-		if harmony:
+		if exchange:
+			message="将消耗 4 张绑定卫队图样，获得 1 份绑定谐音碎片。\n兑换后不可撤销。"
+			confirm.text="确认兑换谐音碎片  ·  免费"
+		elif harmony:
 			message="将消耗 3 份绑定碎片，获得 1 颗绑定谐音石。\n合成后不可撤销。"
 			confirm.text="确认合成谐音石  ·  免费"
 		confirm.disabled=shortage or host.coins<amount
+	elif exchange and message.is_empty():
+		message="点击右上方的谐音碎片查看用料。每次只兑换一份。"
+		if shortage:
+			message="行囊内绑定图样不足。通关高塔十层可得图样，个人仓或暂存中的请先取回。"
+			warning=true
 	elif harmony and message.is_empty():
 		message="谐音石可用于强化当前 +9 至 +14 的装备。点击右上方的成品查看本次用料。"
 		if shortage:
@@ -291,6 +315,10 @@ func price(body: PackedByteArray) -> void:
 	# A missing amount or grade decodes as zero. A free recipe still
 	# needs both halves of the quoted amount and an explicit grade.
 	var fields: Dictionary=host._fields(body)
+	if exchange:
+		valid=valid and host._q_of(body,23)==0
+		for tag in [12,13,14,15,23,24]:
+			valid=valid and fields.has(tag) and fields[tag].size()==4
 	# One coupon redeems both named shards. Reject partial, extra or
 	# swapped outputs before exposing the confirmation button.
 	if second_products.is_empty():
@@ -317,7 +345,7 @@ func cost(body: PackedByteArray) -> void:
 		reset("材料清单不完整，请重新询价。",true)
 		return
 	var have: int=host._u32_of(body,12)
-	if rows.has(pos) or host._u32_of(body,10)!=ingredients[pos] or host._u32_of(body,11)!=needs[pos] or have<needs[pos]:
+	if rows.has(pos) or host._u32_of(body,10)!=ingredients[pos] or host._u32_of(body,11)!=needs[pos] or have<needs[pos] or (exchange and have!=stock(ingredients[pos])):
 		reset("材料已变化，请重新询价。",true)
 		return
 	rows[pos]={"have":have,"bound":bound}

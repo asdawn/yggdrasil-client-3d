@@ -61,6 +61,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	shell = load("res://scenes/Main.tscn").instantiate()
+	# The weapon pointer must never parse the item table on a player's first click.
+	shell.Satchel.load_catalog()
 	add_child(shell)
 	shell.map_view.encounters = JSON.parse_string(FileAccess.get_file_as_string("res://maps/encounters.json"))
 	view.defer_city = true
@@ -362,7 +364,7 @@ func sync_spirits() -> void:
 		wisps[i].rotation.y = -phase
 
 func transfer(c) -> void:
-	journey.pickup.attempted.clear()
+	journey.pickup.reset_attempts()
 	barriers.edges.clear()
 	barriers.reset(live_avatar())
 	clear_effects()
@@ -405,6 +407,8 @@ func place(id: String,key: String,cell: Vector2i,level: int,title: String,delta:
 	seen[id] = true
 	var goal := view.grid.terrain.world(point,level) if map_name=="royalia" else field_ground.world(point)
 	var is_drop := key=="loot" or key=="aqua"
+	# Enemies use the hover HUD and loot has its own screen-space labels.
+	var needs_tag := not is_drop and not id.begins_with("m")
 	if not actors.has(id):
 		var actor := Node3D.new()
 		view.add_child(actor)
@@ -430,20 +434,21 @@ func place(id: String,key: String,cell: Vector2i,level: int,title: String,delta:
 				actor.add_child(visual)
 			else:
 				Art.figure(actor,Art.BLUE)
-		var tag := Label3D.new()
-		tag.layers=view.climate.NO_REFLECTION
-		tag.name = "Tag"
-		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.visible = not is_drop and not id.begins_with("m")
-		tag.position.y = 2.25
-		tag.font = view.hud.get_theme_font("font")
-		tag.font_size = 32
-		tag.pixel_size = .008
-		tag.outline_size = 9
-		actor.add_child(tag)
+		if needs_tag:
+			var tag := Label3D.new()
+			tag.layers=view.climate.NO_REFLECTION
+			tag.name = "Tag"
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.position.y = 2.25
+			tag.font = view.hud.get_theme_font("font")
+			tag.font_size = 32
+			tag.pixel_size = .008
+			tag.outline_size = 9
+			actor.add_child(tag)
 		actors[id] = actor
 	var node: Node3D = actors[id]
-	node.get_node("Tag").text = title
+	if needs_tag:
+		node.get_node("Tag").text = title
 	var diff := goal-node.position
 	if diff.length()>.01:
 		if not node.has_meta("recoil") and node.get_meta("recover",0.)<=0:
@@ -595,9 +600,8 @@ func _process(delta: float) -> void:
 	journey.pickup.tick(self,visible_drops)
 	for id in visible_drops:
 		var drop = visible_drops[id]
-		var text: String = "%d AQUA"%drop.coin if drop.coin else shell.Satchel.template(drop.tpl).get("name","物品")
 		var key := "d"+str(id)
-		place(key,"aqua" if drop.coin else "loot",drop.at,0,text,delta,seen,Vector2.ZERO,drop.tpl)
+		place(key,"aqua" if drop.coin else "loot",drop.at,0,"",delta,seen,Vector2.ZERO,drop.tpl)
 	if not visible_drops.is_empty():
 		GroundLoot.arrange(actors,visible_drops)
 	journey.loot.refresh(actors,view.camera,visible_drops,journey,view.player.position)
@@ -700,10 +704,19 @@ func refresh_prompt(now: int) -> void:
 		message="前往  "+shell.map_view.bell.JOBS[journey.pending]
 	view.prompt.visible=not message.is_empty() and not journey.modal() and not view.wardrobe.panel.visible
 	if view.prompt.visible:
-		view.prompt.position.x=155 if shell.field_mouse.ward_end>now else 22
-		if view.prompt.text!=message:
+		var picker=journey.hud.picker
+		var left: float=picker.get_rect().end.x+16 if picker.visible else (155 if shell.field_mouse.ward_end>now else 22)
+		var max_width:=minf(960.,1258.-left)
+		if view.prompt.text!=message or view.prompt.position.x!=left:
+			view.prompt.position.x=left
+			view.prompt.autowrap_mode=TextServer.AUTOWRAP_OFF
 			view.prompt.text=message
 			view.prompt.reset_size()
+			# Leave space for the bottle picker and the shield timer.
+			if view.prompt.size.x>max_width:
+				view.prompt.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+				view.prompt.update_minimum_size()
+				view.prompt.size=Vector2(max_width,0)
 		# Fallback fonts can make even a single line taller than the desktop font.
 		view.prompt.position.y=minf(522.,572.-view.prompt.size.y)
 
@@ -728,6 +741,8 @@ func _notification(what: int) -> void:
 func actor_at(point: Vector2) -> String:
 	var nearest := INF
 	var best := ""
+	var outer_drop := ""
+	var edge_limit := 6.0*6.0
 	var camera: Camera3D=view.camera
 	var eye := camera.project_ray_origin(point)
 	var end := eye+camera.project_ray_normal(point)*camera.far
@@ -746,6 +761,16 @@ func actor_at(point: Vector2) -> String:
 			foot.y+=size.y*.63
 			size.x-=size.y*1.26
 		if not view.hit_object(point,foot,size.x,size.y):
+			# At diagonal pile slots a model's projected centre can sit
+			# just outside the shared cell capsule. Rescue direct clicks
+			# only when no ordinary target (including a mob) wins.
+			if drop and best.is_empty():
+				var eid:=int(id.substr(1))
+				if journey.loot.anchors.has(eid):
+					var gap:=point.distance_squared_to(journey.loot.anchors[eid])
+					if gap<edge_limit:
+						edge_limit=gap
+						outer_drop=id
 			continue
 		# Keep the generous upright hit area for a lone target. In a crowd
 		# sort actual torsos before feet, then the original mouse padding.
@@ -766,7 +791,7 @@ func actor_at(point: Vector2) -> String:
 	# the visible miniature nearest the cursor instead of the first ID.
 	if best.begins_with("d"):
 		best="d"+str(journey.loot.closest_in_pile(int(best.substr(1)),point))
-	return best
+	return outer_drop if best.is_empty() else best
 
 # Approximate the front surface along the camera ray by the half-chord.
 func body_depth(eye: Vector3,end: Vector3,a: Vector3,b: Vector3,radius: float,padded:=false) -> float:
@@ -846,21 +871,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if journey.modal():
 		journey.close()
 		return
+	# A visible loot label obscures the actor below it, even during the
+	# last frame between removal by the server and the next label layout.
+	var left: bool = event.button_index==MOUSE_BUTTON_LEFT
+	var pick_id: int = journey.loot.hit(event.position)
+	if pick_id>=0 and (not left or not shell.field_mouse.drops.has(pick_id)):
+		return
 	journey.pending = -1
 	journey.tower_pending = 0
+	if pick_id>=0:
+		shell.field_mouse.start(shell,"pick",pick_id,shell.field_mouse.drops[pick_id].at)
+		return
 	var camera := view.camera
-	var left: bool = event.button_index==MOUSE_BUTTON_LEFT
-	if left:
-		var pick_id: int = journey.loot.hit(event.position)
-		if pick_id>=0 and shell.field_mouse.drops.has(pick_id):
-			shell.field_mouse.start(shell,"pick",pick_id,shell.field_mouse.drops[pick_id].at)
-			return
 	var hit := actor_at(event.position)
 	if hit.begins_with("m"):
 		shell.field_mouse.start(shell,"attack" if left else "skill",int(hit.substr(1)),Vector2i.ZERO)
 		return
 	if not left and hit.is_empty() and shell.field_mouse.ground_skill(shell):
-		if journey.loot.hit(event.position)>=0 or (journey.chart.visible and journey.chart.get_rect().has_point(event.position)):
+		if journey.chart.visible and journey.chart.get_rect().has_point(event.position):
 			return
 		var aim_cell: Vector2i=field_ground.pick(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position))
 		shell.field_mouse.step_to_ground(shell,aim_cell)

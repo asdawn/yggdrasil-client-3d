@@ -400,22 +400,34 @@ func mouse_loop() -> void:
 	await wait_for(func():return shell._page_open("商店"),"reopen merchant")
 	var purse: int = shell.coins
 	check(purse>=100,"earned coins")
-	shell._server_price(1,2100011,"小法力药")
+	await process_frame
+	var mana: Button=shell.trade_button.get_parent().get_meta("potion_tiles")[2100011]
+	click(mana.get_global_rect().get_center())
 	await wait_for(func():return shell.quote_id>0,"mana potion quote")
 	check(shell.coins==purse,"no cost until confirmed")
-	shell.trade_button.pressed.emit()
+	click(shell.trade_button.get_global_rect().get_center())
 	await wait_for(func():return shell.coins==purse-100 and shell.cells.any(func(h):return h.tpl==2100011 and h.box==1),"purchase with hunt reward")
 	await wait_for(func():return shell.trade_kind==0,"purchase complete")
-	var potion_id := 0
+	var potion: Dictionary={}
 	for row in shell.cells:
 		if row.tpl==2100011 and row.box==1 and row.bound==0:
-			potion_id = row.iid
-	check(potion_id>0,"unbound purchase")
-	shell._server_price(2,potion_id,"小法力药")
+			potion=row
+	check(not potion.is_empty(),"unbound purchase")
+	if potion.is_empty():
+		return
+	# The normal right-click captures the item version for a resale.
+	if not shell._page_open("背包"):
+		shell._push_panel("背包")
+	await process_frame
+	var bag=shell.satchel
+	check(bag.trading() and bag.items[potion.slot].iid==potion.iid,"bought potion in merchant bag")
+	click(bag.get_global_transform_with_canvas()*bag.rect_for(potion.slot).get_center(),true)
 	await wait_for(func():return shell.quote_id>0,"resale quote")
-	check(shell.quote_total==25 and shell.coins==purse-100,"resale requires confirmation")
-	shell.trade_button.pressed.emit()
+	check(shell.trade_kind==2 and shell.trade_object==potion.iid and shell.quote_total==25 and shell.coins==purse-100,"resale requires confirmation")
+	click(shell.trade_button.get_global_rect().get_center())
 	await wait_for(func():return shell.coins==purse-75 and not shell.trade_kind,"resale settled")
+	check(not shell.cells.any(func(row):return row.iid==potion.iid),"resale removed purchased potion")
+	shell._pop_panel()
 	shell._pop_panel()
 	shell._on_leave()
 	await wait_for(func():return shell.live_cid==0 and shell.roster.size()==2,"select another class")

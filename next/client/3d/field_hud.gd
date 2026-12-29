@@ -7,6 +7,7 @@ const PALE := Color("fff3dc")
 const DIM := Color("a3bac3")
 const INK := Color("09141f")
 const FILL := Color("0e202df5")
+const SUPPORT_RANGE := 6
 const ROLES := {1:"圣骑士",2:"法师",3:"精灵",4:"神官",5:"刺客",90:"拉丝媞雅拉"}
 var ui
 var s
@@ -15,6 +16,7 @@ var f
 var strip := Control.new()
 var quick := {"生命药":Rect2(325,649,50,50),"法力药":Rect2(381,649,50,50),"交互":Rect2(437,649,50,50),"背包":Rect2(847,649,50,50),"系统":Rect2(903,649,50,50)}
 var controls := {}
+var picker:=preload("res://potion_picker.gd").new()
 const METERS := {4:["圣能",5],5:["连击",5],6:["契灵",3]}
 var meter := Control.new()
 var strip_center: float
@@ -31,6 +33,60 @@ var border := EDGE
 var energy := TEAL
 var enamel := FILL
 var blocked := false
+
+# One snapshot can settle several kills. Show the actual balance change
+# without guessing which monster, party member or pickup paid it.
+class RecentGains:
+	const WINDOW_MS := 2600
+	var cid := 0
+	var scene_id := 0
+	var level := 0
+	var xp := 0
+	var balance := 0
+	var revision := 0
+	var xp_gain := 0
+	var money_gain := 0
+	var xp_until := 0
+	var money_until := 0
+
+	func read(s,now: int) -> void:
+		if now>=xp_until:
+			xp_gain=0
+		if now>=money_until:
+			money_gain=0
+		if s.collecting_people:
+			return
+		if not s.live_cid or cid!=s.live_cid or scene_id!=s.live_scene:
+			cid=s.live_cid
+			scene_id=s.live_scene
+			level=s.live_level
+			xp=s.live_xp
+			balance=s.coins
+			revision=s.wallet_rev
+			xp_gain=0
+			money_gain=0
+			return
+		# Level changes have their own notice. XP restarts at zero and
+		# the snapshot need not contain every intervening level.
+		if level!=s.live_level or s.live_xp<xp:
+			xp_gain=0
+		elif s.live_xp>xp:
+			if not xp_gain:
+				xp_until=now+WINDOW_MS
+			xp_gain+=s.live_xp-xp
+		level=s.live_level
+		xp=s.live_xp
+		if s.wallet_rev>revision:
+			if s.coins<balance:
+				money_gain=0
+			elif s.coins>balance:
+				if not money_gain:
+					money_until=now+WINDOW_MS
+				money_gain+=s.coins-balance
+			balance=s.coins
+			revision=s.wallet_rev
+
+var gains := RecentGains.new()
 
 func setup(host) -> void:
 	ui = host
@@ -70,6 +126,8 @@ func setup(host) -> void:
 	roster.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	roster.gui_input.connect(open_party)
 	roster.hide()
+	add_child(picker)
+	picker.setup(self)
 
 func potion_tip(tile: Control,kind: int) -> void:
 	if s.starter_supplies and not ui.supply[kind]:
@@ -78,6 +136,8 @@ func potion_tip(tile: Control,kind: int) -> void:
 	var need: int = s.max_hp-s.hp if kind==1 else s.max_mp-s.mp
 	if need<=0:
 		tile.tooltip_text = "生命已满" if kind==1 else "法力已满"
+		if ui.supply[kind]:
+			tile.tooltip_text+="    右键查看各档数量"
 		return
 	var item: Dictionary = s.Satchel.choose_potion(s.cells,kind,need)
 	if item.is_empty():
@@ -97,9 +157,15 @@ func potion_tip(tile: Control,kind: int) -> void:
 	if item.get("bound",0):
 		title += "（绑定）"
 	tile.tooltip_text = "%s  ·  %s\n预计 %d → %d / %d  ·  %s\n%s"%[title,state,current,current+gain,cap,note,s.Satchel.potion_hint(item.tpl)]
+	tile.tooltip_text+="\n左键使用此药    右键选择大小"
 
 func activate(event: InputEvent,title: String) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not blocked:
+	if not event is InputEventMouseButton or not event.pressed or blocked:
+		return
+	if event.button_index==MOUSE_BUTTON_RIGHT and title in ["生命药","法力药"]:
+		controls[title].accept_event()
+		picker.toggle(1 if title=="生命药" else 2)
+	elif event.button_index==MOUSE_BUTTON_LEFT:
 		controls[title].accept_event()
 		ui.menu(title)
 
@@ -124,6 +190,14 @@ func update_party() -> void:
 			party_rows.append(id)
 	roster.size = Vector2(266,mini(party_rows.size(),4)*47)
 	roster.visible = not party_rows.is_empty()
+	roster.tooltip_text="点此查看队伍" if not shows_support() else "按 M 查看神官支援范围，点此查看队伍。\n首次命中时须在同一猎区，横纵各不超过 6 格。\n队友在效果送达前离队、倒地或移出范围，无法获得支援。"
+
+func shows_support() -> bool:
+	var skills=s.field_mouse
+	return skills.divine_enabled and (skills.learned&62)!=0 and s.hp>0 \
+		and s.party_id!=0 and s.formation.members.size()>1 and s.floor_id==0 \
+		and not s.road.room and not c.maze_floor and c.map_key not in ["tower","maze"] \
+		and c.map_key not in c.chart.CITIES
 
 # Use the character id and last field snapshot. Team vitals by
 # themselves say nothing about distance, so leave unknown peers unmarked.
@@ -135,7 +209,7 @@ static func blessing_range(here: Vector2i,peers: Array,id: int) -> String:
 		if here.x/192!=goal.x/192:
 			return "跨区"
 		var distance:=maxi(absi(here.x-goal.x),absi(here.y-goal.y))
-		return "可支援" if distance<=6 else "%d 格"%distance
+		return "可支援" if distance<=SUPPORT_RANGE else "%d 格"%distance
 	return "同图"
 
 func party_card() -> void:
@@ -161,7 +235,7 @@ func party_card() -> void:
 		var state := "同图" if area==c.map_key else ("异图" if area else "位置未知")
 		if info.get("hp",-1)==0 and info.get("max_hp",0)>0:
 			state = "倒地"
-		elif area==c.map_key and f.divine_enabled and f.learned&62 and s.hp>0 and info.get("hp",0)>0 and s.floor_id==0 and not s.road.room and area not in ["tower","maze"] and area not in c.chart.CITIES:
+		elif area==c.map_key and info.get("hp",0)>0 and shows_support():
 			state=blessing_range(c.here,s.people_rows,id)
 		text(Vector2(170,y+19),("剑士" if info.get("job",0)==1 and info.get("sex",0)==2 else ROLES.get(info.get("job",0),""))+"  "+state,13,TEAL,105,HORIZONTAL_ALIGNMENT_RIGHT)
 		var cap: int = info.get("max_hp",0)
@@ -174,7 +248,9 @@ func party_card() -> void:
 
 func tick() -> void:
 	f = s.field_mouse
+	gains.read(s,Time.get_ticks_msec())
 	blocked = ui.modal() or ui.game.view.wardrobe.panel.visible
+	picker.tick()
 	strip.visible = not blocked
 	rail.visible = not blocked
 	rail.tooltip_text = "已满级" if s.live_level>=200 else "经验 %d / %d"%[s.live_xp,s.next_xp]
@@ -220,6 +296,8 @@ func tick() -> void:
 	queue_redraw()
 
 func captures(point: Vector2) -> bool:
+	if picker.visible and picker.get_rect().has_point(point):
+		return true
 	if not blocked and (point.y>=640 or (point.y>=578 and (point.x<151 or point.x>1129))):
 		return true
 	if not blocked:
@@ -468,6 +546,8 @@ func warning_strip() -> void:
 			for x in [529,662]:
 				jewel(Vector2(x,66),2.5,border)
 			var tip:=first_hunt_hint()
+			if hovered.get("move",0)==7 and hovered.wind>0 and f.drops.is_empty():
+				tip="蛛丝蓄力  ·  靠近织蛛两格内，或退到七格外"
 			if not tip.is_empty():
 				var tint:=Color("ffba81") if hovered.elite or hovered.level>=s.live_level+3 else TEAL
 				draw_rect(Rect2(451,79,378,24),Color("07101cda"))
@@ -603,6 +683,10 @@ func _draw() -> void:
 		resource_meter()
 	relic.orb(self,Vector2(79,645),last_job,1,s.hp,s.max_hp,140)
 	relic.orb(self,Vector2(1201,645),last_job,2,s.mp,s.max_mp,140)
+	if gains.xp_gain:
+		fitted_label(Vector2(156,626),"经验  +%d"%gains.xp_gain,16,TEAL,164)
+	if gains.money_gain:
+		fitted_label(Vector2(960,626),"AQUA  +%d"%gains.money_gain,16,GOLD,168)
 	var pct: float = relic.experience(self,Rect2(150,706,980,8),s.live_level,s.live_xp,s.next_xp,last_job)
 	var alert := life_hint()
 	if alert.is_empty():

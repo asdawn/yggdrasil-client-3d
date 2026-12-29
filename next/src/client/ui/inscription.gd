@@ -63,16 +63,29 @@ static func accessory_bonus(item: Dictionary) -> Vector2i:
 		return Vector2i.ZERO
 	return Vector2i(5+item.tpl%1000,10 if item.grade==2 else 0)
 
-static func salvage_powder(item: Dictionary) -> int:
+static func salvage_powder(item: Dictionary,guard_enabled:=false) -> int:
 	var g := int(item.get("grade",0))
 	var p := int(item.get("plus",0))
 	if field_accessory(item):
 		return g
 	if Offhand.known(item.get("tpl",0)):
 		return int(g==1 and p==0 and item.get("qty",1)==1 and not item.get("bound",0) and not item.get("r1",0) and not item.get("r2",0))
-	if not ordinary_field_gear(item.get("tpl",0),g) or p not in range(16) or item.get("bound",0) not in [0,1] or item.get("qty",1)!=1:
+	if p not in range(16) or item.get("bound",0) not in [0,1] or item.get("qty",1)!=1:
 		return 0
-	return g+p/3
+	var tpl:=int(item.get("tpl",0))
+	if ordinary_field_gear(tpl,g):
+		return g+p/3
+	# Cyan set items use grade 6 in storage but quality 5 for recycling.
+	# Old regional drops may share a template. Never infer a grade from it.
+	if not guard_enabled or g!=6 or item.get("max_dur")!=1000 or item.get("r1",0) or item.get("r2",0):
+		return 0
+	var durability:=int(item.get("dur",-1))
+	if durability<0 or durability>1000:
+		return 0
+	match tpl:
+		1077155: return 6+p/3
+		1076110,1077110,1078110,1078195: return 7+p/3
+	return 0
 
 static func rune(id: int) -> bool:
 	return (id>=2000031 and id<=2000036) or (id>=2100101 and id<=2100130)
