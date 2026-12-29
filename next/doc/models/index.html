@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遗迹传说 · 模型图册</title>
+<style>
+:root{color-scheme:dark;--line:#35444b;--gold:#f5cd88;--mint:#97daca;--sub:#acbbc1;--bg:#0d151d}
+*{box-sizing:border-box}body{margin:0 auto;padding:20px 3.2vw 40px;max-width:1820px;background:var(--bg);color:#f5eee1;font:15px/1.62 "Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:15px;border-bottom:1px solid #705937}h1,h2{font:600 25px/1.5 SimSun,serif;letter-spacing:.05em;margin:0;color:var(--gold)}h2{font-size:30px;color:#f0e8da}h3{font-size:15px;font-weight:500;margin:13px 0 7px;color:var(--gold)}p{margin:.55em 0}small,.faint{color:var(--sub);font-size:13px}nav{justify-content:flex-start;gap:6px;padding:16px 0}button,input{background:#16232e;color:#f4efdf;border:1px solid var(--line);font:inherit;border-radius:4px;padding:6px 14px}button{cursor:pointer;text-align:left}button:hover,button:focus-visible,input:focus-visible{outline:1px solid var(--mint)}button[aria-current=true]{color:var(--gold);border-color:#af8853;background:#303336}main{display:grid;grid-template-columns:minmax(230px,19%) minmax(0,1fr);gap:26px}aside input{width:100%;margin-bottom:8px}#list{max-height:calc(100vh - 224px);overflow:auto;display:grid;gap:4px;scrollbar-color:#54636a var(--bg)}
+#list button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 9px}#list img{width:45px;aspect-ratio:1;object-fit:contain}#list small{display:block;font:12px/1.5 monospace;overflow-wrap:anywhere}section{min-width:0}article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.625fr);gap:10px;margin:14px 0}
+figure{margin:0}figure img{width:100%;display:block;border:1px solid var(--line);background:#141d26}figure a{cursor:zoom-in}figcaption{color:var(--sub);font-size:13px;letter-spacing:.04em;padding-top:5px}
+#links{display:flex;gap:15px}#links a{white-space:nowrap}.notes{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:3vw}#related button{font-size:13px;padding:4px 9px;margin:4px 6px 0 0}summary{cursor:pointer;color:var(--mint)}details{margin-top:15px;padding:12px 0;border-block:1px solid var(--line);word-break:break-word}#parts{font:13px/1.8 Consolas,monospace;overflow-wrap:anywhere}#status{color:var(--gold)}.count{font-size:12px;color:var(--sub);padding-left:6px}dialog{width:min(97vw,2080px);padding:7px;border:1px solid #986;background:var(--bg)}dialog::backdrop{background:#05090ee8}#large{display:block;width:100%;max-height:85vh;object-fit:contain;cursor:zoom-out}dialog button{float:right}
+@media(max-width:980px){main{grid-template-columns:190px minmax(0,1fr);gap:17px}article,.notes{grid-template-columns:1fr}article figure:first-child img{max-height:39vh;object-fit:contain}.notes{gap:0}}
+@media(max-width:720px){main{display:block}#list{display:flex;max-height:88px;margin:0 0 14px}#list button{min-width:max-content}body{padding:13px}nav{padding:10px 0}nav button{padding:6px 8px}h1{font-size:22px}h2{font-size:25px}}
+</style>
+<header><h1>✧　遗迹传说　/　模型图册</h1><span id="total" class="faint"></span><div class="row"><a href="../art/index.html">美术设定 ↗</a><a href="../../../../yggdrasil/next/doc/world/index.html">世界图册 ↗</a></div></header>
+<nav id="categories"></nav>
+<main><aside><input id="query" type="search" placeholder="名称、模板 ID 或模型键" aria-label="检索"><div id="list"></div></aside>
+<section id="display"><div class="row"><h2 id="name"></h2><div id="links"><a id="model" download>模型 GLB ↓</a><a id="study" download>结构图 ↓</a><a id="beauty" download>渲染图 ↓</a></div></div>
+<small id="description"></small>
+<article><figure><a id="left"><img id="render" alt="材质渲染"></a><figcaption>斜视 · 材质与布光</figcaption></figure>
+<figure><a id="right"><img id="views" alt="正面、侧面、背面与结构"></a><figcaption id="caption"></figcaption></figure></article>
+<div class="notes"><div><h3>造型与制作目标</h3><p id="design"></p><p class="faint" id="note"></p></div><div><h3 id="status"></h3><div id="related"></div>
+<p class="faint">图中为当前共用模型。各条目的颜色、比例与装饰目标可分别调整，点击名称查看各自的设定。</p></div></div>
+<details><summary id="materials"></summary><div id="parts"></div></details>
+</section></main>
+<dialog id="zoom"><button id="close">关闭　×</button><img id="large" alt="原图"></dialog>
+<script src="data.js"></script>
+<script>
+const by=id=>document.getElementById(id), {rows,models}=book;
+const entry=new URLSearchParams(location.search).get('entry');
+let picked=(entry&&rows.find(r=>[r.identity,r.name,r.key].includes(entry)))||rows[0];
+let category=picked.group,visible=[];
+const image=(r,type)=>'plates/'+r.key+'-'+type+'.webp';
+function button(parent,txt,active,action){
+ const b=document.createElement('button');b.type='button';b.textContent=txt;b.setAttribute('aria-current',active);b.onclick=action;parent.append(b);return b
+}
+function update(){
+ const nav=by('categories');nav.replaceChildren();
+ for(const cat of ['全部','人物','NPC','怪物','物品','宝物','场景']){
+  const n=cat==='全部'?rows.length:rows.filter(r=>r.group===cat).length;
+  const b=button(nav,cat,category===cat,()=>{category=cat;by('query').value='';picked=null;update();by('list').scrollTop=0;by('list').scrollLeft=0});
+  const a=document.createElement('span');a.className='count';a.textContent=n;b.append(a)
+ }
+ const q=by('query').value.trim().toLowerCase();
+ visible=rows.filter(r=>q?([r.name,r.identity,r.key,r.family,r.description,r.note].join(' ').toLowerCase().includes(q)||(/^\d{7}$/.test(q)&&+q>=r.lo&&+q<=r.hi)):category==='全部'||r.group===category);
+ const list=by('list');list.replaceChildren();by('display').hidden=!visible.length;
+ if(!visible.length){list.textContent='没有匹配的名称或编号';return}
+ if(!visible.includes(picked))picked=visible[0];
+ for(const r of visible){
+  const b=button(list,'',r===picked,()=>select(r));
+  const thumb=document.createElement('img');thumb.loading='lazy';thumb.src=image(r,'render');thumb.alt='';
+  const text=document.createElement('span');text.textContent=r.name;
+  const small=document.createElement('small');small.textContent=r.key;text.append(small);b.append(thumb,text)
+ }
+ select(picked)
+}
+function select(r){
+ picked=r;
+ if(!visible.includes(r)){category=r.group;by('query').value='';update();return}
+ Array.from(by('list').children).forEach((b,i)=>b.setAttribute('aria-current',visible[i]===r));
+ const m=models[r.key],rig=!!m.joints.length,siblings=rows.filter(s=>s.key===r.key);
+ by('name').textContent=r.name;
+ by('render').alt=r.name+' · 材质渲染';by('views').alt=r.name+' · 三视及结构图';
+ by('description').textContent=[r.group,r.family,r.key,r.lo?(r.lo===r.hi?r.lo:r.lo+' – '+r.hi):'',m.triangles.toLocaleString()+' 三角面',rig?m.joints.length+' 关节':m.parts.length+' 网格部件'].filter(Boolean).join('　/　');
+ by('model').href='../../'+m.file;
+ by('left').href=by('render').src=by('beauty').href=image(r,'render');
+ by('right').href=by('views').src=by('study').href=image(r,'views');
+ by('caption').textContent='等比正交 · 正面 / 侧面 / 背面 / '+(rig?'绑定骨架':m.parts.length>1?'刚性部件枢轴':'静态网格线框')+'　　点击放大';
+ by('design').textContent=r.description||'复用场景构件，交互位置与可通行范围由地图数据决定。';
+ by('note').textContent=r.note;
+ by('status').textContent='共用模型　× '+siblings.length;
+ by('related').replaceChildren();
+ for(const s of siblings)button(by('related'),s.name,r===s,()=>select(s));
+ by('materials').textContent='材质与结构　·　'+m.materials.slice(0,6).join(' / ')+(m.materials.length>6?' …':'');
+ by('parts').textContent=[m.file,m.materials.join(' · '),m.parts.join(' · '),m.joints.join(' · ')].join('　／　')
+}
+by('total').textContent=Object.keys(models).length+' 套共用模型　·　'+rows.length+' 个条目　·　'+rows.reduce((s,r)=>s+(r.lo?r.hi-r.lo+1:0),0).toLocaleString()+' 个物品编号';
+by('query').oninput=()=>{category='全部';picked=null;update();by('list').scrollTop=0};
+for(const a of ['left','right'])by(a).onclick=e=>{e.preventDefault();by('large').alt=by(a).firstElementChild.alt;by('large').src=by(a).href;by('zoom').showModal()};
+by('close').onclick=by('large').onclick=()=>by('zoom').close();
+update();by('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:"nearest",inline:"nearest"})
+</script></html>

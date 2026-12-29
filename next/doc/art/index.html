@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>狮门之路 · 美术设定集</title>
+<style>
+:root{color-scheme:dark;--gold:#e6bc82;--ink:#f0eadd;--mute:#aebabc;--line:#354246;--bg:#10181d}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1520px;padding:0 clamp(16px,4vw,72px) 6vh;background:var(--bg);color:var(--ink);font:16px/1.7 "Microsoft YaHei",sans-serif}
+button,input,select{font:inherit;color:inherit;border:none;background:none}
+a{color:var(--gold);text-decoration:none}
+header,nav,.tools,.captions,.bar{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header{padding:24px 0;justify-content:space-between;border-bottom:1px solid var(--line)}
+small,figcaption,footer,.count{color:var(--mute);font-size:14px}
+header strong,h1,h2{font-family:"Songti SC","STSong","SimSun",serif;font-weight:600}
+header strong{letter-spacing:.12em;font-size:22px}
+header b,.eyebrow,.id{font:13px/1.5 Georgia,serif;letter-spacing:.12em;color:var(--gold)}
+nav{gap:clamp(18px,3vw,48px)}
+nav a{padding:8px 0;color:#c8d0ce;border-bottom:2px solid transparent}
+nav [aria-current=true]{color:var(--gold);border-color:var(--gold)}
+.hero{display:grid;grid-template-columns:minmax(260px,.76fr) 1.5fr;align-items:center;gap:4%;margin:30px 0}
+h1{font-size:clamp(34px,3.9vw,64px);line-height:1.15;letter-spacing:.04em;margin:16px 0 18px}
+.lead{max-width:30em;color:#c8d2cd;text-wrap:pretty}
+.eyebrow{font-size:14px}
+figure{margin:0}
+img{display:block;width:100%;height:auto;background:#1b2328}
+figcaption a{white-space:nowrap}figcaption{margin-top:6px;display:flex;justify-content:space-between;gap:10px}
+.captions{margin-top:24px;gap:12px}
+.captions button{cursor:pointer;line-height:1.4;padding:9px 14px;border:1px solid #526369}
+.captions [aria-pressed=true]{background:#d7b27c;color:#1b2223;border-color:#d7b27c}
+.tools{padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);gap:14px;position:sticky;top:0;background:#10181dfa;z-index:1}
+input,select{color:var(--ink);background:#1c292f;border:1px solid #475357;border-radius:2px;padding:8px 12px}
+input{width:min(360px,100%)}
+input::placeholder{color:#a2acaf}
+.count{margin-right:auto}
+.tools a{font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));column-gap:34px}
+article{padding:26px 0 24px;border-bottom:1px solid var(--line)}
+h2{font-size:24px;margin:8px 0;line-height:1.4}
+p{margin:8px 0}
+.id{font:13px/1.4 Consolas,monospace;letter-spacing:0}
+.bar{justify-content:space-between;gap:10px}
+.swatch{display:inline-flex;overflow:hidden;border-radius:2px;outline:1px solid #ffffff26}
+i{height:15px;min-width:24px}
+article p{color:#c9d1ce;font-size:15px}
+article p:nth-of-type(2){color:#b5c0c0}
+summary{cursor:pointer;color:var(--gold);font-size:14px}
+details{margin-top:12px}
+details p{font-size:14px}
+footer{padding-top:30px}
+:focus-visible{outline:2px solid #f6cd84;outline-offset:4px}
+@media(max-width:820px){.hero{grid-template-columns:1fr;gap:18px;margin-top:20px}.captions{margin-top:14px}header{gap:6px}.tools{position:static;gap:8px}.tools input{width:100%}nav{width:100%;justify-content:space-between;gap:5px}nav a{font-size:15px}.lead{max-width:none}h1{margin:10px 0}.tools a{margin-left:auto}}
+@media print{.tools,nav,.captions{display:none}.grid{grid-template-columns:repeat(2,1fr)}article{break-inside:avoid}body{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><strong>狮门之路 <b>✧</b> 美术设定集</strong><nav aria-label="章节" id="nav"></nav></header>
+<main>
+<section class="hero"><div>
+<span class="eyebrow" id="section"></span>
+<h1 id="heading"></h1><p class="lead" id="lead"></p>
+<small>写实奇幻 · 制作前概念样板</small>
+<div class="captions" id="pick"></div>
+</div>
+<figure><a id="full" target="_blank" rel="noopener"><img id="board" alt=""></a><figcaption><span id="caption"></span><a id="enlarge" target="_blank" rel="noopener">查看原图 ↗</a></figcaption></figure></section>
+<div class="tools">
+<input id="query" aria-label="搜索本章" type="search" autocomplete="off">
+<select id="category" aria-label="筛选分类"></select>
+<span class="count" role="status" id="count"></span><a id="csv">下载本章 CSV ↓</a>
+</div>
+<div class="grid" id="cards"></div>
+</main>
+<footer>图中人物与场景为原创方向稿，实时模型仍在迭代。设计动作、尺寸、掉落提示和塔层方案仅供制作对照，实际逻辑以游戏数据为准。</footer>
+<noscript>请开启脚本以浏览图鉴，也可直接打开本目录的 CSV 和 boards 文件夹。</noscript>
+<script src="data.js"></script>
+<script>
+const tabs=[
+ ['characters','人物','角色与居民','CAST','分类','修长的成年体态，轮廓随衣装与动作而变。以眉眼、发束、腰线和合身裁片表现日韩审美。战士的铜盾、精灵的弓袋和法师的银环在俯视下各有识别点。','搜索身份、衣装或挂点'],
+ ['zones','区域','从狮门到王座','LANDSCAPES','地图','顺着可行走的路线布景，让远处地标指路。每区依次给出底色、主材与点睛色。展开卡片可核对敌群、区域目标和奖励设计。','搜索地图、地标、敌群或掉落'],
+ ['monsters','怪物','捕猎者与守卫','BESTIARY','结构','猎物的重心、甲壳和武器先告诉玩家它会怎样出招。尺寸为外形提案，人形取身高，翼类取翼展，兽类取体长，群体取整体跨度。','搜索怪物、攻击方式或区域'],
+ ['item_art','物品','锻造与珍藏','TREASURY','类别','一件物品保留一个主轮廓和一处小图标记。按编号查询所属美术族，按类别对照造型。正式图标另交透明母稿，数量与品级由界面叠加。','搜索名称、美术键或完整物品 ID'],
+ ['production','规范','从设定到动作','CRAFT','主题','灯光、材质、装备和骨架共同决定最终体感。下列参数是试制起点，逐项通过近景、俯视和实机战斗检查后再定稿。','搜索材质、动作或验收项目']
+];
+const plates={
+ triad:['初始三职','战士、精灵弓手、法师'],
+ myth:['其余三职与英灵','神官、刺客、术士、拉丝媞雅拉'],
+ biomes:['区域','迈锡尼、西井、亚特兰蒂斯、塔尔塔罗斯'],
+ beasts:['怪物','岩角牛、蛛后、哥布林、深海守卫'],
+ relics:['器物','武器和防具、配饰与书、药水与材料']
+};
+const $=id=>document.getElementById(id);
+const add=(el,tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;el.append(n);return n};
+const jobs=['通用','战士','法师','精灵弓手','神官','刺客','术士'];
+let page;
+function plate(k){
+ const src='boards/'+k+'.png';
+ $('board').alt=$('caption').textContent=plates[k][1];$('full').href=$('board').src=$('enlarge').href=src;
+ for(const b of $('pick').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+}
+function select(){
+ page=Math.max(0,tabs.findIndex(t=>t[0]===location.hash.slice(1)));
+ const [file,tab,title,english,group,lead,hint]=tabs[page];
+ $('section').textContent='0'+(page+1)+'   /   '+english;
+ $('heading').textContent=title;$('lead').textContent=lead;
+ $('query').value='';$('query').placeholder=hint;
+ $('category').replaceChildren(new Option('全部'+tab,''));
+ for(const val of new Set(sheets[page].map(r=>r[group]))) $('category').add(new Option(val,val));
+ $('csv').href=file+'.csv';$('csv').download=file+'.csv';
+ Array.from($('nav').children).forEach((a,i)=>a.setAttribute('aria-current',i===page));
+ const keys=[['triad','myth'],['biomes'],['beasts'],['relics'],['triad','beasts','biomes','relics']][page];
+ $('pick').replaceChildren();
+ if(keys.length>1)for(const k of keys){const b=add($('pick'),'button',plates[k][0]);b.dataset.k=k;b.onclick=()=>plate(k)}
+ plate(keys[0]);render();window.scrollTo(0,0);
+}
+function card(r){
+ const group=r[tabs[page][4]];
+ const code=r.区域键||r.美术键||'';
+ const meta=page===1?r.类型+' · '+r.主光K+' K':page===2?r.行为+' · '+r.体长或身高m+' m':page===3?r.美术键:group;
+ const title=r.身份||r.名称||r.区域;
+ const article=add($('cards'),'article',''),line=add(article,'div','','bar');
+ add(line,'span',meta,'id');
+ const samples=add(line,'span','','swatch');
+ const colors=[r.底色,r.主材,r.点睛].filter(Boolean);
+ for(const c of colors){const dot=add(samples,'i','');dot.style.background='#'+c;dot.title='#'+c}
+ add(article,'h2',title);
+ const first=r.造型与衣装||r.识别地标与路线||r.轮廓与材质||r.材质与结构||r.技术规格;
+ const second=r.动作与挂点||r.环境动作和遮挡控制||r.攻击前兆与发力||r.小图识别点||r.验收方式;
+ add(article,'p',first);add(article,'p',second);
+ if([0,2,3].includes(page)){
+  const link=add(article,'a','三视图与渲染 ↗');
+  link.href='../models/index.html?entry='+encodeURIComponent(page===3?r.美术键:title);
+ }
+ if(page===3)add(article,'small',(r.模板数量==='1'?'ID '+r.起始ID:'ID '+r.起始ID+' – '+r.结束ID)+' · '+jobs[+r.职业号]+' · '+group);
+ const d=add(article,'details','');add(d,'summary',['配色','场景与玩法','区域与刷怪点','色值与模板','参考色'][page]);
+ add(d,'p',colors.map(c=>'#'+c).join('  /  '),'id');
+ if(page===1)for(const s of [code+' · '+r.图幅,r.景深与材质,r.布局与目标,[r.敌群,r.独立战斗].filter(Boolean).join('、'),r.奖励说明])if(s)add(d,'p',s);
+ if(page===2)for(const s of [r.来源+' · '+r.区域,r.刷怪位置])if(s)add(d,'p',s);
+ if(page===3)add(d,'p',r.模板数量+' 个模板 · '+(r.模板数量==='1'?'固定造型':'按需求等级分五段细化')+(r.部位!=='0'?' · 部位 '+r.部位:''));
+}
+function render(){
+ const q=$('query').value.trim().toLowerCase(),group=$('category').value;
+ const rows=sheets[page].filter(r=>(!group||group===r[tabs[page][4]])&&
+ (page===3&&/^\d{7}$/.test(q)?+q>=+r.起始ID&&+q<=+r.结束ID:Object.values(r).join(' ').toLowerCase().includes(q)));
+ $('cards').replaceChildren();rows.forEach(card);
+ $('count').textContent=rows.length+' / '+sheets[page].length+(page===3?'  ·  '+rows.reduce((s,r)=>s+Number(r.模板数量),0)+' 个模板':'');
+ if(!rows.length)add($('cards'),'p','本章没有匹配的设计，试试其他名称或清空筛选。');
+}
+for(const [file,label] of tabs)add($('nav'),'a',label).href='#'+file;
+add($('nav'),'a','模型图册 ↗').href='../models/index.html';
+$('query').oninput=render;$('category').onchange=render;window.onhashchange=select;select();
+</script>
+</body>
+</html>

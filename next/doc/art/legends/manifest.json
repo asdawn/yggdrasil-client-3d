@@ -1,0 +1,209 @@
+{
+  "edition": "2026-12-20",
+  "scope": "本作正式采纳角色与 2D 形象",
+  "draftStatus": "3D 造型修订稿，静态图待审",
+  "characters": [
+    {
+      "order": 1,
+      "id": 38,
+      "name": "阿库娅",
+      "sourceName": "阿库娅",
+      "track": "神灵",
+      "main": "元素师",
+      "sub": "祭司",
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/38.png",
+        "sha256": "C5291A727AF213E378E6B4AE09BF3CADDDFE3DBEBA30912ADBD6289ACEDE6838",
+        "features": "环形蓝发髻、绿蝴蝶结、蓝宝石胸扣"
+      },
+      "draft": {
+        "image": "draft-3d/38.png",
+        "sha256": "E9AEF8655AE82EE603F5415036A6BA4019D0962245D3F5C72548217AF0EB4C14",
+        "notes": "白色束腰接蓝白双层裙，靴口和裙边共用窄金边。短杖在左手，保留右手招呼的动作。"
+      }
+    },
+    {
+      "order": 2,
+      "id": 32,
+      "name": "赵灵儿",
+      "sourceName": "赵灵儿",
+      "track": "英灵",
+      "main": "祭司",
+      "sub": "元素师",
+      "awakening": true,
+      "approved": {
+        "image": "approved-2d/32.png",
+        "sha256": "1998683542EAEFA15675C128133CCC6129FFCCE65D8E44E10F82826FE74CA23A",
+        "features": "双环髻、蓝白花绣、赤色腰带、莲花蛇杖"
+      },
+      "draft": {
+        "image": "draft-3d/32.png",
+        "sha256": "2AF0B6ABA2FB06237E137CD554821F65E983B88BB0612266BA4497D4ECAC7BAE",
+        "notes": "按人形展开。双束长发分在背部两侧，露出花枝刺绣。外裙错层，下摆与绣鞋留出空隙。"
+      }
+    },
+    {
+      "order": 3,
+      "id": 25,
+      "name": "甘道夫",
+      "sourceName": "甘道夫",
+      "track": "英灵",
+      "main": "元素师",
+      "sub": "祭司",
+      "awakening": true,
+      "approved": {
+        "image": "approved-2d/25.png",
+        "sha256": "C5F52D8F461A31DF4A47041E61F272F60360FD12C2E1966467B9F372706CEF87",
+        "features": "蓝灰尖帽、披肩银扣、灰白长髯、火杖"
+      },
+      "draft": {
+        "image": "draft-3d/25.png",
+        "sha256": "2D6C1A3BABCAAE546C259D872A984EAD94D4892492B425CCC014963780948AD3",
+        "notes": "以粗绳束腰，磨损的灰袍分层落到靴面。右手执杖，用杖首的暖光和灰衣区分材质。"
+      }
+    },
+    {
+      "order": 4,
+      "id": 36,
+      "name": "罗宾汉",
+      "sourceName": "罗宾汉",
+      "track": "英灵",
+      "main": "游侠",
+      "sub": null,
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/36.png",
+        "sha256": "8528DB2889C5835CEE442ADC73574752F8B44842D383B563FAE60C1B261E3861",
+        "features": "绿兜帽、红羽、橡叶扣、木弓与箭袋"
+      },
+      "draft": {
+        "image": "draft-3d/36.png",
+        "sha256": "5F0C31E9014C8ADDF03DBBEFB944A014EE6636C0AA457AF8C99C41087E2686CC",
+        "notes": "持弓手落至腰胯之间，弓把靠近弓身中点。背面用斜挎箭袋压住披风，靴筒止于小腿。"
+      }
+    },
+    {
+      "order": 5,
+      "id": 16,
+      "name": "拉丝媞雅拉",
+      "sourceName": "拉丝缇娅拉",
+      "track": "英灵",
+      "main": "祭司",
+      "sub": null,
+      "awakening": true,
+      "clientJob": 90,
+      "clientRole": "人类剑士",
+      "approved": {
+        "image": "approved-2d/16.png",
+        "sha256": "7CAE8C430A064377657D1A8D994A419BE8D72BBF53AAD99274EBBFC4B68E931D",
+        "features": "金发赤瞳、红宝石冠、深青披袖、银褶礼服和金锷直剑"
+      },
+      "draft": {
+        "image": "draft-3d/16.png",
+        "sha256": "56531C0B74B8B0C7FFB806C5638940E5350A662081F24B6909FAE61460E8BE11",
+        "notes": "腰封落在自然腰线，外裙左右分开，露出内层直褶。右手垂剑，剑尖和裙摆分开。"
+      }
+    },
+    {
+      "order": 6,
+      "id": 35,
+      "name": "史黛拉·霍华德",
+      "sourceName": "史黛拉·霍华德",
+      "track": "英灵",
+      "main": "游侠",
+      "sub": "暗影",
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/35.png",
+        "sha256": "A8624829365C7E3F8DF2A2F901FD8797DECCA83425F0B5A2FCA49BB0765D9BEE",
+        "features": "冰蓝侧马尾、深蓝贝雷帽、红白绶带、月纹悠悠球"
+      },
+      "draft": {
+        "image": "draft-3d/35.png",
+        "sha256": "9169F6FE69D9543ACD55423C57958D48672F7B3966035FE1FD1406178D157EE1",
+        "notes": "短披肩沿背部斜落，外套以窄皮带收腰。右手提悠悠球，另一手自然垂至大腿上段。"
+      }
+    },
+    {
+      "order": 7,
+      "id": 39,
+      "name": "厄里斯",
+      "sourceName": "厄里斯",
+      "track": "神灵",
+      "main": "祭司",
+      "sub": null,
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/39.png",
+        "sha256": "F530D899FB23AEDD4F7754FA0D10B2B1508E63597A50D22117264ADF9C8B744D",
+        "features": "银白发、靛色头纱、红晶吊坠和金币"
+      },
+      "draft": {
+        "image": "draft-3d/39.png",
+        "sha256": "0B6AEBC7A9FF21C3264E2A50DC9C13D291D008BF8541434F20DE349ABB20B8DA",
+        "notes": "把头纱收至肩胛附近，露出卷发。分层裙摆配平底鞋，以腰链和金边呼应金币。"
+      }
+    },
+    {
+      "order": 8,
+      "id": 37,
+      "name": "卡蒙斯",
+      "sourceName": "卡蒙斯",
+      "track": "英灵",
+      "main": "游侠",
+      "sub": "元素师",
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/37.png",
+        "sha256": "BDE5246B1F0D382332E06C256652928ACD0962B03BF2C10E2280B49C76DF899E",
+        "features": "月桂冠、右眼眼罩、白褶领、钢甲、羽笔"
+      },
+      "draft": {
+        "image": "draft-3d/37.png",
+        "sha256": "62778C0A62C65E8EB8EFB8064F93306966F4661ED59DE6F3EAEFB94459DB4C92",
+        "notes": "酒红披风自肩甲后垂下，配短灯笼裤、翻口靴和佩剑。右手持笔，左手持书。"
+      }
+    },
+    {
+      "order": 9,
+      "id": 33,
+      "name": "柏拉图",
+      "sourceName": "柏拉图",
+      "track": "英灵",
+      "main": "元素师",
+      "sub": "祭司",
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/33.png",
+        "sha256": "AB43D860D273551774E5BD1AFD3FC02ED28237D2A893ECD560348F1AAD9D9D26",
+        "features": "灰白卷髯、紫色披衣、圆形金扣、金属多面体"
+      },
+      "draft": {
+        "image": "draft-3d/33.png",
+        "sha256": "189079AEF89991133F5B5DA4517BB0940D39CAF6B35C89673DE19EDBF01A8CCA",
+        "notes": "象牙色内袍落到脚踝上方，紫色披衣贴背折回。露出前臂与绑带凉鞋，左手托多面体。"
+      }
+    },
+    {
+      "order": 10,
+      "id": 34,
+      "name": "南丁格尔",
+      "sourceName": "南丁格尔",
+      "track": "英灵",
+      "main": "祭司",
+      "sub": null,
+      "awakening": false,
+      "approved": {
+        "image": "approved-2d/34.png",
+        "sha256": "735BA8050F468374B9681688D1153E21FB1F3948D2A7AB34F747D308DF8B683F",
+        "features": "白色护士帽、深蓝长衣、蕾丝领和黄铜灯"
+      },
+      "draft": {
+        "image": "draft-3d/34.png",
+        "sha256": "11318A668E94AC2D71CF6664B46D6D0C648841D13FB18D8D1AFFF3FDB725F622",
+        "notes": "围裙肩带在背面汇入腰结，深色平靴露出裙底。右手提灯，灯体在膝旁。"
+      }
+    }
+  ]
+}

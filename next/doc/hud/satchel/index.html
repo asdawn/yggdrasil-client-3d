@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遗迹传说 · 精灵行囊试排</title>
+<style>
+*{box-sizing:border-box}
+:root{--u:clamp(32px,min(10.8vw,7vh),54px);--gold:#ceac70;--fine:#80613b;--light:#f6e7bd;color-scheme:dark}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 17%,#203934,#101819 53%,#080b0d);color:#dfd5bf;font:14px/1.45 "Microsoft YaHei",sans-serif;user-select:none}
+main{padding:10px 14px 12px;background:linear-gradient(128deg,#232221,#131516 35%,#201c19);border:1px solid #ab8d58;box-shadow:inset 0 0 0 4px #171512,inset 0 0 0 5px #514332,0 24px 70px #000a;width:calc(8 * var(--u) + 32px);margin:8px auto}
+header,.row,footer{display:flex;align-items:center;gap:8px;justify-content:space-between}
+header{height:34px;color:var(--gold);border-bottom:1px solid #5f4b32}
+h1{font:600 20px "SimSun",serif;letter-spacing:3px;color:var(--light);margin:0}
+small{font-size:12px;color:#b9b2a0}
+#doll{height:calc(5.95 * var(--u));position:relative;background:radial-gradient(ellipse,#41615080,#111b18 66%,#0e1110);isolation:isolate;overflow:hidden;border-bottom:1px solid #776144}
+#doll:before{content:"";position:absolute;inset:13% 20%;border:1px solid #967d495e;border-radius:50%;outline:1px dashed #d4b26960;outline-offset:7px;z-index:-2}
+#elf{position:absolute;inset:0;margin:auto;width:calc(5.9 * var(--u));height:calc(5.9 * var(--u));background:url(../../../art/journey/archer_f.png) 100% 0/400% 400%;pointer-events:none;z-index:-1;filter:drop-shadow(0 5px 6px #000)}
+button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--fine);background:linear-gradient(#312c24,#211e1b);padding:4px 10px;border-radius:2px}
+button:hover,button:focus-visible{border-color:#f4d388;color:#fff2c1}
+button:disabled{opacity:.46;cursor:default}
+.slot,.piece{touch-action:none;display:flex;align-items:center;position:absolute;padding:0}
+.slot{height:15.3%;width:27%;background:transparent;border-color:transparent;gap:5px;font-size:clamp(12px,1.6vh,14px);color:#d0bf99}
+.slot.right{flex-direction:row-reverse;right:1px}
+.slot.left{left:1px}
+.slot b{display:block;width:calc(.85 * var(--u));height:calc(.85 * var(--u));background:#121615;border:1px solid #826846;box-shadow:inset 0 0 9px #000}
+.slot b:empty:before{content:"◇";color:#65563f;display:grid;height:100%;place-items:center}
+.icon{display:block;height:100%;aspect-ratio:1;background:url(../../../art/ui/catalogue.png);background-size:1300% 700%;background-position:var(--px) var(--py);pointer-events:none;filter:drop-shadow(1px 3px 2px #0009)}
+.row{margin:7px 0;height:30px}.row strong{color:var(--light);letter-spacing:2px}
+#occupied{font-variant-numeric:tabular-nums;color:#b1d5bd;margin-right:auto;font-size:13px}
+.row button{padding:3px 8px;font-size:13px}
+#grid{width:calc(8 * var(--u));height:calc(5 * var(--u));position:relative;background:#100f0e;box-shadow:0 0 0 1px #7d623c}
+.cell{position:absolute;box-shadow:inset 0 0 0 1px #493d2d,inset 0 0 9px #000;width:12.5%;height:20%}
+.piece{background:linear-gradient(140deg,#20352f,#161e1e);border:1px solid #607a69;box-shadow:inset 0 0 0 2px #141919;justify-content:center}
+.piece.material{background:linear-gradient(#302623,#21191a);border-color:#82684a}
+.piece span{position:absolute;right:3px;bottom:0;color:#fff3cd;font:bold 12px/1.4 Georgia;text-shadow:0 1px 3px black}
+.selected{outline:2px solid #f4d68e;outline-offset:-2px;background-color:#594527}
+#ghost{pointer-events:none;z-index:20;position:fixed;opacity:.87;display:grid;place-items:center;background:#20332ac4;border:1px solid #c7b076}
+.good{background:#59966b85!important;box-shadow:inset 0 0 0 2px #9de1a5!important}
+.bad{background:#a1343385!important;box-shadow:inset 0 0 0 2px #ff8d78!important}
+footer{min-height:56px}footer div{max-width:73%}
+#name{color:var(--light);display:block}#note{font-size:12px;color:#b2c6bd}#note.warn{color:#f3a187}
+#tips{font-size:12px;border-top:1px solid #564329;padding-top:7px;text-align:center;color:#c3b39a}
+</style>
+<main>
+<header><h1>❧  精灵行囊</h1><small>装备试排　·　独立原型</small></header>
+<section id="doll" aria-label="人物装备"><div id="elf"></div></section>
+<div class="row"><strong>随身背包</strong><span id="occupied"></span><button id="sort">整理</button><button id="reset">重置</button></div>
+<section id="grid" aria-label="八列五行"></section>
+<footer><div><strong id="name"></strong><div id="note" aria-live="polite"></div></div><button id="use"></button></footer>
+<div id="tips">拖动摆放或换装　·　右键穿脱　·　Esc 取消拖动</div>
+</main>
+<script src="grid.js"></script>
+<script>
+const $=x=>document.getElementById(x),g=BagGrid;
+const slotName=["","主手","副手","头部","胸甲","手套","护腿","靴子","左戒","右戒","纹章","披风"];
+// id, family, slot, name, portrait, bag cell, worn slot, stack size
+const start=[
+ [1,1002,1,"猎弓",1,-1,1],[2,1012,2,"箭袋",7,-1,2],[3,1052,4,"轻甲胸甲",27,-1,4],
+ [4,1055,7,"轻甲厚靴",30,-1,7],[5,1061,8,"戒指",31,-1,8],
+ [6,1023,1,"长弓",14,0],[7,1077,4,"青铜胸甲",36,2],[8,1051,3,"轻甲头盔",26,4],
+ [9,1012,2,"箭袋",7,6],[10,2100,0,"中生命药",65,7,0,12],[11,2100,0,"小法力药",67,15,0,5],
+ [12,1061,8,"戒指",31,23],[13,1078,5,"鹿皮手套",37,20],[14,2000,0,"刻纹粉",50,32,0,6],
+ [15,2000,0,"配方残片",51,33,0,3],[16,2200,0,"弓手技能书",77,31],[17,1062,10,"纹章",32,34]
+].map(([id,f,slot,name,icon,at,worn=0,qty=1])=>{
+ const [w,h]=g.size(f*1000+1,slot,slot?1:f===2200?5:3);
+ return {id,slot,name,icon,at,worn,qty,w,h};
+});
+let items=start,selected=6,drag=null;
+const get=id=>items.find(r=>r.id===id);
+function icon(row){
+ const el=document.createElement('i');
+ el.className='icon';el.style.setProperty('--px',row.icon%13*100/12+'%');el.style.setProperty('--py',Math.floor(row.icon/13)*100/6+'%');
+ return el;
+}
+function box(el,at,w=1,h=1){
+ Object.assign(el.style,{left:at%8*12.5+'%',top:Math.floor(at/8)*20+'%',width:w*12.5+'%',height:h*20+'%'});
+}
+function act(row,to){
+ if(!row)return;
+ selected=row.id;
+ const changed=g.move(items,row.id,to);
+ if(changed){items=changed;render();return}
+ render(to.worn?'装备部位不符，物品未移动。':'连续空格不足或位置被占用。');
+}
+function use(row){
+ if(!row||!row.slot)return;
+ const slot=row.slot===8&&items.some(r=>r.worn===8)&&!items.some(r=>r.worn===9)?9:row.slot;
+ act(row,row.worn?{}:{worn:slot});
+}
+function label(row){return row.name+'　'+row.w+' × '+row.h+' 格'}
+function bind(el,row){
+ if(!row)return;
+ el.title=label(row); el.setAttribute('aria-label',el.title);
+ el.classList.toggle('selected',row.id===selected);
+ el.oncontextmenu=e=>{e.preventDefault();use(row)};
+ el.onclick=e=>{if(e.detail===0){selected=row.id;render()}};
+ el.onpointerdown=e=>{
+  if(e.button!==0||drag)return;
+  e.preventDefault();const bounds=el.getBoundingClientRect(),u=$('grid').clientWidth/8;
+  drag={x:e.clientX,y:e.clientY,row,u,dx:row.worn?0:Math.floor((e.clientX-bounds.x)/u),dy:row.worn?0:Math.floor((e.clientY-bounds.y)/u)};
+ };
+}
+function render(error=''){
+ document.querySelectorAll('.slot').forEach(el=>el.remove());
+ [1,2,5,8,9,10,3,4,6,7,11].forEach((slot,i)=>{
+  const row=items.find(r=>r.worn===slot),el=document.createElement('button'),b=document.createElement('b');
+  el.className='slot '+(i<6?'left':'right');el.style.top=(i<6?i*16.65+.7:(i-6)*19.5+3)+'%';
+  el.dataset.slot=slot;if(row)b.append(icon(row));
+  el.append(b,slotName[slot]);bind(el,row);$('doll').append(el);
+ });
+ const grid=$('grid');grid.replaceChildren();
+ for(let i=0;i<40;i++){const c=document.createElement('div');c.className='cell';box(c,i);grid.append(c)}
+ let used=0;
+ for(const row of items.filter(r=>!r.worn)){
+  used+=row.w*row.h;
+  const el=document.createElement('button');el.className='piece'+(!row.slot?' material':'');
+  box(el,row.at,row.w,row.h);
+  const pic=icon(row);pic.style.height=Math.min(1,row.w/row.h)*97+'%';el.append(pic);
+  if(row.qty>1){const n=document.createElement('span');n.textContent=row.qty;el.append(n)}
+  bind(el,row);grid.append(el);
+ }
+ $('occupied').textContent=used+' / 40 格';
+ const row=get(selected);
+ $('name').textContent=label(row);
+ $('note').textContent=error||(row.worn?'已穿戴 · '+slotName[row.worn]:row.slot?'可穿戴 · '+slotName[row.slot]:'随身物品 · 数量 '+row.qty);
+ $('note').className=error?'warn':'';
+ $('use').disabled=!row.slot;$('use').textContent=row.worn?'卸下':row.slot?'穿戴':'收纳中';
+}
+function clearPreview(){document.querySelectorAll('.good,.bad').forEach(n=>n.classList.remove('good','bad'))}
+function cancel(){clearPreview();$('ghost')?.remove();drag=null}
+document.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const d=drag,r=d.row;
+ if(!d.ghost&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;
+ if(!d.ghost){
+  const el=d.ghost=document.createElement('div');el.id='ghost';el.append(icon(r));document.body.append(el);
+  el.style.width=r.w*d.u+'px';el.style.height=r.h*d.u+'px';el.firstChild.style.height=Math.min(1,r.w/r.h)*90+'%';
+ }
+ const p=$('grid').getBoundingClientRect();
+ const x=Math.floor((e.clientX-p.x)/d.u)-d.dx,y=Math.floor((e.clientY-p.y)/d.u)-d.dy;
+ Object.assign(d.ghost.style,{left:e.clientX-(d.dx+.5)*d.u+'px',top:e.clientY-(d.dy+.5)*d.u+'px'});
+ clearPreview();d.to=null;
+ const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');
+ if(el){
+  d.to={worn:+el.dataset.slot};el.classList.add(g.move(items,r.id,d.to)?'good':'bad');
+ }else if(x>=0&&x<8&&y>=0&&y<5){
+  d.to={at:y*8+x};
+  const ok=g.fits(items,r,d.to.at);
+  for(let a=x;a<Math.min(8,x+r.w);a++)for(let b=y;b<Math.min(5,y+r.h);b++)$('grid').children[b*8+a].classList.add(ok?'good':'bad');
+ }
+});
+document.addEventListener('pointerup',e=>{
+ if(!drag||e.button!==0)return;
+ const d=drag;cancel();selected=d.row.id;
+ if(d.to)act(d.row,d.to);else render();
+});
+document.addEventListener('pointercancel',cancel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()});
+window.addEventListener('blur',cancel);
+$('sort').onclick=()=>{const next=g.tidy(items);if(next)items=next;render(next?'':'空间不足，已保留原布局。')};
+$('reset').onclick=()=>{items=start;selected=6;render()};
+$('use').onclick=()=>use(get(selected));render();
+</script>
+</html>
