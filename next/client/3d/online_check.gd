@@ -1130,7 +1130,7 @@ func restored() -> void:
 	s.login_edit.text = "plaza3d"
 	s.pass_edit.text = "temporary"
 	s.entrance.submit()
-	await wait_for(func():return s.roster.size()==1,"从备份进入名册")
+	await wait_for(func():return s.roster.size()==1,"重启后进入名册")
 	assert(s.roster[0].sized==("--satchel" in OS.get_cmdline_user_args()))
 	s.roster_list.select(0)
 	s.entrance.submit()

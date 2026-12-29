@@ -15,6 +15,7 @@ root = Path(__file__).resolve().parents[1]
 installed = root/"client/3d"
 parser = argparse.ArgumentParser()
 parser.add_argument("--verify", action="store_true", help="Register and play in a disposable world")
+parser.add_argument("--postgres", action="store_true", help="Use a fresh YGG_TEST_POSTGRES database for --verify")
 parser.add_argument("--runes", action="store_true", help="Verify rune loot, engraving and backup in a disposable world")
 parser.add_argument("--satchel", action="store_true", help="Create an 8x5 character, verify moves and restore an isolated save")
 parser.add_argument("--rescue", action="store_true", help="Verify the starter town rescue in a disposable world")
@@ -42,6 +43,14 @@ if args.shots and not args.verify:
     parser.error("--shots requires --verify")
 if args.save and args.server:
     parser.error("The host controls persistence")
+# Never hand either database connection string to Godot or the Go build.
+# The verification server accepts only an explicitly selected test database.
+test_dsn = os.environ.pop("YGG_TEST_POSTGRES", "")
+os.environ.pop("YGG_POSTGRES_DSN", None)
+if args.postgres and not args.verify:
+    parser.error("--postgres requires --verify")
+if args.postgres and not test_dsn.strip():
+    parser.error("Set YGG_TEST_POSTGRES to a fresh disposable PostgreSQL database")
 bundled = root.parent / "builds/toolchain/godot/Godot_v4.4.1-stable_win64_console.exe"
 godot = os.getenv("GODOT_BIN") or shutil.which("godot") or (str(bundled) if bundled.exists() else "godot")
 go = os.getenv("GO_BIN") or shutil.which("go") or str(Path.home()/".local/opt/go/bin/go")
@@ -91,12 +100,21 @@ def run(project, scratch):
     else:
         binary = scratch/executable
         subprocess.run([go,"build","-mod=readonly","-o",binary,"./cmd/next-server"],cwd=CORE/"src/server",check=True)
-    base = Path(os.getenv("XDG_DATA_HOME") or Path.home()/".local/share")/"yggdrasil/pc-3d" if args.save else scratch
-    world = base/"world"
-    if args.save and world.exists():
-        snapshot_save(base)
-    result = host(project, binary, world)
+    if args.postgres:
+        result = host(project, binary)
+    else:
+        base = Path(os.getenv("XDG_DATA_HOME") or Path.home()/".local/share")/"yggdrasil/pc-3d" if args.save else scratch
+        world = base/"world"
+        if args.save and world.exists():
+            snapshot_save(base)
+        result = host(project, binary, world)
     if result or not args.verify or args.duo or args.rescue or args.treasure:
+        return result
+    if args.postgres:
+        # The second process must reopen the same schema without -init.
+        result = host(project, binary, restore=True)
+        if not result:
+            print("3D POSTGRES RESTART PASS", flush=True)
         return result
     snapshot_save(base)
     restored = scratch/"restored"
@@ -104,25 +122,42 @@ def run(project, scratch):
         backup.extractall(restored)
     return host(project,binary,restored/"world",restore=True)
 
-def host(project, binary, world, restore=False):
-    command = [binary,"-savedb",world,"-listen","127.0.0.1:0","-terrain3d",project/"maps/royalia.json"]
-    if not world.exists():
-        if restore:
-            raise RuntimeError("No restored world")
-        command.append("-init")
-    with subprocess.Popen(command,cwd=root if project == installed else CORE,stderr=subprocess.PIPE,text=True,encoding="utf-8") as server:
+def host(project, binary, world=None, restore=False):
+    command = [binary, "-listen", "127.0.0.1:0", "-terrain3d", project/"maps/royalia.json"]
+    env = dict(os.environ)
+    if args.postgres:
+        command += ["-store", "postgres"]
+        env["YGG_POSTGRES_DSN"] = test_dsn
+        if not restore:
+            command.append("-init")
+    else:
+        command += ["-savedb", world]
+        if not world.exists():
+            if restore:
+                raise RuntimeError("No restored world")
+            command.append("-init")
+    with subprocess.Popen(command, cwd=root if project == installed else CORE, env=env,
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8") as server:
+        log = None
         try:
             line = server.stderr.readline()
-            match = re.search(r"127\.0\.0\.1:\d+",line)
-            if not match:
-                raise RuntimeError(line)
+            match = re.search(r"听=(127\.0\.0\.1:\d+)", line)
+            if not match or (args.postgres and "存储=postgres" not in line):
+                raise RuntimeError(line.strip() or "next-server failed to start")
             print(line,flush=True)
             log=threading.Thread(target=shutil.copyfileobj,args=(server.stderr,sys.stderr),daemon=True)
             log.start()
-            return play(project,match.group(),restore)
+            return play(project,match[1],restore)
         finally:
-            server.terminate()
-            server.wait()
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+            if log is not None:
+                log.join(timeout=2)
 
 with tempfile.TemporaryDirectory() as tmp:
     if (installed/"shell.gd").is_file() and (installed/"online.tscn").is_file():

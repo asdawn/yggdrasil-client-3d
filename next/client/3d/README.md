@@ -129,7 +129,7 @@ Windows 双击 [Preview.cmd](Preview.cmd) 即可离线进入弓手预览。其�
 
 ```powershell
 godot --headless --path next/client/3d --script verify_actors.gd
-foreach ($job in 1,2,3,4,5,6,90) { python next/tools/play_3d.py --verify --job $job }
+foreach ($job in 1,2,3,4,5,11,90) { python next/tools/play_3d.py --verify --job $job }
 python next/tools/play_3d.py --verify --duo
 python -B next/tools/verify_climb.py
 python -B next/tools/verify_climb.py --full-bag

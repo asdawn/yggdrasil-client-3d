@@ -28,6 +28,18 @@ python3 -B next/tools/play_3d.py --save
 
 验证使用临时世界。启动器从同级主仓库编译服务器，发布包包含打包时选定的运行数据。连接已有测试服可用 `python3 -B next/tools/play_3d.py --server 127.0.0.1:54321`。
 
+## PostgreSQL 联机回归
+
+每次验证前，将环境变量 `YGG_TEST_POSTGRES` 指向可丢弃的独立空库，使用有权在该库创建模式和表的测试账号。脚本忽略正式服的 `YGG_POSTGRES_DSN`，仅将测试连接串传给本地服务端。服务端拒绝覆盖已有的 `yggdrasil_next` 模式，脚本不会自动清库。
+
+```sh
+python3 -B next/tools/play_3d.py --verify --postgres
+```
+
+客户端注册、创建角色并完成战斗后，脚本重启服务端，重新登录并比对角色、等级、经验、余额、地图位置、装备及背包。成功时输出 `3D POSTGRES RESTART PASS`。加 `--satchel` 检查多格背包，或加 `--runes` 检查刻纹。组队、营救和寻宝场景仅验证本次联机，不做重启比对。
+
+普通 `--verify` 继续检查 SQLite 文件备份的解压恢复。`--save` 使用本地文件存档。连接已部署的 PostgreSQL 游戏服只需 `--server` 和游戏端口。
+
 ## 同步设定
 
 在主仓库修改地形、地图、职业图鉴或物品数据后，在本仓库运行 `python3 -B next/tools/sync_data.py`，核对 `git diff` 后提交更新。离线预览使用这些客户端副本。校验命令加 `--check` 时只读。服务端协议和规则以主仓库为准。
