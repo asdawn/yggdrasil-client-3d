@@ -2,6 +2,10 @@
 
 [主仓库与开发索引](https://github.com/asdawn/yggdrasil-next/blob/master/REPOSITORIES.md) · [操作与存档](next/client/3d/README.md) · [Windows 版说明](next/doc/Windows_Beta.md)
 
+## 0.1.0-beta.2-town
+
+三城商店、回城卷轴、英灵普通装备与掉落、四格快捷物品、单选技能和 C / V / Z 面板。请使用配套服务端，详见 [Windows 试玩说明](next/doc/Windows_Beta.md)。
+
 ## 0.1.0-beta.1-r99
 
 设置 `GODOT_BIN` 指向 Godot 4.4.1 控制台程序后，运行 `python -B next/tools/verify_lastiara.py`。该检查从正式资源清单创建两个角色，逐帧检查握剑、攻击事件、倒地、起身和脚底接地，并检查两人之间的装备效果是否相互影响。

@@ -250,6 +250,10 @@ static func sale_name(item: Dictionary) -> String:
 	return Mark.NAMES[Mark.grade(item)]+"·"+title+(" +%d"%item.plus if item.get("plus",0) else "")
 
 static func can_wear(tpl: int, job: int, jobless := false) -> bool:
+	if tpl==1090001:
+		return job==90
+	if job==90:
+		job=1
 	var item := template(tpl)
 	return item.get("kind",0)==1 and item.get("slot",0)==1 and (item.get("job",0) in [0,job] or (jobless and item.get("job",0) in [1,2,3,4,5]))
 
@@ -621,7 +625,7 @@ func _get_tooltip(point: Vector2) -> String:
 		if row.get("tpl")==FIELD_CHART:
 			return dig_label(row)+"  ·  到达后右键挖掘"
 		if row.get("tpl")==2000010:
-			return "古树林、腐化林地的魔兽掉落，精英更常见。\n迈锡尼铁匠 · 林羽材 ×3、刻纹粉 ×4 和 10,000 AQUA\n"+("英灵可把未绑定材料存入共享仓。" if hero==90 else "可打造 80 级披风，基础护甲 +13。")
+			return "古树林、腐化林地的魔兽掉落，精英更常见。\n迈锡尼铁匠 · 林羽材 ×3、刻纹粉 ×4 和 10,000 AQUA\n"+"可打造 80 级披风，基础护甲 +13。"
 		if host.pattern_enabled and row.get("tpl",0)==2000009:
 			return "迈锡尼铁匠 · 3 份残片和 2 份刻纹粉可制作一张配方券"
 		if host.pattern_enabled and row.get("tpl",0) in range(2000021,2000024):
@@ -642,8 +646,6 @@ func equipment_hint(row: Dictionary) -> String:
 	if host.accessories_enabled and Mark.field_accessory(row):
 		var ring: bool=row.tpl/1000==1061
 		var hint:=accessory_line(row)
-		if hero==90:
-			return hint+"\n英灵装备固定，可存入共享仓库"
 		if ring:
 			hint+="\n两枚戒指可叠加，也可佩戴同款"
 		else:
@@ -892,6 +894,10 @@ static func personal_gear(tpl: int,grade: int) -> bool:
 
 static func may_store(item: Dictionary,shared: bool) -> bool:
 	var id: int = item.tpl
+	if id in [1090001,1090002,1090003]:
+		return not shared and item.get("bound",0)==1 and not item.get("grade",0)
+	if id==2100030:
+		return not item.get("bound",0)
 	if Mark.Elven.extended(id):
 		return not item.get("bound",0) or (not shared and item.bound==1)
 	if item.get("bound",0):
@@ -934,9 +940,11 @@ func command(item: Dictionary) -> Array:
 			return ["绑定物品不可出售" if item.get("bound",0) else "药商不收此物品",false]
 		return ["向药商询价",true]
 	if page==GEAR or (page==BAG and item.get("box",0)==GEAR):
-		if hero!=90 and returns_offhand(item):
+		if returns_offhand(item):
 			return ["卸下主手和副手",true]
-		return ["英灵固定装备" if hero==90 else "卸下到行囊",hero!=90]
+		return ["卸下到行囊",true]
+	if page==BAG and tpl==2100030:
+		return ["使用回城卷轴",true] if host.map_view.map_key not in ["royalia","sylvan","arcana"] else ["已在城内",false]
 	if page==BAG and tpl==FIELD_CHART:
 		if item.dig_map!=host.map_view.map_key:
 			return ["请前往 "+dig_label(item),false]
@@ -945,7 +953,7 @@ func command(item: Dictionary) -> Array:
 		return ["王都导师处重配属性",false]
 	if tpl==2000003:
 		return ["3 份绑定碎片可在王都铁匠处合成" if item.get("bound",0)==1 else "合成需角色绑定的碎片",false]
-	if page==BAG and tpl==2000010 and hero!=90:
+	if page==BAG and tpl==2000010:
 		return ["查看铁匠 · 林羽披风" if host.feather_enabled else "迈锡尼铁匠 · 林羽披风",host.feather_enabled]
 	if page==BAG and host.pattern_enabled and (tpl==2000009 or tpl in range(2000021,2000024)):
 		return ["查看铁匠 · 纹片配方",true]
@@ -973,7 +981,7 @@ func command(item: Dictionary) -> Array:
 		return ["查看技能",true]
 	if info.get("kind")!=1 or not info.has("slot"):
 		return ["材料",false]
-	if hero==90 or (info.get("job",0) not in [0,hero] and not can_wear(tpl,hero,host.map_view.noa==2)):
+	if (tpl in [1090001,1090002,1090003] and hero!=90) or (info.get("job",0) not in [0,1 if hero==90 else hero] and not can_wear(tpl,hero,host.map_view.noa==2)):
 		return ["职业不符",false]
 	if info.get("req_lv",1)>host.live_level:
 		return ["等级不足",false]
@@ -1026,6 +1034,8 @@ func activate() -> void:
 		host._ask_sale(item)
 	elif page==GEAR:
 		host._unequip_gear(item.slot)
+	elif item.tpl==2100030:
+		host._use_scroll(item)
 	elif item.tpl==FIELD_CHART:
 		if host.map_view.here==item.dig_site:
 			host._move_item(16,BAG,item.slot,0,0)
@@ -1194,9 +1204,9 @@ func draw_detail(item: Dictionary) -> void:
 	elif page==GEAR and storing():
 		compare = "关闭仓库后可更换装备"
 	elif worn and GemPanel.eligible(item) and slot!=1:
-		compare = "护甲 +%d    "%Mark.stat(item,slot)+("英灵固定" if hero==90 else "右击卸下")
+		compare = "护甲 +%d    "%Mark.stat(item,slot)+"右击卸下"
 	elif worn:
-		compare = "英灵固定装备" if hero==90 else "右击卸下，需留出行囊空间"
+		compare = "右击卸下，需留出行囊空间"
 	elif info.get("kind")==5:
 		compare = "达到对应等级后绑定技能"
 	elif page==BAG and slot:
@@ -1299,7 +1309,7 @@ func _draw() -> void:
 		if anchored:
 			help="拖动调整位置，松开后保存"
 			if worn_slot and viewed.is_empty():
-				help="英灵固定装备" if hero==90 else "已穿戴，右击上方装备卸下"
+				help="已穿戴，右击上方装备卸下"
 			if storing():
 				help="拖至仓库后点击存入确认"
 			elif trading():
@@ -1319,9 +1329,9 @@ func _draw() -> void:
 		if is_storage():
 			hint = "绑定物品请存入「个人仓库」" if page==SHARED else "选择行囊物品，在右侧确认存入"
 		if page==GEAR:
-			hint = "英灵使用固定装备" if hero==90 else "在行囊中右击装备穿戴"
+			hint = "在行囊中右击装备穿戴"
 		elif page==BAG and rack and rack.visible:
-			hint="拖动人物旋转，双击复位" if hero==90 else "拖到上方穿戴，右击已穿装备卸下"
+			hint="拖到上方穿戴，右击已穿装备卸下"
 		line(Vector2(18,362),hint,Icons.FAINT,15,330,HORIZONTAL_ALIGNMENT_CENTER)
 	if not grid_note.is_empty():
 		draw_rect(Rect2(80,365,272,26),Color("211711"))

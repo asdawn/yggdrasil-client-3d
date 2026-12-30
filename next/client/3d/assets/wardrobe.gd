@@ -300,7 +300,7 @@ func reset() -> void:
 		if shell and main>=0 and model.has_method("set_weapon"):
 			model.set_weapon(main)
 			light_weapon(model,gear_rows.get(1,{}))
-			if role!="lastiara" and model.has_method("set_offhand"):
+			if model.has_method("set_offhand"):
 				model.set_offhand(gear_rows.get(2,{}).get("tpl",0))
 	styles.clear()
 	for slot in labels:
@@ -406,7 +406,9 @@ func apply_snapshot(avatar) -> void:
 		avatar.set_weapon(main)
 	light_weapon(avatar,gear_rows.get(1,{}))
 	if shell and shell.live_job==90:
-		# Keep the fitted costume and the server's fixed equipment slots.
+		if avatar.has_method("set_offhand"):
+			avatar.set_offhand(gear_rows.get(2,{}).get("tpl",0))
+		# Preserve the fitted base mesh when changing actual items.
 		light_local(avatar,armour_levels())
 		return
 	if avatar.has_method("dress"):
@@ -417,7 +419,7 @@ func apply_snapshot(avatar) -> void:
 		avatar.set_offhand(gear_rows.get(2,{}).get("tpl",0))
 
 func refresh_inventory() -> void:
-	var enabled: bool = shell!=null and shell.live_job!=90
+	var enabled: bool = shell!=null
 	options.get_parent().visible = enabled
 	for slot in wear:
 		var button_: Button = wear[slot]
@@ -425,7 +427,7 @@ func refresh_inventory() -> void:
 		button_.tooltip_text = DOLL_NAMES[slot]+"  ·  未装备"
 		if gear_rows.has(slot) and shell:
 			var row: Dictionary = gear_rows[slot]
-			button_.tooltip_text = shell.Satchel.template(row.tpl).get("name","装备")+" +%d"%row.get("plus",0)+("  ·  英灵固定" if not enabled else "  ·  点击卸下")
+			button_.tooltip_text = shell.Satchel.template(row.tpl).get("name","装备")+" +%d"%row.get("plus",0)+"  ·  点击卸下"
 			var next: String = shell.Satchel.enhancement_hint(row)
 			if not next.is_empty():
 				button_.tooltip_text += "\n"+next
@@ -442,11 +444,11 @@ func refresh_inventory() -> void:
 		if item.box!=1:
 			continue
 		var info: Dictionary = shell.Satchel.template(item.tpl)
-		if info.get("kind")!=1 or not wear.has(info.get("slot")) or info.get("job",0) not in [0,shell.live_job]:
+		if info.get("kind")!=1 or not wear.has(info.get("slot")) or info.get("job",0) not in [0,1 if shell.live_job==90 else shell.live_job]:
 			continue
-		if info.get("req_lv",item.tpl%1000)>shell.live_level:
+		if info.get("req_lv",1)>shell.live_level:
 			continue
-		if info.slot!=2 and not style_for(item.tpl) and not shell.Satchel.can_wear(item.tpl,shell.live_job) and item.tpl not in [1071001,1072001]:
+		if info.slot!=2 and not style_for(item.tpl) and not shell.Satchel.can_wear(item.tpl,shell.live_job) and item.tpl not in [1071001,1072001,1090002,1090003]:
 			continue
 		var index := candidates.size()
 		options.add_item(info.name+" +%d"%item.get("plus",0)+("（穿戴绑定）" if shell.Satchel.binds_on_wear(item) else ""))
@@ -518,7 +520,7 @@ func put_on() -> void:
 			return
 
 func remove(slot: int) -> void:
-	if shell and shell.live_job!=90 and gear_rows.has(slot):
+	if shell and gear_rows.has(slot):
 		shell._unequip_gear(slot)
 
 func captures(pos: Vector2) -> bool:

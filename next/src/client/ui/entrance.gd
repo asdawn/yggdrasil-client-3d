@@ -464,4 +464,4 @@ func _draw() -> void:
 	if sized_pack.visible and hint.text.is_empty():
 		_text(X,521,W,"首次启用将升级世界存档，请先备份，旧版无法读取" if sized_choice else "创建后行囊类型固定",14,GOLD if sized_choice else DIM,true)
 	if page!=Page.CREATE:
-		_text(32,698,640,"迈锡尼    /    Beta 1 · R99     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)
+		_text(32,698,640,"迈锡尼    /    Beta 2 · 城镇     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)

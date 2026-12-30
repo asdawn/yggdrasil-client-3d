@@ -42,7 +42,7 @@ func _get_tooltip(point: Vector2) -> String:
 	var item: Dictionary=bag.equipped[id]
 	var title: String=label+" · "+bag.template(item.tpl).name
 	var hint: String=bag.equipment_hint(item)
-	return title+"\n"+(hint+"\n" if not hint.is_empty() else "")+("英灵固定装备" if bag.hero==90 else "左键查看，右键卸下")
+	return title+"\n"+(hint+"\n" if not hint.is_empty() else "")+"左键查看，右键卸下"
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouse or not bag.figure:
@@ -63,7 +63,7 @@ func _gui_input(event: InputEvent) -> void:
 func drop_slot(point: Vector2,data) -> int:
 	if not data is Dictionary or data.get("inventory")!=bag or not data.has("item"):
 		return -1
-	if bag.storing() or bag.trading() or bag.page!=bag.BAG or bag.hero==90:
+	if bag.storing() or bag.trading() or bag.page!=bag.BAG :
 		return -1
 	var row: Dictionary=data.item
 	if row.box!=bag.BAG or not bag.current(row) or (data.has("layout") and data.layout!=bag.grid):

@@ -148,7 +148,7 @@ func clear() -> void:
 	box.reset_size()
 
 func close() -> void:
-	hud.picker.hide()
+	hud.collapse()
 	system_menu.hide()
 	chart.resize_map(false)
 	pending = -1
@@ -295,6 +295,35 @@ func text_size() -> void:
 			button.remove_theme_font_size_override("font_size")
 	hud.queue_redraw()
 
+func sheets_only() -> bool:
+	if box.visible or chart.expanded or system_menu.visible or s.focus_stack.is_empty():
+		return false
+	for panel in s.focus_stack:
+		if panel.get_meta("title") not in ["角色","背包"]:
+			return false
+	return true
+
+func toggle_sheet(title:String) -> void:
+	if not sheets_only():
+		close()
+		game.view.wardrobe.close()
+	s.field_mouse.cancel()
+	for panel in s.focus_stack:
+		if panel.get_meta("title")==title:
+			s._close_panel(panel)
+			return
+	s._push_panel(title)
+
+func messages() -> void:
+	begin("信息","任务与信息    ·    消息记录")
+	option("返回任务清单",tasks)
+	var entries:PackedStringArray=s.log_box.get_parsed_text().strip_edges().split("\n",false)
+	if entries.is_empty():
+		line("暂无新消息")
+	for i in range(entries.size()-1,maxi(-1,entries.size()-21),-1):
+		line(entries[i])
+	finish()
+
 func menu(title: String) -> void:
 	if title=="大字显示":
 		game.Comfort.large=not game.Comfort.large
@@ -345,9 +374,9 @@ func menu(title: String) -> void:
 		"交互": interact()
 		"返回选角": s._on_leave()
 		"队伍": party()
-		"商店":
+		"商店","武器店","装备店":
 			s._push_panel("背包")
-			s._push_panel("商店")
+			s._push_panel(title)
 		_: s._push_panel(title)
 
 func party() -> void:
@@ -558,7 +587,8 @@ func profession_options() -> void:
 
 func tasks() -> void:
 	shown_tasks = task_state()
-	begin("任务","任务清单")
+	begin("任务","任务清单    ·    Z")
+	option("查看消息记录",messages)
 	starter_option()
 	if maze_options():
 		return
@@ -847,9 +877,11 @@ func speak(i: int) -> void:
 	if i in [4,5]:
 		var page := "商店" if i==4 else "修理"
 		if i==5:
+			sign_option("武器店",menu.bind("武器店"),"修理")
+			sign_option("装备店",menu.bind("装备店"),"人物装备")
 			sign_option(page,menu.bind(page),page)
 		else:
-			icon_option(page,menu.bind(page),1)
+			icon_option("道具店",menu.bind(page),1)
 	if i==4:
 		starter_option()
 	if s.mentor_enabled and c.map_key=="royalia":

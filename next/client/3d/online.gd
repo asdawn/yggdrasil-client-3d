@@ -751,6 +751,18 @@ func exit_gate() -> void:
 	go(Vector2i(48,57) if map_name in shell.map_view.chart.CITIES else Vector2i(3,32))
 
 func _input(event: InputEvent) -> void:
+	if active and shell.live_cid and shell.road.room==0 and journey and journey.hud.f:
+		if event is InputEventKey:
+			var focus:=get_viewport().gui_get_focus_owner()
+			if not (focus is LineEdit or focus is TextEdit) and journey.hud.shortcut(event):
+				get_viewport().set_input_as_handled()
+				return
+		elif event is InputEventMouseButton and event.pressed:
+			var bar=journey.hud
+			if (bar.choices.visible or bar.belt.pick.visible) and not bar.captures(event.position):
+				bar.collapse()
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouse:
 		pointer = event.position
 
@@ -839,11 +851,6 @@ func enemy_at(point: Vector2) -> Dictionary:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if active and event is InputEventKey and event.pressed and event.echo and event.keycode==KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
-		return
-	if active and event is InputEventKey and event.pressed and event.keycode==KEY_J and (not journey.modal() or journey.mode=="任务"):
-		if not event.echo:
-			journey.menu("任务")
 		get_viewport().set_input_as_handled()
 		return
 	if active and journey.modal() and event is InputEventKey and event.pressed and event.keycode!=KEY_F2:

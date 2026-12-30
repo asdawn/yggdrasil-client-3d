@@ -242,6 +242,10 @@ var stat_draft := [0, 0, 0, 0]
 var stat_now := [0, 0, 0, 0]
 var stat_labels: Array = []
 var stat_vitals: Label
+var stat_combat: Label
+var combat_attack := 0
+var combat_armour := 0
+var combat_luck := 0
 var draft_status: Label
 var quote_label: Label
 var held_keys := {}
@@ -692,9 +696,9 @@ func _page_side(title: String) -> String:
 func _push_panel(title: String) -> void:
 	if title=="属性重配" and (not mentor_enabled or map_view.map_key!="royalia"):
 		return
-	if title=="卫队锻造" and (not guard_enabled or live_job==90 or map_view.map_key!="royalia"):
+	if title=="卫队锻造" and (not guard_enabled or map_view.map_key!="royalia"):
 		return
-	if title=="林羽披风" and (not feather_enabled or live_job not in range(1,6) or map_view.map_key!="royalia"):
+	if title=="林羽披风" and (not feather_enabled or live_job not in [1,2,3,4,5,90] or map_view.map_key!="royalia"):
 		return
 	if title=="谐音石合成" and (not harmony_enabled or map_view.map_key!="royalia"):
 		return
@@ -729,7 +733,7 @@ func _push_panel(title: String) -> void:
 	panel.set_meta("side", _page_side(title))
 	panel.set_meta("title", title)
 	var title_lbl := Label.new()
-	title_lbl.text = title
+	title_lbl.text = {"角色":"人物   ·   C","背包":"物品   ·   V","商店":"道具店"}.get(title,title)
 	title_lbl.add_theme_color_override("font_color",Hud.GOLD)
 	title_lbl.add_theme_font_size_override("font_size",22)
 	title_lbl.position = Vector2(50, 9)
@@ -774,8 +778,8 @@ func _latest_page(side: String) -> Control:
 
 
 func _pages_dual() -> bool:
-	# 1280−2×400u≥480 即 u≤1。野外和紧凑窗保持单页。
-	return in_city and ui_u <= 1.0 and _latest_page("left") != null and _latest_page("right") != null
+	# 3D 世界左右面板各 400u，最大缩放时仍可并排查看。
+	return (in_city or is_instance_valid(panel_host)) and ui_u <= 1.25 and _latest_page("left") != null and _latest_page("right") != null
 
 
 func _place_panels() -> void:
@@ -803,10 +807,10 @@ func _place_panels() -> void:
 		tab.visible = not shown
 		if shown:
 			var combined: bool=panel.has_meta("inventory") and panel.get_meta("inventory").show_rack()
-			var height:=640.0/ui_u if combined else local_h
+			var height:=640.0/ui_u if combined or panel.get_meta("title")=="角色" else local_h
 			panel.scale = Vector2(ui_u, ui_u)
 			panel.size = Vector2(400, height)
-			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined else inset.y)
+			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title")=="角色" else inset.y)
 			var body := panel.get_meta("body") as Control
 			body.position = Vector2(0, 48)
 			body.size = Vector2(400, local_h - 152)
@@ -816,6 +820,9 @@ func _place_panels() -> void:
 			if panel.get_meta("title") in ["精灵符文","属性重配","技能","修理"] or panel.get_meta("title") in SMITH_PAGES:
 				body.size.y = local_h-104
 				close.position.y = local_h-48
+			if panel.get_meta("title")=="角色":
+				body.size.y=height-100
+				close.position.y=height-46
 			if panel.has_meta("inventory"):
 				var grid: Control = panel.get_meta("inventory")
 				body.size.y = height-(100 if combined else 116)
@@ -860,7 +867,7 @@ func _pop_panel() -> void:
 		mentor=null
 	if panel.get_meta("title") in SMITH_PAGES:
 		guard_forge=null
-	if panel.get_meta("title") in ["商店","修理"]:
+	if panel.get_meta("title") in ["商店","修理","武器店","装备店"]:
 		quote_id = 0
 		trade_kind = 0
 		trade_commit = 0
@@ -898,15 +905,22 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 	sheet.add_child(text)
 	if title == "角色":
 		stat_growth = text
+		stat_combat=Label.new()
+		stat_combat.position=Vector2(16,101)
+		stat_combat.size=Vector2(342,42)
+		stat_combat.add_theme_color_override("font_color",Hud.Bronze.MINT)
+		stat_combat.add_theme_font_size_override("font_size",17)
+		sheet.add_child(stat_combat)
+		sheet.custom_minimum_size.y=510
 		text.add_theme_font_size_override("font_size",15)
 		text.add_theme_color_override("font_color",Hud.GOLD)
 		var hint := Label.new()
-		hint.position = Vector2(16,384)
+		hint.position = Vector2(16,444)
 		hint.size = Vector2(340,52)
 		hint.add_theme_font_size_override("font_size",14)
 		hint.text = "点 + 分配点数，再点确认。"
 		if live_job==Entrance.HERO:
-			hint.text = "英灵恢复    经验与熟练度 ×2\n绑定装备    单星直剑、战斗礼服、披袖外袍"
+			hint.text = "英灵恢复    经验与熟练度 ×2\n剑系装备    初始装备可卸下，绑定本人"
 		sheet.add_child(hint)
 		stat_vitals = Label.new()
 		stat_vitals.position = Vector2(16, 72)
@@ -916,13 +930,13 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		var axes := ["力", "敏", "体", "灵"]
 		for i in axes.size():
 			var row := Label.new()
-			row.position = Vector2(16, 116 + i * 44)
+			row.position = Vector2(16, 160 + i * 44)
 			row.size = Vector2(200, 32)
 			sheet.add_child(row)
 			stat_labels.append(row)
 			var plus := Button.new()
 			plus.text = "+"
-			plus.position = Vector2(292, 112 + i * 44)
+			plus.position = Vector2(292, 156 + i * 44)
 			plus.size = Vector2(48, 32)
 			plus.pressed.connect(_draft_axis.bind(i))
 			sheet.add_child(plus)
@@ -935,18 +949,18 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		draft_status = Label.new()
 		draft_status.name = "draft_status"
 		draft_status.add_theme_color_override("font_color",Hud.Bronze.MINT)
-		draft_status.position = Vector2(16, 300)
+		draft_status.position = Vector2(16, 344)
 		draft_status.size = Vector2(340, 28)
 		sheet.add_child(draft_status)
 		var confirm := Button.new()
 		confirm.text = "确认"
-		confirm.position = Vector2(16, 340)
+		confirm.position = Vector2(16, 384)
 		confirm.size = Vector2(120, 36)
 		confirm.pressed.connect(_confirm_draft)
 		sheet.add_child(confirm)
 		var reset := Button.new()
 		reset.text = "撤销分配"
-		reset.position = Vector2(176,340)
+		reset.position = Vector2(176,384)
 		reset.size = Vector2(164,36)
 		reset.pressed.connect(_undo_axis.bind(-1))
 		sheet.add_child(reset)
@@ -999,8 +1013,8 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		Pages.tasks(self,sheet,text)
 	elif title=="更多":
 		Pages.more(self,sheet,text)
-	elif title in ["商店","修理"]:
-		Pages.shop(self,sheet,text,title=="修理")
+	elif title in ["商店","修理","武器店","装备店"]:
+		Pages.shop(self,sheet,text,title=="修理",title)
 
 
 func _paint_stats() -> void:
@@ -1010,7 +1024,9 @@ func _paint_stats() -> void:
 		return
 	var xp_text := "已满级" if live_level==200 else "%d / %d" % [live_xp,next_xp]
 	stat_growth.text = "Lv.%d    %d 阶    经验 %s\n熟练度    职业 %d    首招 %d    主手 %d" % [live_level,live_rank,xp_text,mastery[0],mastery[1],mastery[2]]
-	var names := ["力", "敏", "体", "灵"]
+	if is_instance_valid(stat_combat):
+		stat_combat.text = "攻击  %d      防御  %d      幸运  %d"%[combat_attack,combat_armour,combat_luck] if combat_attack else "攻击  —       防御  —       等待服务端数据"
+	var names := ["力量", "敏捷", "体力", "精神"]
 	for i in stat_labels.size():
 		var lbl := stat_labels[i] as Label
 		if lbl == null or not is_instance_valid(lbl):
@@ -1216,6 +1232,17 @@ func _sync_bag() -> void:
 		if satchel.page==1 and satchel.items.has(satchel.selected):
 			_select_slot(satchel.items[satchel.selected])
 
+func _use_scroll(item: Dictionary) -> void:
+	if live_cid==0 or collecting_people or hp<=0 or item.get("tpl")!=2100030 or item.get("box")!=1:
+		return
+	if map_view.map_key in ["royalia","sylvan","arcana"] or floor_id!=0 or road.room or map_view.maze_floor or map_view.temple or map_view.tower_floor:
+		field_mouse.notice("回城卷轴仅可在公共野外使用")
+		return
+	if not cells.any(func(h):return h.iid==item.iid and h.rev==item.rev and h.box==1 and h.slot==item.slot):
+		return
+	field_mouse.cancel()
+	_move_item(20,1,item.slot,0,0)
+
 func _drink(group: int,iid:=0) -> void:
 	var need := max_hp-hp if group==1 else max_mp-mp
 	if need<=0:
@@ -1265,6 +1292,9 @@ func _reset_result() -> void:
 	collecting_people = false
 	map_view.set_people([])
 	stat_now.fill(0)
+	combat_attack=0
+	combat_armour=0
+	combat_luck=0
 	stat_invested.fill(0)
 	live_level = 1
 	live_rank = 0
@@ -1872,7 +1902,7 @@ func _server_price(kind:=1,object:=2100001,item:="小生命药",qty:=1) -> void:
 	trade_kind = kind
 	trade_object = object
 	trade_item = item
-	trade_cap = 99 if kind==1 and object!=2000050 else 1
+	trade_cap = 99 if kind==1 and object>=2100000 else 1
 	trade_wear = ""
 	if kind!=1:
 		for row in cells:
@@ -1898,7 +1928,7 @@ func _server_price(kind:=1,object:=2100001,item:="小生命药",qty:=1) -> void:
 	_send_price(trade_req,kind,object,trade_qty,trade_sale_rev)
 
 func _send_price(request: int,kind: int,object: int,quantity: int,sale_rev:=0) -> void:
-	var body := _u32(1,request)+_u32(2,live_scene)+_u8(3,kind)+_u32(4,2 if kind in [3,5] else 1)
+	var body := _u32(1,request)+_u32(2,live_scene)+_u8(3,kind)+_u32(4,2 if kind in [3,5] or (kind==1 and object<2000000) else 1)
 	body += _q(5,object)+_q(7,1 if kind==5 else sale_rev)+_u32(9,quantity)+_u32(10,0)+_q(11,0)+_q(13,0)
 	_send(MSG_PRICE,body)
 
@@ -2396,7 +2426,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				field_mouse.clear_pin()
 				field_mouse.cancel()
 				map_view.target_eid = 0
-				field_mouse.notice("已回营地    生命已恢复"+("    请检查装备耐久" if live_level>20 and live_job!=90 else ""))
+				field_mouse.notice("已回营地    生命已恢复"+("    请检查装备耐久" if live_level>20 else ""))
 			camp_returns = returns
 			if _u8_of(body,32):
 				field_mouse.beasts = _u32_of(body,30)
@@ -2423,7 +2453,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			var advanced := live_level>old_level and max_hp>0
 			for i in 3:
 				mastery[i] = _u32_of(body,27+i)
-			if live_level!=old_level and is_instance_valid(stat_growth):
+			if (live_level!=old_level or map_view.journal.rev!=_q_of(body,25)) and _page_open("角色"):
 				_send_stats(1)
 			_update_hp(_u32_of(body, 17))
 			max_hp = _u32_of(body, 18)
@@ -2439,10 +2469,15 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			_sync_map()
 		MSG_AXES:
 			var axis := _u8_of(body, 7)
+			if axis==0:
+				combat_attack = _u32_of(body,15)
+				combat_armour = _u32_of(body,16)
+				combat_luck = _u16_of(body,17)
 			if axis < stat_now.size():
+				if stat_invested[axis]!=_u32_of(body,10):
+					stat_draft[axis]=0
 				stat_invested[axis] = _u32_of(body, 10)
 				stat_now[axis] = _u32_of(body, 13)
-				stat_draft[axis] = 0
 			free_points = _u32_of(body, 14)
 			_paint_stats()
 			if is_instance_valid(mentor) and _u32_of(body,1)==live_scene:

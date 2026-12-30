@@ -14,7 +14,16 @@ var s
 var c
 var f
 var strip := Control.new()
-var quick := {"生命药":Rect2(325,649,50,50),"法力药":Rect2(381,649,50,50),"交互":Rect2(437,649,50,50),"背包":Rect2(847,649,50,50),"系统":Rect2(903,649,50,50)}
+const Belt=preload("res://quick_belt.gd")
+var belt:=Belt.new()
+var choices:=Control.new()
+var quick := {
+	"生命药":Rect2(328,649,50,50),"法力药":Rect2(384,649,50,50),
+	"快捷三":Rect2(440,649,50,50),"快捷四":Rect2(496,649,50,50),
+	"交互":Rect2(648,649,50,50),"角色":Rect2(716,649,50,50),
+	"背包":Rect2(774,649,50,50),"任务":Rect2(832,649,50,50),"系统":Rect2(900,649,50,50)
+}
+const SHORT_NAMES={"交互":"交互 E","角色":"人物 C","背包":"物品 V","任务":"任务 Z","系统":"Esc"}
 var controls := {}
 var picker:=preload("res://potion_picker.gd").new()
 const METERS := {4:["圣能",5],5:["连击",5],6:["契灵",3]}
@@ -91,7 +100,7 @@ var gains := RecentGains.new()
 func setup(host) -> void:
 	ui = host
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	strip_center = (quick["交互"].end.x+quick["背包"].position.x)*.5
+	strip_center = 597.
 	add_child(meter)
 	s = host.s
 	c = host.c
@@ -112,15 +121,20 @@ func setup(host) -> void:
 		tile.position = quick[title].position
 		tile.size = quick[title].size
 		tile.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		tile.tooltip_text = title if title!="系统" else "Esc · 系统菜单"
-		if title in ["生命药","法力药"]:
-			tile.mouse_entered.connect(potion_tip.bind(tile,1 if title=="生命药" else 2))
+		tile.tooltip_text = "任务与信息    ·    Z" if title=="任务" else SHORT_NAMES.get(title,title)
+		if title in Belt.KEYS:
+			tile.mouse_entered.connect(belt.describe.bind(Belt.KEYS.find(title)))
 		tile.gui_input.connect(activate.bind(title))
 		controls[title] = tile
 		add_child(tile)
 	add_child(strip)
 	strip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	strip.gui_input.connect(choose)
+	strip.gui_input.connect(open_skills)
+	strip.tooltip_text="点击选择右键技能    ·    Alt + 1 至 6 切换"
+	choices.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	choices.gui_input.connect(choose)
+	choices.hide()
+	add_child(choices)
 	add_child(roster)
 	roster.position = Vector2(22,17)
 	roster.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -128,6 +142,7 @@ func setup(host) -> void:
 	roster.hide()
 	add_child(picker)
 	picker.setup(self)
+	belt.setup(self)
 
 func potion_tip(tile: Control,kind: int) -> void:
 	if s.starter_supplies and not ui.supply[kind]:
@@ -137,7 +152,7 @@ func potion_tip(tile: Control,kind: int) -> void:
 	if need<=0:
 		tile.tooltip_text = "生命已满" if kind==1 else "法力已满"
 		if ui.supply[kind]:
-			tile.tooltip_text+="    右键查看各档数量"
+			tile.tooltip_text+="    Shift + 左键查看各档数量"
 		return
 	var item: Dictionary = s.Satchel.choose_potion(s.cells,kind,need)
 	if item.is_empty():
@@ -157,17 +172,76 @@ func potion_tip(tile: Control,kind: int) -> void:
 	if item.get("bound",0):
 		title += "（绑定）"
 	tile.tooltip_text = "%s  ·  %s\n预计 %d → %d / %d  ·  %s\n%s"%[title,state,current,current+gain,cap,note,s.Satchel.potion_hint(item.tpl)]
-	tile.tooltip_text+="\n左键使用此药    右键选择大小"
+	tile.tooltip_text+="\nShift + 左键选择药量"
 
 func activate(event: InputEvent,title: String) -> void:
-	if not event is InputEventMouseButton or not event.pressed or blocked:
+	if not event is InputEventMouseButton or not event.pressed:
 		return
-	if event.button_index==MOUSE_BUTTON_RIGHT and title in ["生命药","法力药"]:
-		controls[title].accept_event()
-		picker.toggle(1 if title=="生命药" else 2)
+	if blocked and (title not in ["角色","背包","任务"] or not ui.sheets_only()):
+		return
+	var i:=Belt.KEYS.find(title)
+	if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		return
+	controls[title].accept_event()
+	if i>=0:
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			belt.toggle(i)
+		elif event.shift_pressed and belt.chosen[i] in [1,2]:
+			picker.toggle(belt.chosen[i])
+		else:
+			belt.use_slot(i)
 	elif event.button_index==MOUSE_BUTTON_LEFT:
-		controls[title].accept_event()
-		ui.menu(title)
+		collapse()
+		if title in ["角色","背包"]:
+			ui.toggle_sheet(title)
+		else:
+			ui.menu(title)
+
+func collapse() -> void:
+	choices.hide()
+	belt.pick.hide()
+	picker.hide()
+
+func open_skills(event:InputEvent) -> void:
+	if blocked or not event is InputEventMouseButton or not event.pressed:
+		return
+	if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		strip.accept_event()
+		var show_all:=not choices.visible
+		collapse()
+		choices.visible=show_all
+
+func shortcut(key:InputEventKey) -> bool:
+	if not key.pressed or key.ctrl_pressed or key.meta_pressed or key.shift_pressed:
+		return false
+	var code:=key.keycode
+	if code==KEY_ESCAPE and (choices.visible or belt.pick.visible or picker.visible):
+		collapse()
+		return true
+	if key.alt_pressed:
+		if code<KEY_1 or code>KEY_6 or blocked:
+			return false
+		var no:=code-KEY_1+1
+		if not key.echo and slots.has(no):
+			collapse()
+			s.field_mouse.bind_skill(s,no)
+		return true
+	if code in [KEY_C,KEY_V,KEY_Z,KEY_J]:
+		if not key.echo:
+			collapse()
+			if code in [KEY_Z,KEY_J]:
+				if ui.mode=="信息":
+					ui.close()
+				else:
+					ui.menu("任务")
+			else:
+				ui.toggle_sheet("角色" if code==KEY_C else "背包")
+		return true
+	if code>=KEY_1 and code<=KEY_4 and not blocked:
+		if not key.echo:
+			belt.use_slot(code-KEY_1)
+		return true
+	return false
 
 func open_party(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
@@ -251,6 +325,11 @@ func tick() -> void:
 	gains.read(s,Time.get_ticks_msec())
 	blocked = ui.modal() or ui.game.view.wardrobe.panel.visible
 	picker.tick()
+	belt.tick()
+	controls["背包"].tooltip_text="物品    ·    V\n行囊  "+ui.bag_usage+"    暂存  "+str(ui.overflow)
+	controls["角色"].tooltip_text="人物属性    ·    C"
+	if blocked:
+		choices.hide()
 	strip.visible = not blocked
 	rail.visible = not blocked
 	rail.tooltip_text = "已满级" if s.live_level>=200 else "经验 %d / %d"%[s.live_xp,s.next_xp]
@@ -271,14 +350,9 @@ func tick() -> void:
 		meter.size = Vector2(width,30)
 	for node in shields+controls.values():
 		node.visible = not blocked
-	# While the mouse stays on a shortcut, hits, regeneration and stack
-	# changes can all change which bottle a click would actually consume.
-	if not blocked:
-		var over := get_viewport().gui_get_hovered_control()
-		if over==controls["生命药"]:
-			potion_tip(over,1)
-		elif over==controls["法力药"]:
-			potion_tip(over,2)
+	if blocked and ui.sheets_only():
+		for page in ["角色","背包","任务"]:
+			controls[page].visible=true
 	update_party()
 	if s.live_job!=last_job:
 		last_job = s.live_job
@@ -291,11 +365,18 @@ func tick() -> void:
 		for i in rows.size():
 			if not rows[i].is_empty():
 				slots[i+1] = Rect2(Vector2(slots.size()*56,0),Vector2(50,50))
-		strip.size = Vector2(slots.size()*56-6,50)
-		strip.position = Vector2(floorf(strip_center-strip.size.x*.5),649)
+		choices.size=Vector2(slots.size()*56-6,50)
+		choices.position=Vector2(floorf(strip_center-choices.size.x*.5),548)
+		strip.size = Vector2(50,50)
+		strip.position = Vector2(strip_center-25,649)
+		collapse()
 	queue_redraw()
 
 func captures(point: Vector2) -> bool:
+	if choices.visible and choices.get_rect().has_point(point):
+		return true
+	if belt.pick.visible and belt.pick.get_rect().has_point(point):
+		return true
 	if picker.visible and picker.get_rect().has_point(point):
 		return true
 	if not blocked and (point.y>=640 or (point.y>=578 and (point.x<151 or point.x>1129))):
@@ -314,10 +395,11 @@ func hunt_hint(no: int) -> bool:
 func choose(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
-	strip.accept_event()
+	choices.accept_event()
 	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		for no in slots:
 			if slots[no].has_point(event.position):
+				collapse()
 				if hunt_hint(no):
 					ui.menu("任务")
 				else:
@@ -478,32 +560,23 @@ func shortcuts(warn: bool) -> void:
 		var over := box.has_point(ui.game.pointer)
 		if over:
 			draw_rect(box.grow(-3),energy,false,1.5)
-		var count: String = ""
-		if title in ["生命药","法力药","背包"]:
-			var index: int = ["背包","生命药","法力药"].find(title)
-			var amount: int = ui.supply[index]
-			var region: Rect2 = ui.loot.art.REGIONS[10 if index==0 else index]
-			draw_texture_rect_region(ui.loot.art.Plates.get_tex("art/icon/treasures.png"),box.grow(-6),region,Color.WHITE if amount or not index else Color("bfbfbfa0"))
-			if index>0:
-				var left: int = f.potion_left(index)
-				if left>0:
-					recharge(p+Vector2(25,18),left,f.POTION_MS[index])
-				elif index==1 and warn and amount:
-					draw_rect(box.grow(-3),Color("ffb565"),false,2.0)
-					draw_colored_polygon(PackedVector2Array([p+Vector2(-8,18),p+Vector2(1,25),p+Vector2(-8,32)]),Color("ffb565"))
-			count = str(amount) if index else ui.bag_usage
-			if index==0 and ui.overflow:
-				count = "暂存 %d"%ui.overflow
-		elif title=="交互":
-			draw_texture_rect(s.Hud.Bronze.icon("交互"),Rect2(p+Vector2(11,6),Vector2(28,28)),false)
-			count = "交互"
+		var i:=Belt.KEYS.find(title)
+		if i>=0:
+			belt.paint(i,box,warn)
 		else:
-			for j in 3:
-				draw_line(p+Vector2(13,12+j*7),p+Vector2(37,12+j*7),border,2,true)
-			count = "Esc"
-			if s.invite_party or c.journal.pending:
-				jewel(p+Vector2(44,6),6,TEAL)
-		text(p+Vector2(0,46),count,13,PALE,50,HORIZONTAL_ALIGNMENT_CENTER)
+			panel_icon(title,p)
+
+func panel_icon(title:String,p:Vector2) -> void:
+	if title=="系统":
+		for j in 3:
+			draw_line(p+Vector2(13,12+j*7),p+Vector2(37,12+j*7),border,2,true)
+		if s.invite_party or c.journal.pending:
+			jewel(p+Vector2(44,6),6,TEAL)
+	else:
+		draw_texture_rect(s.Hud.Bronze.icon(title),Rect2(p+Vector2(11,3),Vector2(28,28)),false)
+		if title=="背包" and ui.overflow:
+			jewel(p+Vector2(45,6),5,GOLD)
+	text(p+Vector2(0,46),SHORT_NAMES[title],13,PALE,50,HORIZONTAL_ALIGNMENT_CENTER)
 
 const SKY := Color("9edeff")
 
@@ -666,6 +739,10 @@ func _draw() -> void:
 		return
 	var relic = s.Hud.Relic
 	if blocked:
+		if ui.sheets_only():
+			for title in ["角色","背包","任务"]:
+				s.Hud.Relic.Heraldry.socket(self,last_job,quick[title].grow(2))
+				panel_icon(title,quick[title].position)
 		if ui.mode in ["任务","目的地"] and ui.box.visible:
 			tower_warning()
 		if not ui.system_menu.visible:
@@ -707,10 +784,16 @@ func _draw() -> void:
 		detail = "经验 %.1f%%"%(pct*100)
 	text(Vector2(156,691),detail,13,PALE,164)
 	shortcuts(not alert.is_empty())
-	for no in slots:
-		var box: Rect2 = slots[no]
-		box.position += strip.position
-		skill(no,box)
+	if slots.has(f.bound):
+		skill(f.bound,strip.get_rect())
+		draw_colored_polygon(PackedVector2Array([Vector2(590,641),Vector2(597,636),Vector2(604,641)]),border)
+	if choices.visible:
+		relic.plate(self,choices.get_rect().grow(10),10,last_job)
+		for no in slots:
+			var box: Rect2=slots[no]
+			box.position+=choices.position
+			skill(no,box)
+			text(box.position+Vector2(3,14),str(no),12,GOLD,16)
 	fitted_label(Vector2(960,669),"左键普攻   右键"+f.skill_name(last_job),14,PALE,168)
 	fitted_label(Vector2(960,690),"AQUA %d   ·   Esc 菜单"%s.coins,13,border,168)
 

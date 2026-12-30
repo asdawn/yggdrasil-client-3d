@@ -21,6 +21,8 @@ class Host:
 	var system_menu := {"visible":false}
 	var loot := {}
 	var busy := false
+	func sheets_only() -> bool:
+		return false
 	func modal() -> bool:
 		return busy
 
@@ -564,7 +566,7 @@ func check_sized_bag(shell,bag) -> void:
 		assert(dims.x>0 and dims.y>0,"missing footprint "+str(tpl))
 		rows.append("%d,%d,%d\n"%[tpl,dims.x,dims.y])
 	# Same canonical table as the server. Size changes need an explicit cross-check.
-	assert(ids.size()==7501 and "".join(rows).sha256_text()=="bcb7d183bfcef9ac8eb144b3e2815ac6c7ab1e3c22b4d6818429bb75c95bf453")
+	assert(ids.size()==7502 and "".join(rows).sha256_text()=="5a5f8629d7f4ead35da46953af6ba85664805996edaa3021208aa5f3eeda99d7")
 	var sequence: int=shell.action_seq
 	var bow:={"box":1,"slot":47,"iid":203,"rev":5,"tpl":1074040,"qty":1,"grade":1,"dur":800,"max_dur":1000}
 	var cloak:={"box":1,"slot":11,"iid":204,"rev":1,"tpl":1064050,"qty":1,"grade":2,"dur":1000,"max_dur":1000}
@@ -618,7 +620,7 @@ func check_sized_bag(shell,bag) -> void:
 	assert(shell.action_seq==sequence)
 	shell.cells.clear()
 	shell._sync_bag()
-	print("PACK GRID PASS 7501 templates / stack / 8 covered cells / drag / collision / stale / 48 fallback")
+	print("PACK GRID PASS 7502 templates / stack / 8 covered cells / drag / collision / stale / 48 fallback")
 
 func check_anchored_bag(shell,bag) -> void:
 	var old_char: int=shell.char_rev
@@ -821,9 +823,14 @@ func check_bound_gear(bag) -> void:
 				assert(not bag.may_store(item,true))
 				item.bound=2
 				assert(not bag.may_store(item,false))
-	for tpl in [1007001,1024001,1036001,1046001,1056001,1061001,1071001,1072001,1074039,1074041,1090001,1090003]:
+	for tpl in [1007001,1024001,1036001,1046001,1056001,1061001,1071001,1072001,1074039,1074041]:
 		for grade in range(8):
 			assert(not bag.may_store({"tpl":tpl,"grade":grade,"bound":1},false))
+	for tpl in [1090001,1090002,1090003]:
+		for grade in range(8):
+			var starter:={"tpl":tpl,"grade":grade,"bound":1}
+			assert(bag.may_store(starter,false)==(grade==0))
+			assert(not bag.may_store(starter,true))
 	for grade in range(8):
 		var bow:={"tpl":1074040,"grade":grade,"bound":0,"max_dur":1000,"dur":1000}
 		assert(bag.binds_on_wear(bow) and bag.may_store(bow,true))

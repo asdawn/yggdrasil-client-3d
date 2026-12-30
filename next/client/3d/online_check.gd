@@ -460,6 +460,31 @@ func click_button(title: String) -> void:
 	push_error("找不到可点击按钮 "+title)
 	get_tree().quit(1)
 
+func check_town_merchants(ui) -> void:
+	for shop in [["武器店",5,1001001,240,"weapon-shop"],["装备店",5,1042001,140,"armour-shop"],["道具店",4,2100030,80,"goods-shop"]]:
+		ui.visit(shop[1])
+		await wait_for(func():return ui.mode=="talk" and ui.options.has(shop[0]),shop[0])
+		ui.options[shop[0]].pressed.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var sheet: Control=s.trade_button.get_parent()
+		var tile: Button=sheet.find_children("*","Button",true,false).filter(func(b):return b.get_meta("stock_id",0)==shop[2])[0]
+		click_point(tile.get_global_rect().get_center())
+		await wait_for(func():return s.trade_kind==1 and s.trade_object==shop[2] and s.quote_id>0,shop[0]+"询价")
+		assert(s.quote_total==shop[3])
+		await shot(shop[4])
+		if shop[2]==2100030:
+			var money:int=s.coins
+			await click_button(s.trade_button.text)
+			await wait_for(func():return stock(2100030)==1 and s.coins==money-80 and not s.collecting_people,"购买回城卷轴")
+		ui.close()
+		await get_tree().process_frame
+	game.exit_gate()
+	await wait_for(func():return game.map_name==outside and not ui.hud.blocked and not s.collecting_people,"携卷轴出城")
+	press_key(KEY_3)
+	await wait_for(func():return game.map_name==town and stock(2100030)==0 and not s.collecting_people,"快捷栏回城")
+	assert(s.map_view.here==Vector2i(48,28))
+
 func check_shopping(ui) -> void:
 	ui.menu("角色")
 	await wait_for(func():return s.free_points>0,"获得升级点")
@@ -512,8 +537,8 @@ func check_shopping(ui) -> void:
 	assert(s.coins==current)
 	ui.close()
 	ui.visit(4)
-	await wait_for(func():return ui.mode=="talk" and ui.options.has("商店"),"回城拜访药商")
-	ui.options["商店"].pressed.emit()
+	await wait_for(func():return ui.mode=="talk" and ui.options.has("道具店"),"回城拜访药商")
+	ui.options["道具店"].pressed.emit()
 	var money: int = s.coins
 	var count_before := stock(2100001)
 	await click_button("购买    小生命药\n随身 %d 瓶"%count_before)
@@ -858,7 +883,8 @@ func check_board(ui) -> void:
 	await wait_for(func():return not ui.hud.blocked and ui.hud.hunt_hint(2),"十杀五牙，技能栏可领书")
 	var cell: Vector2i=s.map_view.here
 	var gold: int=s.coins
-	click_control(ui.hud.strip,ui.hud.slots[2].get_center())
+	click_control(ui.hud.strip,Vector2(25,25))
+	click_control(ui.hud.choices,ui.hud.slots[2].get_center())
 	await wait_for(func():return ui.mode=="任务" and ui.options.has("前往委托看板"),"从技能栏找到本城看板")
 	assert(s.map_view.here==cell and f.books==1 and f.bound==1)
 	await get_tree().process_frame
@@ -1000,10 +1026,7 @@ func check_rack(bag) -> void:
 	var saved: int=s.seq
 	click_control(rack,rack.slot_rect(1).get_center())
 	assert(bag.worn_slot==1 and bag.selected<0 and not bag.salvage.visible and s.seq==saved)
-	assert(bag.action.disabled==(job==90))
-	if job==90:
-		click_control(rack,rack.slot_rect(1).get_center(),true)
-		assert(s.seq==saved and stored(s.main_iid,2))
+	assert(not bag.action.disabled)
 	await shot("rack-equipped")
 	if job==3:
 		var large: bool=game.Comfort.large
@@ -1064,7 +1087,14 @@ func check_satchel() -> void:
 	await wait_for(func():return bag.page==2 and bag.items.has(1),"选择主手")
 	assert(not bag.rack.visible and bag.worn_slot==0)
 	if job==90:
-		assert(not bag.command(bag.items[1])[1] and s.live_level==1 and s.live_rank==0)
+		assert(bag.command(bag.items[1])[1] and s.live_level==1 and s.live_rank==0)
+		click_control(bag,bag.rect_for(1).get_center(),true)
+		await wait_for(func():return stored(iid,1),"英灵卸下单星直剑")
+		var sword:Dictionary=s.cells.filter(func(h):return h.iid==iid)[0]
+		assert(sword.bound)
+		await wait_for(func():return not game.live_avatar().main_hand.visible,"卸下后不显示主手")
+		s._move_item(2,1,sword.slot,2,1)
+		await wait_for(func():return stored(iid,2) and game.live_avatar().main_hand.visible,"英灵重新穿戴")
 		await shot("satchel-hero")
 		return
 	var shield: int=bag.items[2].iid if job==1 and s.live_sex==1 and s.sized_ops&1 else 0
@@ -1217,6 +1247,9 @@ func run(host) -> void:
 	assert((game.view.floor_node.mesh!=null)==(town=="royalia"))
 	assert(s.live_sex==gate.RoleArt.sex_of(card))
 	if sized:
+		# Let the initial map change finish closing any previous panels.
+		await get_tree().process_frame
+		await get_tree().process_frame
 		await check_satchel()
 		finish_snapshot()
 		return
@@ -1299,7 +1332,32 @@ func run(host) -> void:
 	await wait_for(func():return s._page_open("背包") and not ui.system_menu.visible,"从菜单打开背包")
 	escape()
 	await wait_for(func():return not ui.modal() and not ui.hud.blocked and chart.visible,"Esc 关闭背包")
-	var strip = ui.hud.strip
+	press_key(KEY_C)
+	await wait_for(func():return s._page_open("角色") and s.combat_attack>0,"C 人物战斗属性")
+	press_key(KEY_V)
+	await wait_for(func():return s._page_open("背包") and s.satchel.rack.visible,"V 装备和物品")
+	assert(s._latest_page("left").visible and s._latest_page("right").visible)
+	await shot("sheets")
+	click_control(ui.hud.controls["角色"],Vector2(22,22))
+	await wait_for(func():return not s._page_open("角色") and s._page_open("背包"),"鼠标单独关闭人物")
+	click_control(ui.hud.controls["角色"],Vector2(22,22))
+	await wait_for(func():return s._page_open("角色") and s._page_open("背包"),"鼠标同时打开左右面板")
+	press_key(KEY_V)
+	press_key(KEY_C)
+	await wait_for(func():return not ui.modal() and not ui.hud.blocked,"关闭左右面板")
+	press_key(KEY_Z)
+	await wait_for(func():return ui.mode=="任务" and ui.options.has("查看消息记录"),"Z 任务和信息")
+	ui.options["查看消息记录"].pressed.emit()
+	assert(ui.mode=="信息")
+	press_key(KEY_Z)
+	await wait_for(func():return not ui.modal() and not ui.hud.blocked,"Z 收起信息")
+	click_control(ui.hud.controls["快捷三"],Vector2(22,22),true)
+	assert(ui.hud.belt.pick.visible)
+	ui.hud.belt.buttons[2].pressed.emit()
+	assert(ui.hud.belt.chosen[2]==2100030)
+	click_control(ui.hud.strip,Vector2(25,25))
+	var strip = ui.hud.choices
+	assert(strip.visible)
 	var locked := 4 if job==90 else 2
 	var before: int = s.action_seq
 	if job==1 and not shots.is_empty():
@@ -1308,7 +1366,14 @@ func run(host) -> void:
 		assert(ui.hud.hovered_slot==4 and s.field_mouse.bound==1 and s.action_seq==before)
 	click_control(strip,ui.hud.slots[locked].get_center())
 	assert(s.field_mouse.bound==1 and s.action_seq==before and "Lv.10" in s.field_mouse.tip)
+	click_control(ui.hud.strip,Vector2(25,25))
 	click_control(strip,ui.hud.slots[1].get_center(),true)
+	var key:=InputEventKey.new()
+	key.keycode=KEY_1
+	key.alt_pressed=true
+	key.pressed=true
+	get_viewport().push_input(key,true)
+	assert(not ui.hud.choices.visible)
 	assert("右键已绑定" in s.field_mouse.tip and s.action_seq==before and s.field_mouse.skill_cost[0]>0)
 	# Let the closed inventory and its tab leave the GUI hit-test tree.
 	await get_tree().process_frame
@@ -1365,7 +1430,7 @@ func run(host) -> void:
 		ui.close()
 		ui.visit(4)
 		await wait_for(func():return ui.mode=="talk","拜访药商")
-		ui.options["商店"].pressed.emit()
+		ui.options["道具店"].pressed.emit()
 		assert(s._page_open("商店"))
 		ui.close()
 	panel.toggle.pressed.emit()
@@ -1536,9 +1601,8 @@ func run(host) -> void:
 	if game.live_avatar().has_signal("released"):
 		await wait_for(func():return swings>0,"普攻出手")
 	await wait_for(func():return game.effects.numbers>0 and game.effects.deaths>0,"伤害和倒地")
-	if job!=90:
-		await wait_for(func():return armour()!=0,"首件防具落地")
-	var item = armour() if job!=90 else s.field_mouse.drops.keys()[0]
+	await wait_for(func():return armour()!=0,"首件防具落地")
+	var item = armour()
 	await wait_for(func():return ui.loot.boxes.has(item),"掉落标签")
 	var loot_model=game.actors["d"+str(item)].get_child(0)
 	if not s.field_mouse.drops[item].coin:
@@ -1548,29 +1612,28 @@ func run(host) -> void:
 	click_point(ui.loot.boxes[item].get_center())
 	await wait_for(func():return not s.field_mouse.drops.has(item),"拾取")
 	var worn := 0
-	if job!=90:
-		panel.open_or_close()
-		assert(panel.candidates.size()>0)
-		await shot("fitting")
-		panel.put_on()
-		await wait_for(func():return panel.equipped.has(4),"穿戴掉落胸甲")
-		worn = panel.equipped[4]
-		await shot("armour")
-		panel.close()
-		var pile := -1
-		for id in s.field_mouse.drops:
-			if s.field_mouse.drops[id].coin>=100:
-				pile = id
-				break
-		assert(pile>=0)
-		await wait_for(func():return ui.loot.boxes.has(pile),"AQUA 标签")
-		assert(ui.loot.titles[pile]=="%d AQUA"%s.field_mouse.drops[pile].coin)
-		assert(game.actors["d"+str(pile)].get_child(0).name=="aqua")
-		var previous_balance: int=s.coins
-		var amount: int=s.field_mouse.drops[pile].coin
-		click_point(ui.loot.boxes[pile].get_center())
-		await wait_for(func():return s.coins==previous_balance+amount and ui.hud.gains.money_gain==amount,"拾取 AQUA 并显示实收")
-		await shot("wallet-gain")
+	panel.open_or_close()
+	assert(panel.candidates.size()>0)
+	await shot("fitting")
+	panel.put_on()
+	await wait_for(func():return panel.equipped.has(4),"穿戴掉落胸甲")
+	worn = panel.equipped[4]
+	await shot("armour")
+	panel.close()
+	var pile := -1
+	for id in s.field_mouse.drops:
+		if s.field_mouse.drops[id].coin>=100:
+			pile = id
+			break
+	assert(pile>=0)
+	await wait_for(func():return ui.loot.boxes.has(pile),"AQUA 标签")
+	assert(ui.loot.titles[pile]=="%d AQUA"%s.field_mouse.drops[pile].coin)
+	assert(game.actors["d"+str(pile)].get_child(0).name=="aqua")
+	var previous_balance: int=s.coins
+	var amount: int=s.field_mouse.drops[pile].coin
+	click_point(ui.loot.boxes[pile].get_center())
+	await wait_for(func():return s.coins==previous_balance+amount and ui.hud.gains.money_gain==amount,"拾取 AQUA 并显示实收")
+	await shot("wallet-gain")
 	var runes := "--runes" in OS.get_cmdline_user_args()
 	if runes:
 		await gather_runes()
@@ -1580,11 +1643,13 @@ func run(host) -> void:
 		if job!=90:
 			await check_board(ui)
 		await check_runes(ui)
-	elif job!=90:
+	elif job==90:
+		await check_town_merchants(ui)
+	else:
 		await check_shopping(ui)
 		await check_vault(ui)
 	await relog()
-	await wait_for(func():return game.map_name==town and (job==90 or panel.equipped.get(4)==worn),"保留装备和地图")
+	await wait_for(func():return game.map_name==town and panel.equipped.get(4)==worn,"保留装备和地图")
 	await wait_for(func():return s.map_view.bell.ready and not s.collecting_people and not s.cells.is_empty(),"记录关服前状态")
 	if runes:
 		if job!=90:

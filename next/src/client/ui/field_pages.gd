@@ -326,7 +326,9 @@ static func paint_potion_stock(sheet: Control,rows: Array) -> void:
 		tile.text = "购买    %s\n随身 %d 瓶"%[Bag.template(tpl).name,stock.x]
 		tile.tooltip_text = Bag.potion_hint(tpl)+"\n随身 %d 瓶，含绑定 %d 瓶。"%[stock.x,stock.y]
 
-static func shop(s,sheet,text,smith: bool) -> void:
+# Public shelves use the same vendor IDs and levels in all three cities.
+# The server quotes the price and rechecks the vendor at checkout.
+static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 	s.quote_id = 0
 	s.trade_kind = 0
 	s.trade_qty = 1
@@ -351,6 +353,27 @@ static func shop(s,sheet,text,smith: bool) -> void:
 			b.size.x = 50
 			s.trade_steps[delta] = b
 	var y := 184
+	if store_name in ["武器店","装备店"]:
+		var school: int = 1 if s.live_job==90 else s.live_job
+		var weapon: int = [0,1,3,2,4,5][school] if school in range(1,6) else 1
+		var families: Array = [weapon,weapon+10]
+		if store_name=="装备店":
+			var first: int = {1:41,2:31,3:51,4:31,5:51}.get(school,31)
+			families=[first+1,first+2,first+3,first+4,first]
+		elif weapon==1:
+			families.append(21)
+		elif weapon==2:
+			families.append_array([22,23])
+		text.text="余额   %d AQUA\n本职业白装    ·    选中询价，确认后购买"%s.coins
+		for level in [1,10,25]:
+			for family in families:
+				var id: int=1000000+family*1000+level
+				var product_name: String=Bag.template(id).name
+				var tile:=product(sheet,"Lv.%d    %s"%[level,product_name],y,id,s._server_price.bind(1,id,product_name))
+				tile.tooltip_text="需要 Lv.%d    ·    耐久 1000 / 1000"%level
+				tile.set_meta("stock_id",id)
+				y+=68
+		return
 	if smith:
 		# Leave room for the first worn weapon even with every recipe enabled.
 		if s.map_view.map_key=="royalia":
@@ -399,6 +422,10 @@ static func shop(s,sheet,text,smith: bool) -> void:
 			product(sheet,title,y,h.tpl,s._server_price.bind(3,h.iid,name_),h.dur<h.max_dur)
 			y += 68
 		return
+	var scroll:=product(sheet,"回城卷轴    ·    公共野外返回主城",y,2100030,s._server_price.bind(1,2100030,"回城卷轴"))
+	scroll.tooltip_text="右键使用，或放入底栏快捷格。城内与副本不可用。"
+	scroll.set_meta("stock_id",2100030)
+	y+=68
 	var tiles := {}
 	for tpl in [2100001,2100011,2100002,2100012,2100003,2100013]:
 		var name_: String = Bag.template(tpl).name

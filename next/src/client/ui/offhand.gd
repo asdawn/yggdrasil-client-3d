@@ -10,7 +10,7 @@ static func known(tpl: int) -> bool:
 static func matches(weapon: int,off: int) -> bool:
 	if weapon%1000 not in range(1,201) or off%1000 not in range(1,201):
 		return false
-	var family:=weapon/1000
+	var family:=1001 if weapon==1090001 else weapon/1000
 	if weapon==1074040 or family in [1022,1023]:
 		family=1002
 	return family in range(1001,1007) and family+10==off/1000

@@ -141,11 +141,11 @@ func setup(s,sheet,text,combine:=false) -> void:
 	refresh()
 
 func available() -> bool:
-	var enabled: bool=host.harmony_enabled if harmony else host.guard_enabled and host.live_job!=90
+	var enabled: bool=host.harmony_enabled if harmony else host.guard_enabled
 	if exchange:
 		enabled=host.guard_exchange_enabled
 	if feather:
-		enabled=host.feather_enabled and host.live_job in range(1,6)
+		enabled=host.feather_enabled and host.live_job in [1,2,3,4,5,90]
 	return enabled and host.hp>0 and host.floor_id==0 and host.map_view.map_key=="royalia" and host._near_smith(host.map_view.here)
 
 func stock(tpl: int) -> int:
@@ -234,7 +234,7 @@ func refresh(message:="",warning:=false) -> void:
 			message="已将「%s」放入行囊。%s"%[Bag.template(products[selected]).name,"已绑定本角色。" if binding else "首次穿戴后绑定。"]
 		confirm.text="已交付"
 	elif not near:
-		message="英灵使用固定装备。" if host.live_job==90 and not harmony else "请靠近迈锡尼的铁匠。"
+		message="请靠近迈锡尼的铁匠。"
 		warning=true
 	elif stage in [Stage.REQUEST,Stage.COST]:
 		message="正在核对材料及成品绑定…"
