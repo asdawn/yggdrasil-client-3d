@@ -1369,6 +1369,18 @@ func run(host) -> void:
 		assert(s._page_open("商店"))
 		ui.close()
 	panel.toggle.pressed.emit()
+	if job==90:
+		assert(avatar.motion.fitted_sword and avatar.sword_hand and avatar.footing and avatar.landing)
+		assert(panel.look==0 and panel.model.motion.fitted_sword and panel.main>0)
+		for index in [1,2,0]:
+			panel.change_preset()
+			assert(panel.look==index and panel.model and game.live_avatar()==avatar)
+			panel.apply_look()
+			avatar = game.live_avatar()
+			assert(avatar!=panel.model and avatar.get_meta("look")==index)
+			if index==0:
+				assert(avatar.motion.fitted_sword and avatar.main_hand.visible and avatar.fixed_armour.visible)
+		print("R99 LIVE PASS default / festival / classic / default")
 	if job==1:
 		assert(check_equipment(panel,avatar))
 		var chest: int = avatar.styles.get(4,0)
@@ -1464,6 +1476,10 @@ func run(host) -> void:
 		return
 	assert(game.enemy_at(Vector2(79,645)).is_empty())
 	assert(game.enemy_at(chart.position+Vector2(20,20)).is_empty())
+	# A screenshot resumes in frame_post_draw, after the HUD's _process.
+	# Inject the hover at the same point in the frame as a headless check.
+	if not shots.is_empty():
+		await get_tree().process_frame
 	point_at(cursor)
 	# A moving monster can walk out from under a stationary pointer. Match
 	# the HUD against the same frame's click test before tracking it again.

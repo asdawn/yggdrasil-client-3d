@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import shutil
 from sync_data import CORE, sync
+from asset_scan import searchable
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT_3D = ROOT / "client/3d"
@@ -46,7 +47,7 @@ def verify_asset(path, base=ROOT):
     if path.suffix.lower() in {".bmd", ".ozj", ".ozt", ".ozb"}:
         raise ValueError(f"Retired model or texture: {path}")
     if path.suffix in PROJECT_FILES or path.suffix in {".glb", ".gltf", ".tres", ".toml", ".terrain"}:
-        data = path.read_bytes().lower().replace(b"\\", b"/")
+        data = searchable(path.name, path.read_bytes()).lower().replace(b"\\", b"/")
         if any(token in data for token in (b"local_assets/", b".bmd", b".ozt", b".ozj", b".ozb", b"static_bmd.gd")):
             raise ValueError(f"Retired asset dependency: {path}")
 
@@ -55,7 +56,7 @@ def stage_models(folder, project=None):
     # Keep the full relief coins and catalogue renders out of the playable build.
     files = list((ROOT/"models/field").glob("*.glb"))
     files.extend(ROOT/"models/coins"/f"{metal}-aqua-lite.glb" for metal in ("gold", "silver", "copper"))
-    for name in ("archer_fantasy", "archer_comic", "archer_gothic", "lastiara", "lastiara_festival"):
+    for name in ("archer_fantasy", "archer_comic", "archer_gothic", "lastiara", "lastiara_festival", "lastiara_r99"):
         files.append(ROOT/"art/3d"/(name+"_field.glb"))
     for path in files:
         verify_asset(path)

@@ -94,3 +94,9 @@ godot --headless --path next/src/demo3d --script lastiara.gd -- --check --festiv
 
 - [MakeHuman 核心数据目录](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 中的 `3dobjs/base.obj`，以及 `targets/macrodetails/` 下的 `asian-female-young.target` 与 `caucasian-female-young.target`。
 - [MakeHuman CC0 系统素材包](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) 中的 `skins/young_caucasian_female/young_lightskinned_female_diffuse.png`，用于采样顶点肤色。
+
+## 拉丝媞雅拉 · R99
+
+游戏默认场景模型为 `lastiara_r99_field.glb`。从混元 3D 测试素材继续完成分件、绘制、蒙皮和六段动作，左袖肘部修订至 R99。保留 `lastiara_field.glb` 与 `lastiara_festival_field.glb`，供原版和礼装切换。R99 的剑和右手分别为 Longsword 与 SwordHand，空手时使用 RelaxGrip 形变。运行时姿势和技能出手点由客户端战斗控制器驱动，倒地时采样模型中的 death 动画。
+
+R99 SHA-256 为 `81cc0ccfe6b3c7ae2a6c20831acf9f9d17103b276043855b93ff14d7b9940c96`。

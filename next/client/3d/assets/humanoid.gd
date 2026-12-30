@@ -323,6 +323,11 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 	var stride_angle:=.48*step*speed*stride_scale
 	var bend_angle:=.19*gait*stride_scale+.16*flinch+.68*vault+.24*brace
 	var lead:=stride_angle-.25*vault
+	var planted := (1.-gait)*(1.-vault)*(1.-brace) if fitted_sword else 0.
+	var crouch := .16*flinch
+	if planted>0. and swing:
+		var windup := smoothstep(.02,.31,phase)*(1.-smoothstep(.34,.66,phase))
+		crouch = (.21 if state=="attack" else .26)*windup+.086*slash
 	# The feet stay put while attacking. Only the upper body changes from
 	# its resting guard to the shared attack, aim and release pose.
 	var guard: float=(1.-gait)*(1.-vault)*(1.-brace)*(1.-fall) if stance else 0.
@@ -410,6 +415,31 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 					turn.x = -.04*gait-.02*absf(step)
 		if fitted_sword:
 			match key:
+				"Thigh_L","Thigh_R":
+					# The fitted thighs and shins are nearly equal in length.
+					# Fold them in opposite directions to keep the ankles planted.
+					turn.z -= side*.055*raise*planted
+					turn.x -= (crouch-.16*flinch)*planted
+				"Knee_L","Knee_R":
+					turn.x += (2.*crouch-.24*flinch)*planted
+				"Foot_L","Foot_R":
+					turn.x -= crouch*planted
+				"Neck":
+					# Keep the target in view as the shoulders lead the cut.
+					turn.y = -.10*raise+.26*slash
+				"Head":
+					turn.y = lerpf(turn.y,-.18*raise,raise)+.32*slash
+				"Arm_L":
+					# Clear the bodice as the elbow folds back. Guard the chest on
+					# a low cut and open the free arm below a high skill strike.
+					turn.x += .14*raise+.79*slash
+					turn.z += .09*raise+(.19 if state=="skill" else .11)*slash
+				"Elbow_L":
+					turn.x -= .21*raise+(.65 if state=="skill" else 1.34)*slash
+					turn.y -= (.32 if state=="skill" else .78)*slash
+				"Hand_L":
+					turn.x += .09*slash
+					turn.y -= .24*slash
 				"Arm_R":
 					# Leave space for the sleeve on the return past the belt.
 					turn.z -= .18*blade_turn

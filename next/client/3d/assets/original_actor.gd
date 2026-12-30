@@ -18,6 +18,8 @@ var off_seal: MeshInstance3D
 var off_hand: MeshInstance3D:
 	get: return off_seal if off_seal and off_seal.visible else off_default
 var hands: MeshInstance3D
+var sword_hand: MeshInstance3D
+var grip_target := -1
 var variants := {}
 var span := 1.0
 var fixed_armour: MeshInstance3D
@@ -63,6 +65,12 @@ func setup(visual: Node3D, role: String) -> bool:
 			main_hand = part
 		elif role=="lastiara" and part.name=="Costume":
 			fixed_armour = part
+		elif role=="lastiara" and part.name in ["Lastiara","SwordHand"]:
+			# Earlier exports either share this morph with the face or lack it.
+			var target: int=part.find_blend_shape_by_name("RelaxGrip")
+			if target>=0:
+				grip_target=target
+				sword_hand=part
 	if role=="lastiara" and main_hand and main_hand.name=="Longsword":
 		motion.fitted_sword=not sword_axis(false).is_zero_approx()
 		if motion.fitted_sword:
@@ -151,24 +159,51 @@ func weapon_variant(family: int) -> Mesh:
 	var grip: Vector3=motion.rest_world[hand].origin
 	var length_scale := span if longbow else 1.18
 	var width_scale := 1. if longbow else 1.62
+	var fitted: bool=motion.fitted_sword and not longbow
 	var shaped := ArrayMesh.new()
 	for i in original.get_surface_count():
 		var arrays := original.surface_get_arrays(i)
 		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		var tangents := PackedFloat32Array()
+		if fitted and arrays[Mesh.ARRAY_TANGENT]!=null:
+			tangents=arrays[Mesh.ARRAY_TANGENT]
 		for j in vertices.size():
 			var offset := vertices[j]-grip
 			var along := offset.dot(axis)
 			if not longbow and along<.105:
 				continue
 			var pivot := 0. if longbow else .105
-			vertices[j]=grip+axis*(pivot+(along-pivot)*length_scale)+(offset-axis*along)*width_scale
+			var radial := offset-axis*along
+			var width := width_scale
+			var slope := 0.
+			if fitted:
+				# Keep the inset stones and crossguard in proportion. Flare
+				# the blade from the end of the guard to the cutting edge.
+				var phase := clampf((along-.18)/.12,0.,1.)
+				width=lerpf(length_scale,width_scale,smoothstep(0.,1.,phase))
+				slope=(width_scale-length_scale)*6.*phase*(1.-phase)/.12
+			vertices[j]=grip+axis*(pivot+(along-pivot)*length_scale)+radial*width
 			if j<normals.size():
 				var n := normals[j]
 				var axial := axis*n.dot(axis)
-				normals[j]=(axial/length_scale+(n-axial)/width_scale).normalized()
+				var across := (n-axial)/width
+				# Normals take the inverse transpose of the taper. Tangents
+				# follow the surface, retaining the original UV handedness.
+				if slope!=0.:
+					axial-=axis*(slope*radial.dot(across))
+				normals[j]=(axial/length_scale+across).normalized()
+			var k := j*4
+			if k+3<tangents.size():
+				var tangent := Vector3(tangents[k],tangents[k+1],tangents[k+2])
+				var rise := tangent.dot(axis)
+				tangent=((tangent-axis*rise)*width+(axis*length_scale+radial*slope)*rise).normalized()
+				for component in 3:
+					tangents[k+component]=tangent[component]
 		arrays[Mesh.ARRAY_VERTEX]=vertices
 		arrays[Mesh.ARRAY_NORMAL]=normals
+		if not tangents.is_empty():
+			arrays[Mesh.ARRAY_TANGENT]=tangents
 		shaped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		shaped.surface_set_material(i,original.surface_get_material(i))
 	if longbow:
@@ -180,6 +215,8 @@ func set_weapon(tpl: int) -> void:
 	if hands:
 		motion.gripping=tpl>0
 		hands.set_blend_shape_value(0,0. if tpl>0 else 1.)
+	if sword_hand:
+		sword_hand.set_blend_shape_value(grip_target,0. if tpl>0 else 1.)
 	if main_hand:
 		main_hand.visible = tpl>0
 		var family := 1023 if tpl==1074040 else tpl/1000
@@ -265,7 +302,7 @@ func _process(delta: float) -> void:
 	if not landing or not landing.pose(self,delta,vault,brace):
 		motion.pose(skeleton,vault,brace)
 	if footing:
-		footing.apply(skeleton,motion,maxf(vault,brace),landing.amount)
+		footing.apply(skeleton,motion,maxf(vault,brace),landing)
 	armour.update(motion)
 	draw_string()
 	if motion.release_now:

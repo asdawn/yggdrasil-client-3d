@@ -114,7 +114,7 @@ func make_field(key: String) -> Node3D:
 
 const LOOKS = {
 	"archer":["archer_gothic_field","archer_comic_field"],
-	"lastiara":["lastiara_festival_field"]
+	"lastiara":["lastiara_festival_field","lastiara_field"]
 }
 
 func original(file: String,key: String) -> Node3D:
@@ -185,6 +185,11 @@ func make(key: String, data: Array = []) -> Node3D:
 		visual = field_scene(SCENERY[key])
 	if visual == null and spec.has("glb"):
 		visual = original(spec.glb,key)
+		if key=="lastiara" and (not visual or not visual.has_method("set_weapon") or not visual.sword_hand or not visual.landing):
+			if visual:
+				visual.free()
+			push_warning("R99 rig unavailable, using the classic Lastiara model")
+			visual = original("res://../../art/3d/lastiara_field.glb",key)
 	if visual == null:
 		visual = Node3D.new()
 		if spec.has("prop"):

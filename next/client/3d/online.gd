@@ -552,8 +552,9 @@ func _process(delta: float) -> void:
 			var worn: Array = row.get("outfit",[])
 			if worn.size()==6 and remote.get_meta("outfit",[])!=worn:
 				var model = remote.get_child(0)
-				if row.job!=90 and model.has_method("dress"):
+				if model.has_method("set_weapon"):
 					model.set_weapon(worn[0])
+				if row.job!=90 and model.has_method("dress"):
 					for slot in range(3,8):
 						model.dress(slot,view.wardrobe.style_for(worn[slot-2]))
 				remote.set_meta("outfit",worn)

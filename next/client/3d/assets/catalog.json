@@ -9,7 +9,7 @@
   "wolf": {"name":"野狼","prop":"wolf","color":"485666"},
   "rat": {"name":"田鼠","prop":"rat","color":"926556","scale":0.72},
   "bull": {"name":"岩角牛","prop":"bull","color":"624537","scale":1.25},
-  "lastiara": {"name":"拉丝媞雅拉","glb":"res://../../art/3d/lastiara_field.glb"},
+  "lastiara": {"name":"拉丝媞雅拉","glb":"res://../../art/3d/lastiara_r99_field.glb"},
   "io": {"name":"伊娥","prop":"letter","color":"be4054"},
   "guard": {"name":"提蒙","prop":"shield","color":"5c4244"},
   "miller": {"name":"克莱娅","prop":"hat","color":"43837c"},

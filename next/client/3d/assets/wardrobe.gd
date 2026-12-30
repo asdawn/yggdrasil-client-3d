@@ -37,7 +37,7 @@ signal changed
 var preset := Button.new()
 var use_look := Button.new()
 var look := 0
-const LOOK_NAMES = {"archer":["奇幻写实","哥特","动漫"],"lastiara":["场景版","礼装"]}
+const LOOK_NAMES = {"archer":["奇幻写实","哥特","动漫"],"lastiara":["星辉 R99","礼装","原版"]}
 
 static func style_for(tpl: int) -> int:
 	if tpl==1073022:
@@ -400,18 +400,19 @@ func apply_live() -> void:
 # Only committed inventory data belongs on the player and equipment page.
 # The fitting room keeps its own pending choices in model, styles and look.
 func apply_snapshot(avatar) -> void:
+	if not is_instance_valid(avatar):
+		return
+	if avatar.has_method("set_weapon") and main>=0:
+		avatar.set_weapon(main)
 	light_weapon(avatar,gear_rows.get(1,{}))
 	if shell and shell.live_job==90:
+		# Keep the fitted costume and the server's fixed equipment slots.
 		light_local(avatar,armour_levels())
-		return
-	if not is_instance_valid(avatar):
 		return
 	if avatar.has_method("dress"):
 		for slot in labels:
 			avatar.dress(slot,style_for(equipped.get(slot,0)))
 		light_local(avatar,armour_levels())
-	if avatar.has_method("set_weapon") and main>=0:
-		avatar.set_weapon(main)
 	if avatar.has_method("set_offhand") and main>=0:
 		avatar.set_offhand(gear_rows.get(2,{}).get("tpl",0))
 

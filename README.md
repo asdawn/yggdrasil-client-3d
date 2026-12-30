@@ -2,6 +2,12 @@
 
 [主仓库与开发索引](https://github.com/asdawn/yggdrasil-next/blob/master/REPOSITORIES.md) · [操作与存档](next/client/3d/README.md) · [Windows 版说明](next/doc/Windows_Beta.md)
 
+## 0.1.0-beta.1-r99
+
+设置 `GODOT_BIN` 指向 Godot 4.4.1 控制台程序后，运行 `python -B next/tools/verify_lastiara.py`。该检查从正式资源清单创建两个角色，逐帧检查握剑、攻击事件、倒地、起身和脚底接地，并检查两人之间的装备效果是否相互影响。
+
+拉丝媞雅拉默认使用星辉 R99，保留礼装与原版。兼容 v0.1.0-beta.1 服务端。Windows 包内含三种外观。可从客户端仓库根目录执行 `python -B next/tools/play_3d.py --verify --job 90` 和 `python -B next/tools/play_3d.py --verify --job 90 --satchel`，在临时世界验证英灵、武器和装备栏。
+
 ## 0.1.0-beta.1
 
 本轮 [客户端](https://github.com/asdawn/yggdrasil-client-3d/tree/v0.1.0-beta.1) 和 [服务端](https://github.com/asdawn/yggdrasil-next/tree/v0.1.0-beta.1) 使用相同标签。联机时进入主城，按 Esc 查找系统菜单。草原农田第三只乳狼现在位于 (28,36)。

@@ -2,6 +2,7 @@ extends RefCounted
 ## Fit a few rigid sole contacts once per fitted dress. Walking, recoil and
 ## breathing then use the same support measurement without reading the mesh.
 var soles := {}
+var toe_support := {}
 
 func bind(body: MeshInstance3D, rig) -> bool:
 	if not body.mesh or not body.skin or body.mesh.get_surface_count()!=1:
@@ -31,28 +32,34 @@ func bind(body: MeshInstance3D, rig) -> bool:
 		# Probe heel and toe at both edges, covering the planted foot's
 		# range of pitch and roll. Keep the extremal vertices in bone space.
 		var marks := PackedVector3Array()
+		var tips := PackedVector3Array()
 		for bank in [-.12,.12]:
-			for tilt in [-.21,-.07,0.,.09,.23]:
+			for tilt in [-.21,-.07,0.,.09,.23,-6.]:
 				var up := Vector3(bank,1.,tilt)
 				var best := sole[0]
 				for point in sole:
 					if up.dot(point)<up.dot(best):
 						best = point
-				if not marks.has(best):
+				# Only the push from prone uses the very front of the toe.
+				if tilt < -1.:
+					tips.append(best)
+				elif not marks.has(best):
 					marks.append(best)
 		soles[bone] = marks
+		toe_support[bone] = marks + tips
 	return true
 
-func apply(sk: Skeleton3D, rig, traversal: float, fall: float) -> void:
+func apply(sk: Skeleton3D, rig, traversal: float, landing) -> void:
 	# Airborne poses, deep landings and the GLB's own fall bear weight
 	# elsewhere. Ease out of sole support while transferring to them.
-	var weight := (1.-smoothstep(0.,.20,traversal))*(1.-smoothstep(.24,.36,fall))
+	var weight := (1.-smoothstep(0.,.20,traversal))*(1.-smoothstep(.24,.36,landing.amount))
 	if weight<=0.:
 		return
 	var floor_y := INF
-	for bone in soles:
+	var contacts := toe_support if landing.rise>0. and landing.amount>0. else soles
+	for bone in contacts:
 		var foot: Transform3D = rig.globals[bone]
-		for point in soles[bone]:
+		for point in contacts[bone]:
 			floor_y = minf(floor_y,(foot*point).y)
 	var offset := (.0005-floor_y)*weight
 	# Keep the global hand and armour sockets aligned with the visible skin.
