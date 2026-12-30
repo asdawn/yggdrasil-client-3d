@@ -2,6 +2,12 @@
 
 [主仓库与开发索引](https://github.com/asdawn/yggdrasil-next/blob/master/REPOSITORIES.md) · [操作与存档](next/client/3d/README.md) · [Windows 版说明](next/doc/Windows_Beta.md)
 
+## 0.1.0-beta.1
+
+本轮 [客户端](https://github.com/asdawn/yggdrasil-client-3d/tree/v0.1.0-beta.1) 和 [服务端](https://github.com/asdawn/yggdrasil-next/tree/v0.1.0-beta.1) 使用相同标签。联机时进入主城，按 Esc 查找系统菜单。草原农田第三只乳狼现在位于 (28,36)。
+
+Windows x64 可将环境变量 GODOT_WINDOWS_BIN 指向 Godot 4.4.1 的 Windows 图形版可执行文件，然后运行 python -B next/tools/package_windows.py。脚本从压缩包解压后检查角色、入口、鼠标操作、组队、副本和仓库。默认逐项执行。
+
 ## 美术协作
 
 [美术仓库](https://github.com/asdawn/yggdrasil-art) 收录原画、模型与制作资料。日常运行与打包仍使用本仓库的资源，克隆本仓库即可离线预览。新增母版先在美术仓库维护，选定游戏版后再按相同路径同步到本仓库。

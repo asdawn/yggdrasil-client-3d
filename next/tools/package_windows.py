@@ -13,7 +13,7 @@ from pc3d_project import stage_project, stage_models, verify_asset, CORE
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT.parent / "builds"
-GODOT = OUT / "toolchain/godot/Godot_v4.4.1-stable_win64.exe"
+GODOT = Path(os.environ.get("GODOT_WINDOWS_BIN", OUT / "toolchain/godot/Godot_v4.4.1-stable_win64.exe"))
 NAME = "Reliquia-PC-3D-Beta-Windows-x64"
 CMD = "./cmd/pc-launcher"
 
