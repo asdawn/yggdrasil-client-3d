@@ -590,6 +590,8 @@ func _process(delta: float) -> void:
 			place("m"+str(m.eid),key,Vector2i(m.x,m.y),0,"",delta,seen)
 			var foe = actors.get("m"+str(m.eid))
 			if foe:
+				if c.map_key=="tower" and c.open_delphi and not floor_number:
+					preload("res://assets/delphi.gd").dress(foe,str(m.name).trim_prefix("愤怒的"))
 				foe.set_meta("zone",m.zone)
 				barriers.contact(foe.get_child(0),m.get("hits",0))
 				var duration: int=effects.warning(foe,m,c,view.player.global_position)

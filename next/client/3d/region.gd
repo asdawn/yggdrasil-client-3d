@@ -126,6 +126,8 @@ static func build(game,c) -> void:
 		else:
 			base.add_child(game.view.library.make(part,[part,1,1]))
 	preload("res://assets/banks.gd").new().build(field,c,ground,garden)
+	if c.map_key=="tower" and c.open_delphi and not c.tower_floor:
+		preload("res://assets/delphi.gd").build_field(field,garden)
 	game.barriers.build(c,garden)
 	garden.finish(c)
 	garden.shade(mat)
