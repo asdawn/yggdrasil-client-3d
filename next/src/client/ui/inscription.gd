@@ -5,7 +5,7 @@ const Comfort = preload("res://ui/comfort.gd")
 const FEATHER_CLOAK := 1063080
 const Offhand = preload("res://ui/offhand.gd")
 const NAMES := ["","素胚","精制","魔法","稀有","卓越","套装","传说"]
-const COLORS := ["#9aaab0","#e5e7e1","#80e38e","#80bfff","#ffda6e","#54eed5","#54eed5","#ffa352"]
+const COLORS := ["#9aaab0","#e5e7e1","#80e38e","#80bfff","#ffda6e","#54eed5","#ce9bff","#ffa352"]
 const RUNES := ["风痕","空鸣","岩脊","回响","潮息","凝霜"]
 const EFFECTS := ["急速 +1%（技能冷却向下取整）","幸运 +80，命中转会心 +1%","护甲 +3，受击减伤 12% 持续 3 秒","生命 +20，击杀回复生命 1%","法力 +12，击杀回蓝 0.25%","抗性 +1%，第一技能 +1 级"]
 const PAIRS := ["冷却再缩短 8%","击杀回血翻倍","施法省蓝 10%"]
@@ -31,6 +31,18 @@ static func stat(item: Dictionary,slot: int) -> int:
 	var p := clampi(item.get("plus",0),0,15)
 	var d := maxi(0,p-9)
 	var boost := maxi(0,g-1)*(1+level/40)+3*p+d*(d+1)/2
+	var blessed:=int(item.get("blessing",0))
+	if blessed>0:
+		var old:=maxi(1,level/3)
+		var now:=maxi(1,blessed/3)
+		if slot==1:
+			old=0 if tpl==1090001 else 3*(level-(1 if item.get("bound",0) and g==0 and tpl!=1074040 else 0))
+			now=blessed*3
+		elif slot==11:
+			old=maxi(1,level/6)
+			now=maxi(1,blessed/6)
+		boost=maxi(boost,now-old+2*(1+blessed/40)+3*p+d*(d+1)/2)
+	boost+=int(item.get("addition",0))
 	if slot==1 and tpl==1090001:
 		return boost
 	# The first batches of the named bow have grade 0 but are field loot.

@@ -53,6 +53,10 @@ static func kind(tpl: int, data: Dictionary) -> int:
 static var portraits := {}
 
 static func portrait(tpl: int) -> AtlasTexture:
+	if tpl==2100030:
+		if not portraits.has(tpl):
+			portraits[tpl]=preload("res://ui/return_scroll.gd").parchment()
+		return portraits[tpl]
 	var key := Catalogue.key(tpl)
 	if not key:
 		return null

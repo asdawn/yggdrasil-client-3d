@@ -20,8 +20,8 @@ var choices:=Control.new()
 var quick := {
 	"生命药":Rect2(328,649,50,50),"法力药":Rect2(384,649,50,50),
 	"快捷三":Rect2(440,649,50,50),"快捷四":Rect2(496,649,50,50),
-	"交互":Rect2(648,649,50,50),"角色":Rect2(716,649,50,50),
-	"背包":Rect2(774,649,50,50),"任务":Rect2(832,649,50,50),"系统":Rect2(900,649,50,50)
+	"交互":Rect2(648,649,50,50),"任务":Rect2(716,649,50,50),
+	"角色":Rect2(774,649,50,50),"背包":Rect2(832,649,50,50),"系统":Rect2(900,649,50,50)
 }
 const SHORT_NAMES={"交互":"交互 E","角色":"人物 C","背包":"物品 V","任务":"任务 Z","系统":"Esc"}
 var controls := {}
@@ -130,11 +130,20 @@ func setup(host) -> void:
 	add_child(strip)
 	strip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	strip.gui_input.connect(open_skills)
-	strip.tooltip_text="点击选择右键技能    ·    Alt + 1 至 6 切换"
+	strip.tooltip_text="左键选技能    ·    右键设连击    ·    Alt + 1 至 6 切回单招"
 	choices.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	choices.gui_input.connect(choose)
 	choices.hide()
 	add_child(choices)
+	var sequence:=Button.new()
+	sequence.text="连击设置"
+	sequence.position=Vector2(0,-47)
+	sequence.size=Vector2(104,36)
+	choices.add_child(sequence)
+	sequence.pressed.connect(func():
+		collapse()
+		ui.combo_menu()
+	)
 	add_child(roster)
 	roster.position = Vector2(22,17)
 	roster.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -177,7 +186,7 @@ func potion_tip(tile: Control,kind: int) -> void:
 func activate(event: InputEvent,title: String) -> void:
 	if not event is InputEventMouseButton or not event.pressed:
 		return
-	if blocked and (title not in ["角色","背包","任务"] or not ui.sheets_only()):
+	if blocked and (title not in ["任务","角色","背包"] or not ui.sheets_only()):
 		return
 	var i:=Belt.KEYS.find(title)
 	if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -209,7 +218,10 @@ func open_skills(event:InputEvent) -> void:
 		strip.accept_event()
 		var show_all:=not choices.visible
 		collapse()
-		choices.visible=show_all
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			ui.combo_menu()
+		else:
+			choices.visible=show_all
 
 func shortcut(key:InputEventKey) -> bool:
 	if not key.pressed or key.ctrl_pressed or key.meta_pressed or key.shift_pressed:
@@ -330,11 +342,11 @@ func tick() -> void:
 	controls["角色"].tooltip_text="人物属性    ·    C"
 	if blocked:
 		choices.hide()
-	strip.visible = not blocked
-	rail.visible = not blocked
+	strip.visible = true
+	rail.visible = true
 	rail.tooltip_text = "已满级" if s.live_level>=200 else "经验 %d / %d"%[s.live_xp,s.next_xp]
 	var focus: bool=s.live_job==3 and f.focus_enabled and s.hp>0
-	meter.visible = not blocked and (focus or METERS.has(s.live_job) or f.barrier>0)
+	meter.visible = (focus or METERS.has(s.live_job) or f.barrier>0)
 	if meter.visible:
 		var width := (248 if focus else (144 if METERS.has(s.live_job) else 0))+(112 if f.barrier>0 else 0)
 		meter.tooltip_text="贯心箭   专注 %d / 3\n站定每秒积 1 格，安全区不蓄力。\n移动每半秒减 1 格，放箭时消耗全部专注。"%f.charge if focus else ""
@@ -349,10 +361,7 @@ func tick() -> void:
 		meter.position = Vector2(strip_center-width*.5,587)
 		meter.size = Vector2(width,30)
 	for node in shields+controls.values():
-		node.visible = not blocked
-	if blocked and ui.sheets_only():
-		for page in ["角色","背包","任务"]:
-			controls[page].visible=true
+		node.visible = true
 	update_party()
 	if s.live_job!=last_job:
 		last_job = s.live_job
@@ -373,13 +382,13 @@ func tick() -> void:
 	queue_redraw()
 
 func captures(point: Vector2) -> bool:
-	if choices.visible and choices.get_rect().has_point(point):
+	if choices.visible and (choices.get_rect().has_point(point) or choices.get_child(0).get_global_rect().has_point(point)):
 		return true
 	if belt.pick.visible and belt.pick.get_rect().has_point(point):
 		return true
 	if picker.visible and picker.get_rect().has_point(point):
 		return true
-	if not blocked and (point.y>=640 or (point.y>=578 and (point.x<151 or point.x>1129))):
+	if (point.y>=640 or (point.y>=578 and (point.x<151 or point.x>1129))):
 		return true
 	if not blocked:
 		if meter.visible and meter.get_rect().has_point(point):
@@ -725,33 +734,11 @@ func fitted_label(point: Vector2,value: String,px: int,tint: Color,width: int) -
 		px -= 1
 	text(point,value,px,tint,width,HORIZONTAL_ALIGNMENT_CENTER)
 
-func compact_vital(x: int,kind: int,value: int,cap: int) -> void:
-	var life: bool = kind==s.Hud.Relic.Heraldry.LIFE
-	frame(Rect2(x,662,106,43),border)
-	draw_rect(Rect2(x+4,666,98.0*clampi(value,0,maxi(0,cap))/maxi(1,cap),35),Color("9c2428") if life else Color("22589b"))
-	s.Hud.Relic.Heraldry.crest(self,last_job,kind,Vector2(x+36,674),26)
-	text(Vector2(x+51,679),"生命" if life else "法力",12,PALE,47)
-	fitted_label(Vector2(x+4,697),"%d / %d"%[value,cap],14,Color.WHITE,98)
-
 func _draw() -> void:
 	hovered_slot = 0
 	if not f or not ui.game.active or s.live_job!=last_job:
 		return
 	var relic = s.Hud.Relic
-	if blocked:
-		if ui.sheets_only():
-			for title in ["角色","背包","任务"]:
-				s.Hud.Relic.Heraldry.socket(self,last_job,quick[title].grow(2))
-				panel_icon(title,quick[title].position)
-		if ui.mode in ["任务","目的地"] and ui.box.visible:
-			tower_warning()
-		if not ui.system_menu.visible:
-			compact_vital(12,relic.Heraldry.LIFE,s.hp,s.max_hp)
-			compact_vital(1162,relic.Heraldry.MANA,s.mp,s.max_mp)
-		if not ui.chart.expanded and not ui.system_menu.visible:
-			relic.plate(self,Rect2(20,16,366,60),24,last_job)
-			text(Vector2(39,53),"Lv.%d   %s      AQUA %d"%[s.live_level,role_title(),s.coins],16,PALE,322)
-		return
 	party_card()
 	var ward_ms: int = f.ward_end-Time.get_ticks_msec()
 	if ward_ms>0:
@@ -785,7 +772,8 @@ func _draw() -> void:
 	text(Vector2(156,691),detail,13,PALE,164)
 	shortcuts(not alert.is_empty())
 	if slots.has(f.bound):
-		skill(f.bound,strip.get_rect())
+		var primary:int=f.pattern[0] if f.armed else f.bound
+		skill(f.active_slot() if f.cast_seq else primary,strip.get_rect())
 		draw_colored_polygon(PackedVector2Array([Vector2(590,641),Vector2(597,636),Vector2(604,641)]),border)
 	if choices.visible:
 		relic.plate(self,choices.get_rect().grow(10),10,last_job)
@@ -794,7 +782,7 @@ func _draw() -> void:
 			box.position+=choices.position
 			skill(no,box)
 			text(box.position+Vector2(3,14),str(no),12,GOLD,16)
-	fitted_label(Vector2(960,669),"左键普攻   右键"+f.skill_name(last_job),14,PALE,168)
+	fitted_label(Vector2(960,669),"左键普攻   右键"+("连击×%d"%f.pattern.size() if f.armed else f.skill_name(last_job)),14,PALE,168)
 	fitted_label(Vector2(960,690),"AQUA %d   ·   Esc 菜单"%s.coins,13,border,168)
 
 func role_title() -> String:

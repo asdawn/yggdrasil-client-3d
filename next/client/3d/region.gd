@@ -183,7 +183,7 @@ static func exits(game,c) -> void:
 		circle.material_override = light
 		gate.add_child(circle)
 		label(gate,c.portals[at],game.view.hud.get_theme_font("font"),2.75,glow)
-	if c.map_key=="tower":
+	if c.map_key=="tower" and not c.open_delphi:
 		var seal := Node3D.new()
 		game.exits.add_child(seal)
 		seal.position = ground.world(Grid.center(c.tower_goal()))

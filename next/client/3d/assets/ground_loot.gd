@@ -21,10 +21,16 @@ static var cache:={}
 static var finish: ShaderMaterial
 
 static func shape(tpl: int) -> String:
+	if Gems.stone(tpl):
+		return ["ruby","sapphire","emerald","amber","diamond"][(tpl-2010000)/10]
+	if tpl==Gems.ADD:
+		return "amethyst"
 	if Gems.is_gem(tpl):
 		return {Gems.LIFE:"ruby",Gems.SOUL:"sapphire",Gems.HARMONY:"amber"}[tpl]
 	if Elven.index(tpl)>=0:
 		return "charm" if Elven.charm(tpl) else "rune"
+	if tpl==2100030:
+		return "scroll"
 	if tpl==2000051:
 		return "page"
 	if tpl==2000052:
@@ -120,8 +126,8 @@ static func forge(m,type: String) -> Vector2:
 				var tip:=U*.322+X*.082*i
 				m.limb(X*.047*i,tip,.011,.014,RIM)
 				m.limb(tip-U*.091,tip,.026,.021,JADE)
-		"ruby","sapphire","amber":
-			var gem: Color={"ruby":RED,"sapphire":BLUE,"amber":GOLD}[type]
+		"ruby","sapphire","amber","emerald","diamond","amethyst":
+			var gem: Color={"ruby":RED,"sapphire":BLUE,"amber":GOLD,"emerald":JADE,"diamond":LIGHT,"amethyst":Color("cb4ebf")}[type]
 			tilt=-.24
 			roll=.0
 			var n:=6 if type=="ruby" else 5 if type=="sapphire" else 8
@@ -146,6 +152,21 @@ static func forge(m,type: String) -> Vector2:
 				m.limb(Z*.107,Z*.143,.060,.035,RED)
 			elif type=="charm":
 				m.limb(-X*.155+Z*.107,X*.155+Z*.107,.018,.018,RIM)
+		"scroll":
+			var paper:Color=m.tint("f4d49c")
+			m.block(Vector3.ZERO,Vector3(.322,.367,.024),paper)
+			for sign_:float in [-1.,1.]:
+				var side:=U*.178*sign_
+				m.limb(side-X*.188,side+X*.188,.046,.046,paper,18)
+				for tip:float in [-1.,1.]:
+					m.limb(side+X*.171*tip,side+X*.198*tip,.049,.031,GOLD,12)
+					m.limb(side+X*.198*tip,side+X*.217*tip,.03,.012,JADE,8)
+			for i in 5:
+				m.block(Vector3(0,.104-.028*i,.014),Vector3(.245-.016*(i%3),.006,.004),LEATHER)
+			for sign_:float in [-1.,1.]:
+				m.block(Vector3(0,-.066,.018*sign_),Vector3(.331,.04,.01),RED)
+			m.limb(Vector3(0,-.062,.024),Vector3(0,-.062,.055),.061,.054,RED,14)
+			m.limb(Vector3(0,-.062,.056),Vector3(0,-.062,.061),.036,.029,GOLD,4)
 		"book","page":
 			var page:=type=="page"
 			m.block(Vector3.ZERO,Vector3(.334,.428,.081),RIM)

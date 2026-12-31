@@ -11,6 +11,7 @@ const CONTACT_SIGNS := {4:"商店",5:"修理",6:"任务"}
 const Itinerary = preload("res://itinerary.gd")
 var hud := preload("res://field_hud.gd").new()
 var chart := preload("res://field_chart.gd").new()
+var atlas:=preload("res://world_map.gd").new()
 var system_menu
 var supply := [0,0,0]
 var bag_usage := "0/48"
@@ -52,13 +53,16 @@ func setup(host,layer: CanvasLayer) -> void:
 	chart.setup(self)
 	loot.art = s.Satchel.Loot
 	system_menu = s.Hud.SystemPanel.new()
-	system_menu.setup(root,["任务","目的地","交互","背包","人物装备","角色","技能","队伍","声音","天气","拾取设置","小地图","大字显示","减少动态","强化预警","返回选角","继续游戏"],menu)
+	system_menu.setup(root,["任务","目的地","交互","背包","人物装备","角色","技能","队伍","声音","天气","拾取设置","小地图","大字显示","减少动态","强化预警","世界地图","返回选角","继续游戏"],menu)
 	buttons = system_menu.buttons
+	root.add_child(atlas)
+	atlas.hide()
 	buttons["小地图"].tooltip_text = "切换常驻缩略图。按 Tab 随时打开或关闭区域地图。"
 	buttons["任务"].tooltip_text = "J · 查看任务清单"
 	buttons["强化预警"].tooltip_text = "F8 · 用高对比边线和交叉纹标识危险格"
 	s.Hud.style(game.view.wardrobe.toggle)
 	s.equipment_ready.connect(refresh_supplies)
+	s.scroll_requested.connect(choose_town)
 	root.add_child(box)
 	box.position = Vector2(22,105)
 	box.custom_minimum_size.x = 350
@@ -151,6 +155,7 @@ func clear() -> void:
 func close() -> void:
 	hud.collapse()
 	system_menu.hide()
+	atlas.hide()
 	chart.resize_map(false)
 	pending = -1
 	mode = ""
@@ -162,7 +167,7 @@ func close() -> void:
 	box.hide()
 
 func modal() -> bool:
-	return system_menu.visible or chart.expanded or box.visible or not s.focus_stack.is_empty()
+	return atlas.visible or system_menu.visible or chart.expanded or box.visible or not s.focus_stack.is_empty()
 
 func open_system() -> void:
 	if modal() or game.view.wardrobe.panel.visible:
@@ -177,6 +182,34 @@ func open_system() -> void:
 	buttons["强化预警"].text="强化预警   "+("开" if game.Comfort.contrast else "关")
 	buttons["小地图"].text="小地图   "+("开" if game.Comfort.minimap else "关")
 	system_menu.reveal(s.live_job)
+
+func choose_town(item:Dictionary) -> void:
+	close()
+	game.view.wardrobe.close()
+	s.field_mouse.cancel()
+	begin("回城卷轴","回城卷轴    ·    选择地图")
+	line("选择后消耗一张，关闭可取消。",Color("c3c9c1"))
+	for id in [1,2,3] if s.field_options&2 else [0]:
+		var title:String=c.TITLE[s.rescue.TOWNS[id]] if id else "返回当地主城"
+		var action:=return_to_town.bind(item,id,s.live_cid,s.live_scene)
+		var art:Texture2D=preload("res://ui/return_scroll.gd").city(id) if id else loot.art.portrait(2100030)
+		illustrated_option(title,action,art)
+		var tile:Button=options[title]
+		tile.add_theme_constant_override("icon_max_width",94)
+		tile.add_theme_constant_override("h_separation",18)
+		tile.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		tile.add_theme_font_size_override("font_size",18)
+		tile.add_theme_color_override("font_color",[s.Hud.GOLD,Color("ffdc94"),Color("9eedbe"),Color("bec9ff")][id])
+		tile.custom_minimum_size.y=67
+		tile.tooltip_text=title+"   ·   主城安全区  (48, 28)"
+	finish()
+
+func return_to_town(item:Dictionary,id:int,cid:int,scene:int) -> void:
+	if mode!="回城卷轴":
+		return
+	close()
+	if s.live_cid==cid and s.live_scene==scene:
+		s._use_scroll(item,id)
 
 func toggle_map() -> void:
 	if chart.expanded:
@@ -232,7 +265,7 @@ func begin(name: String,title: String) -> void:
 	var symbol := name
 	if name=="talk":
 		symbol = CONTACT_SIGNS.get(c.bell.choice,"交互")
-	sign_.texture = s.Hud.Bronze.icon(symbol)
+	sign_.texture = loot.art.portrait(2100030) if name=="回城卷轴" else s.Hud.Bronze.icon(symbol)
 	sign_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sign_.custom_minimum_size = Vector2(24,24)
 	sign_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -261,6 +294,44 @@ func choose_weather(kind: int) -> void:
 	close()
 	if game.Comfort.reduced:
 		s.field_mouse.notice("减少动态已开启，按 F9 恢复粒子和倒影")
+
+var draft:Array[int]=[]
+
+func combo_menu(change:=0) -> void:
+	var f=s.field_mouse
+	f.cancel()
+	if change==0:
+		close()
+		draft.assign(f.pattern)
+	elif change==-1:
+		draft.pop_back()
+	elif change==-2:
+		draft.clear()
+	elif draft.size()<f.CHAIN_LIMIT and f.usable(s.live_job,change):
+		draft.append(change)
+	begin("连击","技能连击    ·    %d / %d"%[draft.size(),f.CHAIN_LIMIT])
+	var names:=PackedStringArray()
+	var mana:=0
+	for no in draft:
+		names.append(f.SKILLS[s.live_job][no-1][0])
+		mana+=f.skill_cost[no-1]
+	line(" → ".join(names) if draft else "按顺序点击下方技能，可重复添加。",Color("ffda91"))
+	line("共需 %d 法力。右键点敌人施放一轮，移动、换目标或 Esc 可中止。"%mana)
+	option("保存并启用连击",save_combo.bind(true),not draft.is_empty())
+	option("保存并使用单招",save_combo.bind(false))
+	for no in range(1,1+f.SKILLS[s.live_job].size()):
+		if f.usable(s.live_job,no):
+			option("＋  %s    ·    法力 %d"%[f.SKILLS[s.live_job][no-1][0],f.skill_cost[no-1]],combo_menu.bind(no),draft.size()<f.CHAIN_LIMIT)
+	option("撤销最后一招",combo_menu.bind(-1),not draft.is_empty())
+	option("清空序列",combo_menu.bind(-2),not draft.is_empty())
+	finish()
+
+func save_combo(enable_chain:bool) -> void:
+	var f=s.field_mouse
+	f.pattern.assign(draft)
+	f.save_pattern(enable_chain)
+	close()
+	f.notice("右键连击    ·    %d 招"%draft.size() if f.armed else "右键单招    ·    "+f.skill_name(s.live_job))
 
 func pickup_menu(change := -1) -> void:
 	if change>=0:
@@ -327,6 +398,13 @@ func messages() -> void:
 	finish()
 
 func menu(title: String) -> void:
+	if title=="世界地图":
+		close()
+		atlas.current=c.map_key
+		atlas.move_to_front()
+		atlas.show()
+		atlas.queue_redraw()
+		return
 	if title=="小地图":
 		game.Comfort.minimap=not game.Comfort.minimap
 		game.Comfort.save()
@@ -599,7 +677,10 @@ func tasks() -> void:
 	starter_option()
 	if maze_options():
 		return
-	if c.map_key=="tower":
+	if c.map_key=="tower" and c.open_delphi:
+		line("德尔斐高塔    ·    Lv.85–120",s.Hud.GOLD)
+		line("西侧断桥到东侧熔炉可自由狩猎。精英掉落谐音碎片，塔心魔像掉落卫队图样。")
+	elif c.map_key=="tower":
 		line("德尔斐高塔    "+("第 %d 层"%c.tower_floor if c.tower_floor else "营地"),s.Hud.GOLD)
 		sign_option(c.tower_label(),tower_go,"高塔")
 		if c.tower_floor:
@@ -654,7 +735,15 @@ func destinations() -> void:
 	begin("目的地",c.title()+"    ·    自动寻路")
 	if maze_options():
 		return
-	if c.map_key=="tower":
+	if s.field_options&8 and c.map_key in c.chart.CITIES:
+		if s.field_options&64 and s.sized_bag:
+			option(game.coach.TITLES[c.map_key],game.coach.visit_service.bind(self))
+		option("驿站马车   ·   选图出发",game.coach.visit.bind(self))
+	if c.map_key=="tower" and c.open_delphi:
+		option("断桥   ·   Lv.87",travel.bind(Vector2i(20,27)))
+		option("石卫遗迹   ·   Lv.102",travel.bind(Vector2i(49,46)))
+		option("塔心魔像   ·   Lv.116",travel.bind(Vector2i(75,43)))
+	elif c.map_key=="tower":
 		option(c.tower_label(),tower_go)
 		if c.tower_floor:
 			line("按顺序激活机关并清除敌人。第 3、6、9 层出口记录进度。")
@@ -806,7 +895,13 @@ func interact() -> void:
 		return
 	if s.rescue.interact(self) or s.treasure.interact(self):
 		return
-	if c.tower_floor or (c.map_key=="tower" and s._cheb(c.here,c.tower_goal())<=2):
+	if game.coach.near_service(s):
+		game.coach.visit_service(self)
+		return
+	if game.coach.near(s):
+		game.coach.visit(self)
+		return
+	if c.tower_floor or (c.map_key=="tower" and not c.open_delphi and s._cheb(c.here,c.tower_goal())<=2):
 		tower_go()
 		return
 	if c.journal.near(c,c.journal.zone(c)):
@@ -905,7 +1000,7 @@ func speak(i: int) -> void:
 	if i==5 and c.map_key=="royalia" and s.guard_enabled and s.live_job!=90:
 		sign_option("卫队锻造",menu.bind("卫队锻造"),"卫队锻造")
 	if i==5 and c.map_key=="royalia" and s.harmony_enabled:
-		sign_option("谐音石合成",menu.bind("谐音石合成"),"谐音石合成")
+		sign_option("创造宝石合成",menu.bind("创造宝石合成"),"创造宝石合成")
 	if i==5 and c.map_key=="royalia" and s.guard_exchange_enabled:
 		sign_option("图样换碎片",menu.bind("图样换碎片"),"图样换碎片")
 	if i==5 and c.map_key=="royalia" and s.pattern_enabled:
@@ -988,13 +1083,14 @@ func submit(action: int) -> void:
 			options[title].disabled = true
 
 func tick() -> void:
+	s.rescue.tick(self)
 	if tower_pending:
 		if c.map_key!="tower" or Time.get_ticks_msec()>tower_until or s.hp<=0:
 			tower_pending = 0
 		elif c.here==c.tower_goal():
 			s._server_interact(tower_pending)
 			tower_pending = 0
-	var side_open: bool = system_menu.visible or box.visible or not s.focus_stack.is_empty() or game.view.wardrobe.panel.visible
+	var side_open: bool = atlas.visible or system_menu.visible or box.visible or not s.focus_stack.is_empty() or game.view.wardrobe.panel.visible
 	game.view.wardrobe.toggle.visible = game.view.wardrobe.panel.visible
 	chart.visible = not side_open and (chart.expanded or game.Comfort.minimap)
 	if chart.visible:
@@ -1050,7 +1146,7 @@ func pick(point: Vector2) -> bool:
 		if game.view.hit_object(point,ground.world(Vector2(cell)+Vector2(.5,.5)),2.5,.88):
 			portal(cell)
 			return true
-	if c.map_key=="tower":
+	if c.map_key=="tower" and not c.open_delphi:
 		if game.view.hit_object(point,ground.world(Vector2(c.tower_goal())+Vector2(.5,.5)),2.2,.68):
 			tower_go()
 			return true

@@ -52,8 +52,23 @@ func run(check) -> void:
 				game.go(q.approach())
 			next_try = now+800
 		await game.get_tree().process_frame
-	await check.wait_for(func():return q.stage==q.HOME and not game.rescue_site.visible and check.stock(2000051)>charts,"清场获赠藏宝图")
-	game.go(Vector2i(3,32))
-	await check.wait_for(func():return game.map_name==check.town and game.rescue_site.visible and not game.rescue_site.wagon.visible and (not game.rescue_site.portal or not game.rescue_site.portal.visible),"被救者传送回城")
+	await check.wait_for(func():return q.stage==q.WAITING and q.entitled(city) and game.rescue_site.visible and not game.rescue_site.wagon.visible,"获救者原地等候")
+	assert(q.site==saved and check.stock(2000051)==charts)
+	await check.shot("rescue-wait")
 	await check.relog()
-	await check.wait_for(func():return q.stage==q.HOME and check.stock(2000051)>charts,"重登保留赠图和回城结果")
+	await check.wait_for(func():return q.stage==q.WAITING and q.entitled(city) and game.rescue_site.visible,"重登仍可交谈")
+	var before:int=s.cells.filter(func(h):return h.box==1 and h.grade==4 and h.plus==3).size()
+	await check.wait_for(func():return game.view.player.position.distance_to(game.target)<.02 and not ui.hud.blocked and q.near(s),"重登后营救镜头到位")
+	await game.get_tree().process_frame
+	var aim:Vector2=game.view.camera.unproject_position(game.rescue_site.position+Vector3.UP*1.58)
+	check.click_point(aim)
+	await check.wait_for(func():return ui.mode=="营救" and ui.options.has("领取谢礼，送她回城"),"与获救者交谈")
+	await game.get_tree().process_frame
+	await check.shot("rescue-dialogue")
+	check.click_point(ui.options["领取谢礼，送她回城"].get_global_rect().get_center())
+	await check.wait_for(func():return q.stage==q.HOME and not game.rescue_site.visible and not s.collecting_people and s.cells.filter(func(h):return h.box==1 and h.grade==4 and h.plus==3).size()==before+1,"领取稀有武器后传送回城")
+	assert(game.map_name==q.FIELDS[city])
+	game.go(Vector2i(3,32))
+	await check.wait_for(func():return game.map_name==check.town and game.rescue_site.visible and not game.rescue_site.wagon.visible,"被救者回到城中")
+	await check.relog()
+	await check.wait_for(func():return q.stage==q.HOME and not q.entitled(city),"重登不再领取")

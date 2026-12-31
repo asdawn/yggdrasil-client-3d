@@ -45,19 +45,26 @@ func _init() -> void:
 	pick.item_selected.connect(show_stats)
 	confirmed.connect(submit)
 
+static func accepts(tpl:int,target:Dictionary) -> bool:
+	return eligible(target) and (Art.available(tpl,target) or needed(target.get("plus",0))==tpl)
+
 func open(gem: Dictionary, target: Dictionary={}) -> void:
 	var bag = get_parent()
 	source = gem.duplicate()
 	pick.clear()
 	candidates.clear()
 	jewel.texture = Art.texture(gem.tpl)
-	cost.text = "%s ×1    目标等级 %s\n必定成功 · 无需 AQUA · 保留刻纹"%[bag.template(gem.tpl).name,RANGES[gem.tpl]]
-	cost.modulate = Color(Art.TONES[gem.tpl][0])
+	cost.text = "%s ×1    目标等级 %s\n必定成功 · 无需 AQUA · 保留刻纹"%[bag.template(gem.tpl).name,RANGES.get(gem.tpl,"")]
+	title="宝石镶嵌" if Art.stone(gem.tpl) else ("装备追加" if gem.tpl==Art.ADD else "宝石强化")
+	ok_button_text="确认"+title.right(2)
+	cost.modulate=Color(Art.colors_for(gem.tpl)[0])
+	if not RANGES.has(gem.tpl):
+		cost.text=bag.template(gem.tpl).name+"  ×1    "+Art.effect(gem.tpl)+("\n镶嵌后无法取下，保留原有刻纹。" if Art.stone(gem.tpl) else "\n独立于强化等级，保留原有刻纹。")
 	var selected := 0
 	for box in [bag.GEAR,bag.BAG]:
 		for slot in range(48):
 			var row: Dictionary = bag.equipped.get(slot,{}) if box==bag.GEAR else bag.items.get(slot,{})
-			if not eligible(row) or needed(row.get("plus",0))!=gem.tpl:
+			if not accepts(gem.tpl,row):
 				continue
 			if not target.is_empty() and row.iid==target.iid:
 				selected = candidates.size()
@@ -78,6 +85,10 @@ func show_stats(index: int) -> void:
 	var bag = get_parent()
 	var target: Dictionary = candidates[index]
 	var slot: int = bag.template(target.tpl).get("slot",0)
+	if Art.stone(source.tpl) or source.tpl==Art.ADD:
+		detail.text=("镶嵌至第 %d 孔"%(2 if target.get("j1",0) else 1) if Art.stone(source.tpl) else "追加  +%d  →  +%d"%[target.addition,target.addition+4])+"\n"+("使用绑定宝石后，此装备将绑定角色" if source.get("bound",0) else "不改变绑定状态")
+		detail.modulate=Color("ffda88")
+		return
 	var result := target.duplicate()
 	result.plus = target.get("plus",0)+1
 	result.bound = maxi(target.get("bound",0),source.get("bound",0))
@@ -105,7 +116,10 @@ func observe(rows: Array) -> void:
 	for row in rows:
 		if row.iid!=pending.iid or row.rev==pending.rev:
 			continue
-		if row.get("plus",0)==pending.get("plus",0)+1:
+		if row.get("addition",0)>pending.get("addition",0) or row.get("j1",0)!=pending.get("j1",0) or row.get("j2",0)!=pending.get("j2",0):
+			var badge=get_parent()
+			badge.host.field_mouse.notice("追加成功  +%d"%row.addition if row.addition>pending.addition else "宝石已镶嵌")
+		elif row.get("plus",0)==pending.get("plus",0)+1:
 			var bag = get_parent()
 			bag.feedback = "强化成功 · %s +%d"%[bag.template(row.tpl).get("name","装备"),row.plus]
 			bag.host.field_mouse.notice(bag.feedback)

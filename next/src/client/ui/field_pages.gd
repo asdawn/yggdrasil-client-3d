@@ -323,7 +323,8 @@ static func paint_potion_stock(sheet: Control,rows: Array) -> void:
 	for tpl in tiles:
 		var tile: Button = tiles[tpl]
 		var stock: Vector2i = counts.get(tpl,Vector2i.ZERO)
-		tile.text = "购买    %s\n随身 %d 瓶"%[Bag.template(tpl).name,stock.x]
+		tile.set_meta("count",stock.x)
+		tile.queue_redraw()
 		tile.tooltip_text = Bag.potion_hint(tpl)+"\n随身 %d 瓶，含绑定 %d 瓶。"%[stock.x,stock.y]
 
 # Public shelves use the same vendor IDs and levels in all three cities.
@@ -365,14 +366,7 @@ static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 		elif weapon==2:
 			families.append_array([22,23])
 		text.text="余额   %d AQUA\n本职业白装    ·    选中询价，确认后购买"%s.coins
-		for level in [1,10,25]:
-			for family in families:
-				var id: int=1000000+family*1000+level
-				var product_name: String=Bag.template(id).name
-				var tile:=product(sheet,"Lv.%d    %s"%[level,product_name],y,id,s._server_price.bind(1,id,product_name))
-				tile.tooltip_text="需要 Lv.%d    ·    耐久 1000 / 1000"%level
-				tile.set_meta("stock_id",id)
-				y+=68
+		preload("res://ui/merchant_grid.gd").new().setup(s,sheet,families,Bag)
 		return
 	if smith:
 		# Leave room for the first worn weapon even with every recipe enabled.
@@ -383,7 +377,7 @@ static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 			if s.guard_enabled and s.live_job!=90:
 				recipes.append("卫队锻造")
 			if s.harmony_enabled:
-				recipes.append("谐音石合成")
+				recipes.append("创造宝石合成")
 			if s.guard_exchange_enabled:
 				recipes.append("图样换碎片")
 			if s.pattern_enabled:
@@ -422,24 +416,6 @@ static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 			product(sheet,title,y,h.tpl,s._server_price.bind(3,h.iid,name_),h.dur<h.max_dur)
 			y += 68
 		return
-	var scroll:=product(sheet,"回城卷轴    ·    公共野外返回主城",y,2100030,s._server_price.bind(1,2100030,"回城卷轴"))
-	scroll.tooltip_text="右键使用，或放入底栏快捷格。城内与副本不可用。"
-	scroll.set_meta("stock_id",2100030)
-	y+=68
-	var tiles := {}
-	for tpl in [2100001,2100011,2100002,2100012,2100003,2100013]:
-		var name_: String = Bag.template(tpl).name
-		tiles[tpl] = product(sheet,"购买    "+name_,y,tpl,s._server_price.bind(1,tpl,name_))
-		y += 68
-	sheet.set_meta("potion_tiles",tiles)
+	preload("res://ui/merchant_grid.gd").new().setup(s,sheet,[],Bag)
 	if not s.collecting_people:
 		paint_potion_stock(sheet,s.cells)
-	if s.mentor_enabled and s.map_view.map_key=="royalia":
-		product(sheet,"逆衡露水  ·  导师重配  ·  角色绑定",y,2000050,s._server_price.bind(1,2000050,"逆衡露水"))
-		y+=68
-	for h in s.cells:
-		if Bag.sale_revision(h,s.field_sales_enabled)<0:
-			continue
-		var suffix: String="×%d"%h.qty if Bag.group(h.tpl) else "耐久 %d"%h.dur
-		product(sheet,"出售    "+Bag.sale_name(h)+"    "+suffix,y,h.tpl,s._ask_sale.bind(h))
-		y += 68

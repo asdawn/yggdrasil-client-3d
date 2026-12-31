@@ -202,7 +202,7 @@ func run() -> void:
 		ui.s.hp = 0
 		ui.s.mp = ui.s.max_mp
 		hud.tick()
-		assert(not hud.strip.visible and not hud.meter.visible and not hud.captures(Vector2(79,645)))
+		assert(hud.strip.visible and hud.rail.visible and hud.blocked and hud.captures(Vector2(79,645)))
 		await process_frame
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
@@ -566,7 +566,7 @@ func check_sized_bag(shell,bag) -> void:
 		assert(dims.x>0 and dims.y>0,"missing footprint "+str(tpl))
 		rows.append("%d,%d,%d\n"%[tpl,dims.x,dims.y])
 	# Same canonical table as the server. Size changes need an explicit cross-check.
-	assert(ids.size()==7502 and "".join(rows).sha256_text()=="5a5f8629d7f4ead35da46953af6ba85664805996edaa3021208aa5f3eeda99d7")
+	assert(ids.size()==7528 and "".join(rows).sha256_text()=="88d61437952d934bc766285f607eee9330b34439e2fad470b813acac02db9bde")
 	var sequence: int=shell.action_seq
 	var bow:={"box":1,"slot":47,"iid":203,"rev":5,"tpl":1074040,"qty":1,"grade":1,"dur":800,"max_dur":1000}
 	var cloak:={"box":1,"slot":11,"iid":204,"rev":1,"tpl":1064050,"qty":1,"grade":2,"dur":1000,"max_dur":1000}

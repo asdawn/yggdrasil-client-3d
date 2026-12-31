@@ -68,10 +68,16 @@ static func tile(c: CanvasItem,box: Rect2,item: Dictionary,info: Dictionary,slot
 	if box.size.x!=box.size.y:
 		var side:=minf(box.size.x,box.size.y)
 		icon=Rect2(box.get_center()-Vector2.ONE*side*.5,Vector2.ONE*side)
+	var spin:=hover and int(info.get("kind",0))==1 and not Loot.Comfort.reduced
+	if spin:
+		c.draw_set_transform(icon.get_center(),sin(Time.get_ticks_msec()*.003)*.34,Vector2.ONE*.96)
+		icon.position=-icon.size*.5
 	if kind in [2,3,5,6,11] and not Loot.portrait(tpl):
 		glyph(c,kind,icon.grow(-3),edge.darkened(.42),edge)
 	else:
 		Loot.icon(c,Loot.kind(tpl,info),icon.grow(-3),Color.WHITE,tpl)
+	if spin:
+		c.draw_set_transform(Vector2.ZERO)
 	if int(info.get("kind",0))==1:
 		Mark.frame(c,box,Mark.grade(item),int(item.get("plus",0)),Time.get_ticks_msec()*.001)
 		if active or hover:

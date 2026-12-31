@@ -11,6 +11,7 @@ const FALLBACKS := {
 	"goblin":"pup","hobgoblin":"bull","orc_archer":"bull","orc":"bull","kobold":"wolf",
 	"golem":"bull","lich":"bull","skeleton":"wolf","spider":"rat","scorpion":"wolf"
 }
+var coach:=preload("res://coach.gd").new()
 var rescue_site := preload("res://rescue_site.gd").new()
 var treasure_site := preload("res://treasure_site.gd").new()
 var journey := preload("res://journey.gd").new()
@@ -89,6 +90,7 @@ func _ready() -> void:
 	view.sync_view()
 	view.add_child(field)
 	view.add_child(rescue_site)
+	view.add_child(coach)
 	view.add_child(treasure_site)
 	view.add_child(exits)
 	journey.setup(self,view.hud.get_parent())
@@ -140,6 +142,7 @@ func live_avatar():
 func refresh_avatar() -> void:
 	aim_valid = false
 	var avatar = live_avatar()
+	view.wardrobe.apply_snapshot(avatar)
 	if avatar.has_signal("released") and not avatar.released.is_connected(release):
 		avatar.released.connect(release)
 	if avatar.has_method("act"):
@@ -530,6 +533,7 @@ func _process(delta: float) -> void:
 	view.climate.reduce(Comfort.reduced)
 	view.follow_player()
 	rescue_site.update_site(self)
+	coach.update_site(self)
 	treasure_site.update_site(self)
 	view.mat.set_shader_parameter("hide_deck",city and view.under_bridge())
 	var visible_model = live_avatar()
@@ -702,6 +706,7 @@ func update_step_limit(c) -> void:
 
 func go(cell: Vector2i,level := 0,walk := false) -> void:
 	journey.tower_pending = 0
+	coach.service_pending=0
 	if shell.map_view.tower_floor and not shell.map_view.tower_ready and cell.y>8:
 		journey.tower_go()
 		return
@@ -912,6 +917,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	journey.pending = -1
 	journey.tower_pending = 0
+	coach.route_scene=0
+	coach.service_pending=0
+	shell.rescue.approaching=0
 	if pick_id>=0:
 		shell.field_mouse.start(shell,"pick",pick_id,shell.field_mouse.drops[pick_id].at)
 		return
@@ -932,7 +940,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			shell.field_mouse.start(shell,"pick",eid,shell.field_mouse.drops[eid].at)
 			return
 	if left:
-		if rescue_site.pick(self,event.position) or treasure_site.pick(self,event.position):
+		if coach.pick(self,event.position) or rescue_site.pick(self,event.position) or treasure_site.pick(self,event.position):
 			return
 		if journey.pick(event.position):
 			return

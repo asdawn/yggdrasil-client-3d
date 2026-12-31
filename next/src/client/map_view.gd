@@ -6,6 +6,7 @@ extends Control
 
 const Tactics = preload("res://view/field_tactics.gd")
 const Fauna = preload("res://view/fauna.gd")
+var open_delphi:=false
 var beast_motion_until := -100.0
 const ORDER := ["royalia", "grassland", "cave", "frostvalley", "elfwood", "tower", "sands", "wasteland","sylvan","greenmarch","arcana","shadowmoor"]
 const SIZE := {
@@ -662,6 +663,8 @@ func safe_at(at: Vector2i) -> bool:
 		return _cheb(at.x,at.y,6,6)<=2
 	if tower_floor:
 		return not tower_ready
+	if map_key=="tower" and open_delphi:
+		return _cheb(at.x,at.y,8,32)<=5 or _cheb(at.x,at.y,87,32)<=5 or _cheb(at.x,at.y,48,32)<=3
 	if map_key in chart.CITIES or map_key=="tower":
 		return walkable(at.x, at.y)
 	var ox := int(at.x / 192) * 192

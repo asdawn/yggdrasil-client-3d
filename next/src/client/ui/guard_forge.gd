@@ -71,7 +71,7 @@ func setup(s,sheet,text,combine:=false) -> void:
 	sheet.add_child(self)
 	var title:=Label.new()
 	place(title,Rect2(0,0,352,28))
-	title.text="点击谐音石预览合成    ·    确认后才消耗碎片" if harmony else "选择成品询价     ·     卫队套装     ·     Lv.110 可穿"
+	title.text="点击创造宝石预览合成    ·    确认后才消耗碎片" if harmony else "选择成品询价     ·     卫队套装     ·     Lv.110 可穿"
 	if feather:
 		title.text="点击披风询价    ·    可提前打造，Lv.80 可穿"
 		var source:=Label.new()
@@ -96,7 +96,7 @@ func setup(s,sheet,text,combine:=false) -> void:
 		var source:=Label.new()
 		source.text="高塔第 3、6、9 层各可获得一份碎片"
 		if exchange:
-			source.text="每 3 份绑定碎片可合成 1 颗谐音石" if host.live_job==90 else "锻造每件卫队装备还需 2 张图样，请预留"
+			source.text="每 3 份绑定碎片可合成 1 颗创造宝石" if host.live_job==90 else "锻造每件卫队装备还需 2 张图样，请预留"
 		source.add_theme_color_override("font_color",Color("cabda8"))
 		place(source,Rect2(5,190,340,32))
 	title.add_theme_color_override("font_color",GOLD)
@@ -165,7 +165,7 @@ func show_spent(i: int,qty: int) -> void:
 
 func show_comparison() -> void:
 	if harmony:
-		compare.text="绑定卫队图样 ×4   →   绑定谐音碎片 ×1" if exchange else "绑定碎片 ×3   →   绑定谐音石 ×1"
+		compare.text="绑定卫队图样 ×4   →   绑定谐音碎片 ×1" if exchange else "绑定碎片 ×3   →   绑定创造宝石 ×1"
 		var have:=stock(ingredients[0])
 		for i in shards.size():
 			shards[i].modulate=Color.WHITE if i<have else Color("79797877")
@@ -227,7 +227,7 @@ func refresh(message:="",warning:=false) -> void:
 			message="正在兑换，请等待铁匠交付。"
 		confirm.text="正在结算"
 	elif stage==Stage.DELIVERED:
-		message="已合成 1 颗绑定谐音石，已放入行囊。" if harmony else "已锻造%s，成品已放入行囊。"%buttons[selected].text
+		message="已合成 1 颗绑定创造宝石，已放入行囊。" if harmony else "已锻造%s，成品已放入行囊。"%buttons[selected].text
 		if exchange:
 			message="已兑换 1 份绑定谐音碎片，已放入行囊。"
 		if feather:
@@ -249,16 +249,16 @@ func refresh(message:="",warning:=false) -> void:
 			message="将消耗 4 张绑定卫队图样，获得 1 份绑定谐音碎片。\n兑换后不可撤销。"
 			confirm.text="确认兑换谐音碎片  ·  免费"
 		elif harmony:
-			message="将消耗 3 份绑定碎片，获得 1 颗绑定谐音石。\n合成后不可撤销。"
-			confirm.text="确认合成谐音石  ·  免费"
+			message="将消耗 3 份绑定碎片，获得 1 颗绑定创造宝石。\n合成后不可撤销。"
+			confirm.text="确认合成创造宝石  ·  免费"
 		confirm.disabled=shortage or host.coins<amount
 	elif exchange and message.is_empty():
 		message="点击右上方的谐音碎片查看用料。每次只兑换一份。"
 		if shortage:
-			message="行囊内绑定图样不足。通关高塔十层可得图样，个人仓或暂存中的请先取回。"
+			message="行囊内绑定图样不足。击败高塔的塔心魔像可得图样，个人仓或暂存中的请先取回。"
 			warning=true
 	elif harmony and message.is_empty():
-		message="谐音石可用于强化当前 +9 至 +14 的装备。点击右上方的成品查看本次用料。"
+		message="创造宝石可用于强化当前 +9 至 +14 的装备。点击右上方的成品查看本次用料。"
 		if shortage:
 			message="行囊内绑定碎片不足。请挑战高塔，或从个人仓和暂存页取回碎片。"
 			warning=true
@@ -270,7 +270,7 @@ func refresh(message:="",warning:=false) -> void:
 	elif message.is_empty():
 		message="高塔通关可获卫队图样。点击上方成品预览护甲变化，确认前不扣费。"
 		if shortage or host.coins<amount:
-			message="材料或余额不足。通关高塔十层或击败王座厅首领可得图样。刻纹粉可拆解装备获得，暂存的材料需先取回。"
+			message="材料或余额不足。击败高塔的塔心魔像或击败王座厅首领可得图样。刻纹粉可拆解装备获得，暂存的材料需先取回。"
 			warning=true
 	status.text=message
 	status.add_theme_color_override("font_color",WARN if warning else Color("f4ead5"))

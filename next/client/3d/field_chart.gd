@@ -162,7 +162,15 @@ func refresh() -> void:
 	for row in s.cells:
 		if row.tpl==s.Satchel.FIELD_CHART and row.dig_map==c.map_key:
 			add_pin(row.dig_site,"藏宝点 · 右键使用图纸",-1,GOLD)
-	if c.map_key=="tower":
+	if s.field_options&8 and c.map_key in c.chart.CITIES:
+		if s.field_options&64 and s.sized_bag:
+			add_pin(ui.game.coach.SERVICE,ui.game.coach.TITLES[c.map_key],-9,GOLD)
+		add_pin(Vector2i(48,24),"驿站马车",-8,GOLD)
+	if c.map_key=="tower" and c.open_delphi:
+		add_pin(Vector2i(20,27),"断桥 · Lv.87",-1,GOLD)
+		add_pin(Vector2i(49,46),"石卫 · Lv.102",-1,GOLD)
+		add_pin(Vector2i(75,43),"塔心魔像 · Lv.116",-1,GOLD)
+	elif c.map_key=="tower":
 		add_pin(c.tower_goal(),c.tower_label(),-3,GOLD)
 		if c.tower_floor:
 			position_labels()
@@ -351,8 +359,9 @@ func _gui_input(event: InputEvent) -> void:
 				if not s.treasure.interact(ui):
 					ui.travel(s.treasure.approach())
 			-4:
-				if not s.rescue.interact(ui):
-					ui.travel(s.rescue.approach())
+				s.rescue.visit(ui)
+			-9: ui.game.coach.visit_service(ui)
+			-8: ui.game.coach.visit(ui)
 			-3: ui.tower_go()
 			-2: ui.visit_vault()
 			CAMP:
@@ -410,7 +419,7 @@ func guide(pointer: Vector2) -> void:
 		label(Vector2(x+9,99),"区域服务",195,Color("abc4c5"))
 		var lines := ["委托看板    ·    猎证与技能书","药商    ·    补给与出售","铁匠    ·    装备修理","仓库    ·    个人与共享"]
 		if c.map_key=="tower":
-			lines = ["塔外营地    ·    公共区域","塔内试炼尚未开放"]
+			lines = ["高塔遗迹   ·   Lv.85 – 120","西侧断桥    ·    桥卫与投手","中央遗迹    ·    镜术士与石卫","东侧熔炉    ·    塔心魔像"] if c.open_delphi else ["塔外营地"]
 		elif c.map_key=="royalia":
 			lines.append("墨隆    ·    嵌件工坊")
 			if s.mentor_enabled:

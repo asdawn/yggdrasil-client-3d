@@ -197,7 +197,7 @@ func busy() -> bool:
 func choose_pack(sized: bool) -> void:
 	if page!=Page.CREATE or not shell.sized_capable or busy():
 		return
-	sized_choice=sized
+	sized_choice=true
 	hint.text=""
 	refresh()
 
@@ -218,8 +218,8 @@ func refresh() -> void:
 	if not packs:
 		sized_choice=false
 	_place(shell.name_edit,make and not hero,420 if packs else 433,39 if packs else 44)
-	_place(classic_pack,packs,465,33,X,167)
-	_place(sized_pack,packs,465,33,X+175,167)
+	_place(classic_pack,false,465,33,X,167)
+	_place(sized_pack,packs,465,33,X,342)
 	classic_pack.set_pressed_no_signal(not sized_choice)
 	sized_pack.set_pressed_no_signal(sized_choice)
 	classic_pack.disabled=locked
@@ -464,4 +464,4 @@ func _draw() -> void:
 	if sized_pack.visible and hint.text.is_empty():
 		_text(X,521,W,"装备按大小占格 · 仅供支持多格的客户端使用" if sized_choice else "单格模式供旧终端兼容使用",14,GOLD if sized_choice else DIM,true)
 	if page!=Page.CREATE:
-		_text(32,698,640,"迈锡尼    /    Beta 3 · 动作     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)
+		_text(32,698,640,"迈锡尼    /    Beta 4 · 图志     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)

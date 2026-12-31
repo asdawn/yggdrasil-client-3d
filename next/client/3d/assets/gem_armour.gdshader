@@ -16,9 +16,9 @@ void fragment() {
 	float rim = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.4);
 	float phase = radius * 8.0 - t * (0.7 + 0.055 * level);
 	float wave = 0.5 + 0.5 * sin(phase);
-	float strength = (0.065 + level * 0.021) * rim + level * 0.0018;
+	float strength = (0.103 + level * 0.022) * rim + level * 0.0018;
 	strength *= 0.8 + 0.2 * wave;
-	strength += step(3.5, level) * pow(wave, 8.0) * (0.027 + level * 0.004);
+	strength += step(3.5, level) * pow(wave, 8.0) * (0.041 + level * 0.004);
 	strength += step(8.5, level) * pow(1.0 - wave, 12.0) * 0.063;
 	strength += step(12.5, level) * rim * 0.12;
 	ALBEDO = mix(glint.rgb, vec3(1.0), 0.15 * wave);

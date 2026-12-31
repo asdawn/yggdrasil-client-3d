@@ -72,7 +72,7 @@ func apply(s,body: PackedByteArray) -> bool:
 		if stage:
 			s.field_mouse.notice("藏宝图  ·  "+_location(s.map_view)+"  ·  J 查看")
 		else:
-			s.field_mouse.notice("寻宝完成  ·  辉石·魂 ×1   "+RUNES[previous]+" ×1")
+			s.field_mouse.notice("寻宝完成  ·  灵魂宝石 ×1   "+RUNES[previous]+" ×1")
 			s.map_view.sound.cue("loot")
 	return true
 
@@ -153,7 +153,7 @@ func page(ui) -> void:
 	else:
 		ui.line(ui.c.TITLE[dest]+"  ·  委托看板 (46, 34)",ui.s.Hud.GOLD)
 		ui.line("领取此卷，出城寻找石碑。拓下碑文才能看见宝箱的位置。")
-	ui.line("宝藏    辉石·魂 ×1    "+RUNES[id]+" ×1",ui.s.Hud.GOLD)
+	ui.line("宝藏    灵魂宝石 ×1    "+RUNES[id]+" ×1",ui.s.Hud.GOLD)
 	if dest!=ui.c.map_key:
 		var legs: Array = ui.Itinerary.route(ui.c,dest)
 		if legs.is_empty():

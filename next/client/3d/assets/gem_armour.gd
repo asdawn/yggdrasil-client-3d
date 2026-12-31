@@ -6,7 +6,7 @@ static var effects := {}
 static func material(level: int, tint: Color, reduced: bool) -> ShaderMaterial:
 	if level==0:
 		return null
-	var key := Vector2i(level,int(reduced))
+	var key := Vector3i(level,int(reduced),tint.to_rgba32() >> 8)
 	if not effects.has(key):
 		var effect := ShaderMaterial.new()
 		effect.shader = Shine

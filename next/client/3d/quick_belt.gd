@@ -122,7 +122,7 @@ func describe(i:int) -> void:
 		if tpl in s.Satchel.POTENCY:
 			tile.tooltip_text+="\n"+s.Satchel.potion_hint(tpl)
 		if tpl==2100030:
-			tile.tooltip_text+="\n公共野外使用，返回所属区域主城"
+			tile.tooltip_text+="\n公共野外使用，选择返回的主城"
 	if tpl:
 		tile.tooltip_text+="\n随身 ×%d    左键或 %d 使用    右键更换物品"%[count(tpl),i+1]
 	else:
@@ -149,7 +149,7 @@ func paint(i:int,box:Rect2,warn:bool) -> void:
 		elif kind==1 and warn and qty:
 			hud.draw_rect(box.grow(-3),Color("ffb565"),false,2.)
 	elif tpl==2100030:
-		hud.draw_texture_rect(s.Hud.Bronze.icon("目的地"),box.grow(-8),false,tint)
+		hud.draw_texture_rect(hud.ui.loot.art.portrait(tpl),box.grow(-2),false,tint)
 	else:
 		hud.text(p+Vector2(0,32),"+",23,hud.DIM,50,HORIZONTAL_ALIGNMENT_CENTER)
 	hud.draw_rect(Rect2(p+Vector2(1,1),Vector2(16,17)),Color("08121fe0"))

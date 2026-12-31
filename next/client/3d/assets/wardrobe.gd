@@ -384,6 +384,11 @@ func light_armour(actor, plus_array: Array) -> void:
 		GemArmour.apply(actor,plus_array,icons.Mark.PLUS,icons.Loot.Comfort.reduced)
 
 func light_local(actor,levels: Array,candidate: Dictionary={},candidate_slot: int=0) -> void:
+	if icons and is_instance_valid(actor) and "fixed_armour" in actor and is_instance_valid(actor.fixed_armour):
+		var chest:Dictionary=candidate if candidate_slot==4 else gear_rows.get(4,{})
+		if chest.get("dur",0)>0:
+			levels=levels.duplicate()
+			levels[1]=maxi(levels[1],1+icons.Mark.grade(chest))
 	light_armour(actor,levels)
 	if not icons or not is_instance_valid(actor) or not "armour" in actor:
 		return

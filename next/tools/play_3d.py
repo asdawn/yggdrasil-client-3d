@@ -18,6 +18,8 @@ parser.add_argument("--verify", action="store_true", help="Register and play in 
 parser.add_argument("--postgres", action="store_true", help="Use a fresh YGG_TEST_POSTGRES database for --verify")
 parser.add_argument("--runes", action="store_true", help="Verify rune loot, engraving and backup in a disposable world")
 parser.add_argument("--satchel", action="store_true", help="Create an 8x5 character, verify moves and restore an isolated save")
+parser.add_argument("--chain", action="store_true", help="Verify right click and two server-acknowledged casts")
+parser.add_argument("--markets", action="store_true", help="Check specialty shops and skill sequences")
 parser.add_argument("--rescue", action="store_true", help="Verify the starter town rescue in a disposable world")
 parser.add_argument("--treasure", action="store_true", help="Verify the starter town treasure hunt in a disposable world")
 parser.add_argument("--duo", action="store_true", help="Include a second client, party and equipment sync in --verify")
@@ -72,6 +74,10 @@ def play(project, addr, restore=False):
         cmd += ["--runes"]
     if args.satchel:
         cmd.append("--satchel")
+    if args.chain:
+        cmd.append("--chain")
+    if args.markets:
+        cmd.append("--markets")
     if args.rescue:
         cmd.append("--rescue")
     if args.treasure:
@@ -108,7 +114,7 @@ def run(project, scratch):
         if args.save and world.exists():
             snapshot_save(base)
         result = host(project, binary, world)
-    if result or not args.verify or args.duo or args.rescue or args.treasure:
+    if result or not args.verify or args.duo or args.chain or args.markets or args.rescue or args.treasure:
         return result
     if args.postgres:
         # The second process must reopen the same schema without -init.

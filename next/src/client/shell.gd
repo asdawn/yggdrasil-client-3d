@@ -105,7 +105,7 @@ var starter_supplies := false
 var harmony_enabled := false
 var guard_exchange_enabled := false
 var pattern_enabled := false
-const SMITH_PAGES := ["林羽披风","卫队锻造","谐音石合成","纹片配方","图样换碎片"]
+const SMITH_PAGES := ["林羽披风","卫队锻造","创造宝石合成","纹片配方","图样换碎片"]
 var guard_forge
 var mentor_enabled := false
 var char_rev := 0
@@ -129,6 +129,7 @@ var trade_cap := 1
 var trade_req := 0
 var trade_commit := 0
 var trade_done := 0
+var quick_sale_req:=0
 var trade_wallet := 0
 var trade_deadline := 0
 var trade_wear := ""
@@ -208,6 +209,51 @@ var show_roster := false
 var cam_cell := Vector2(20, 30)
 var free_points := 0
 signal promoted(level: int)
+signal scroll_requested(item:Dictionary)
+var field_options:=0
+var market_rows:=[]
+var market_stamp:=0
+var market_until:=0
+var market_scene:=0
+var market_title:=""
+var market_req:=0
+var market_buying:=false
+
+func request_market(books_only:=false) -> void:
+	if not field_options&64 or not live_scene or not sized_bag:
+		return
+	market_title="魔法书店" if books_only else {"royalia":"黑市商人","arcana":"宝石商人","sylvan":"大精灵"}.get(map_view.map_key,"")
+	if market_title.is_empty():
+		return
+	while not focus_stack.is_empty():
+		_pop_panel()
+	market_scene=live_scene
+	market_req=Time.get_ticks_msec()+5000
+	market_buying=false
+	market_rows.clear()
+	_move_item(24,0,0,0,0)
+
+func market_receive(body:PackedByteArray) -> void:
+	if _u32_of(body,1)!=live_scene or market_scene!=live_scene or market_req<Time.get_ticks_msec():
+		return
+	var start:=_u8_of(body,5)
+	var total:=_u8_of(body,6)
+	if not start:
+		market_rows.clear()
+		market_stamp=_q_of(body,2)
+		market_until=Time.get_ticks_msec()+1000*_u16_of(body,4)
+	if start!=market_rows.size() or market_stamp!=_q_of(body,2):
+		return
+	for index in range(start,mini(start+18,total)):
+		var parts:=_str_of(body,10+index-start).split(",")
+		if parts.size()!=7:
+			return
+		market_rows.append({"index":index,"tpl":int(parts[0]),"cost":int(parts[1]),"grade":int(parts[2]),"plus":int(parts[3]),"input":int(parts[4]),"book":int(parts[5]),"bless":int(parts[6])})
+	if market_rows.size()==total:
+		market_req=0
+		_push_panel("背包")
+		_push_panel(market_title)
+
 ## Optional 3D presentation consumes the same confirmed packets as the 2D view.
 var spatial_feedback := false
 signal basic_started(eid: int)
@@ -241,8 +287,7 @@ var stat_invested := [0, 0, 0, 0]
 var stat_draft := [0, 0, 0, 0]
 var stat_now := [0, 0, 0, 0]
 var stat_labels: Array = []
-var stat_vitals: Label
-var stat_combat: Label
+var stat_combat
 var combat_attack := 0
 var combat_armour := 0
 var combat_luck := 0
@@ -251,6 +296,7 @@ var combat_raw := 0
 var combat_axis := 0
 var combat_percent := 100
 var can_convert_bag := false
+var converting_cid:=0
 var draft_status: Label
 var quote_label: Label
 var held_keys := {}
@@ -705,7 +751,7 @@ func _push_panel(title: String) -> void:
 		return
 	if title=="林羽披风" and (not feather_enabled or live_job not in [1,2,3,4,5,90] or map_view.map_key!="royalia"):
 		return
-	if title=="谐音石合成" and (not harmony_enabled or map_view.map_key!="royalia"):
+	if title=="创造宝石合成" and (not harmony_enabled or map_view.map_key!="royalia"):
 		return
 	if title=="图样换碎片" and (not guard_exchange_enabled or map_view.map_key!="royalia"):
 		return
@@ -812,10 +858,10 @@ func _place_panels() -> void:
 		tab.visible = not shown
 		if shown:
 			var combined: bool=panel.has_meta("inventory") and panel.get_meta("inventory").show_rack()
-			var height:=640.0/ui_u if combined or panel.get_meta("title")=="角色" else local_h
+			var height:=558.0/ui_u if combined else (640.0/ui_u if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else local_h)
 			panel.scale = Vector2(ui_u, ui_u)
 			panel.size = Vector2(400, height)
-			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title")=="角色" else inset.y)
+			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else inset.y)
 			var body := panel.get_meta("body") as Control
 			body.position = Vector2(0, 48)
 			body.size = Vector2(400, local_h - 152)
@@ -825,7 +871,7 @@ func _place_panels() -> void:
 			if panel.get_meta("title") in ["精灵符文","属性重配","技能","修理"] or panel.get_meta("title") in SMITH_PAGES:
 				body.size.y = local_h-104
 				close.position.y = local_h-48
-			if panel.get_meta("title")=="角色":
+			if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"]:
 				body.size.y=height-100
 				close.position.y=height-46
 			if panel.has_meta("inventory"):
@@ -910,39 +956,33 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 	sheet.add_child(text)
 	if title == "角色":
 		stat_growth = text
-		stat_combat=Label.new()
-		stat_combat.position=Vector2(16,101)
-		stat_combat.size=Vector2(360,52)
-		stat_combat.add_theme_color_override("font_color",Hud.Bronze.MINT)
-		stat_combat.add_theme_font_size_override("font_size",15)
+		stat_combat=preload("res://ui/combat_sheet.gd").new()
+		stat_combat.position=Vector2(12,60)
+		stat_combat.size=Vector2(344,142)
 		stat_combat.tooltip_text="野外普攻对有效目标无随机闪避。距离、遮挡、出手时目标离开仍可能导致空挥。\n箭头表示本次加点后的数值，确认后生效。"
 		sheet.add_child(stat_combat)
 		sheet.custom_minimum_size.y=510
 		text.add_theme_font_size_override("font_size",15)
 		text.add_theme_color_override("font_color",Hud.GOLD)
 		var hint := Label.new()
-		hint.position = Vector2(16,444)
+		hint.position = Vector2(16,458)
 		hint.size = Vector2(340,52)
 		hint.add_theme_font_size_override("font_size",14)
-		hint.text = "点 + 分配点数，再点确认。"
+		hint.text = "加点预览    箭头显示确认后的数值。"
 		if live_job==Entrance.HERO:
 			hint.text = "英灵恢复    经验与熟练度 ×2\n剑系装备    初始装备可卸下，绑定本人"
 		sheet.add_child(hint)
-		stat_vitals = Label.new()
-		stat_vitals.position = Vector2(16, 72)
-		stat_vitals.size = Vector2(340, 28)
-		sheet.add_child(stat_vitals)
 		stat_labels.clear()
 		var axes := ["力", "敏", "体", "灵"]
 		for i in axes.size():
 			var row := Label.new()
-			row.position = Vector2(16, 160 + i * 44)
+			row.position = Vector2(18, 214 + i * 38)
 			row.size = Vector2(200, 32)
 			sheet.add_child(row)
 			stat_labels.append(row)
 			var plus := Button.new()
 			plus.text = "+"
-			plus.position = Vector2(292, 156 + i * 44)
+			plus.position = Vector2(302, 211 + i * 38)
 			plus.size = Vector2(48, 32)
 			plus.pressed.connect(_draft_axis.bind(i))
 			sheet.add_child(plus)
@@ -955,18 +995,18 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		draft_status = Label.new()
 		draft_status.name = "draft_status"
 		draft_status.add_theme_color_override("font_color",Hud.Bronze.MINT)
-		draft_status.position = Vector2(16, 344)
+		draft_status.position = Vector2(16, 370)
 		draft_status.size = Vector2(340, 28)
 		sheet.add_child(draft_status)
 		var confirm := Button.new()
 		confirm.text = "确认"
-		confirm.position = Vector2(16, 384)
+		confirm.position = Vector2(16, 410)
 		confirm.size = Vector2(120, 36)
 		confirm.pressed.connect(_confirm_draft)
 		sheet.add_child(confirm)
 		var reset := Button.new()
 		reset.text = "撤销分配"
-		reset.position = Vector2(176,384)
+		reset.position = Vector2(186,410)
 		reset.size = Vector2(164,36)
 		reset.pressed.connect(_undo_axis.bind(-1))
 		sheet.add_child(reset)
@@ -1009,7 +1049,7 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 			guard_forge=preload("res://ui/guard_forge.gd").new()
 			guard_forge.feather=title=="林羽披风"
 			guard_forge.exchange=title=="图样换碎片"
-		guard_forge.setup(self,sheet,text,title in ["谐音石合成","图样换碎片"])
+		guard_forge.setup(self,sheet,text,title in ["创造宝石合成","图样换碎片"])
 	elif title=="精灵符文":
 		sheet.custom_minimum_size.y = 432
 		preload("res://ui/elven_craft.gd").new().setup(self,sheet,text)
@@ -1019,6 +1059,9 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		Pages.tasks(self,sheet,text)
 	elif title=="更多":
 		Pages.more(self,sheet,text)
+	elif title in ["黑市商人","宝石商人","大精灵","魔法书店"]:
+		text.hide()
+		preload("res://ui/city_market.gd").new().setup(self,sheet,Satchel,title)
 	elif title in ["商店","修理","武器店","装备店"]:
 		Pages.shop(self,sheet,text,title=="修理",title)
 
@@ -1043,7 +1086,8 @@ func _paint_stats() -> void:
 		var defence:=combat_armour+int((stat_now[2]+stat_draft[2])/2)-int(stat_now[2]/2)
 		var crit:="%.2f%%"%(combat_crit/100.) if combat_crit>=0 else "—"
 		var shown:=_projection(combat_attack,atk,preview) if combat_raw or live_job not in [2,4,6] or live_level<77 or not gain else "%d → 待确认"%combat_attack
-		stat_combat.text="攻击 %s    防御 %s    幸运 %d\n有效目标命中 100%%      暴击 %s"%[shown,_projection(combat_armour,defence,preview),combat_luck,crit] if combat_attack else "等待服务端同步战斗属性"
+		var speed:=Satchel.profile(main_tpl,live_job,weapon_reach_enabled)
+		stat_combat.update_values(hp,max_hp,mp,max_mp,2*int(stat_draft[2]),int(stat_draft[3]),[shown if combat_attack else "—",_projection(combat_armour,defence,preview) if combat_attack else "—","100%" if combat_attack else "—",crit,str(combat_luck) if combat_attack else "—","%.2f 秒"%(speed.x*.05)])
 	var names := ["力量", "敏捷", "体力", "精神"]
 	for i in stat_labels.size():
 		var lbl := stat_labels[i] as Label
@@ -1058,10 +1102,6 @@ func _paint_stats() -> void:
 	if draft_status != null and is_instance_valid(draft_status):
 		var used := int(stat_draft.reduce(func(a,b):return a+b,0))
 		draft_status.text = "可投 %d    待确认 %d    剩余 %d" % [free_points,used,maxi(0,free_points-used)]
-	if stat_vitals != null and is_instance_valid(stat_vitals):
-		stat_vitals.text = "生命 %d / %d    法力 %d / %d" % [hp, max_hp, mp, max_mp]
-		if preview:
-			stat_vitals.text = "生命上限 %d → %d    法力上限 %d → %d" % [max_hp,max_hp+2*stat_draft[2],max_mp,max_mp+stat_draft[3]]
 
 
 func _undo_axis(index: int) -> void:
@@ -1178,7 +1218,7 @@ func _move_item(verb: int, src_box: int, src_slot: int, dst_box: int, dst_slot: 
 
 func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,etch_target: Dictionary={}) -> PackedByteArray:
 	var body := PackedByteArray()
-	var converting:=verb==21
+	var converting:=verb in [21,23]
 	var tidy:=verb==18 or converting
 	if converting and (sized_bag or not can_convert_bag or char_rev<=0 or src_box!=1 or dst_box!=1 or src_slot!=0 or dst_slot!=0 or not etch_target.is_empty()):
 		return body
@@ -1198,6 +1238,8 @@ func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,
 	if verb==3 and dst_slot==-1:
 		dst_slot=0xffffffff if sized_bag else 0
 	var source := {}
+	if verb==25:
+		source={"rev":etch_target.get("bless",0)}
 	if not tidy:
 		for item in cells:
 			if item.box==src_box and item.slot==src_slot:
@@ -1253,7 +1295,7 @@ func _sync_bag() -> void:
 		if satchel.page==1 and satchel.items.has(satchel.selected):
 			_select_slot(satchel.items[satchel.selected])
 
-func _use_scroll(item: Dictionary) -> void:
+func _use_scroll(item:Dictionary,destination:=-1) -> void:
 	if live_cid==0 or collecting_people or hp<=0 or item.get("tpl")!=2100030 or item.get("box")!=1:
 		return
 	if map_view.map_key in ["royalia","sylvan","arcana"] or floor_id!=0 or road.room or map_view.maze_floor or map_view.temple or map_view.tower_floor:
@@ -1261,8 +1303,22 @@ func _use_scroll(item: Dictionary) -> void:
 		return
 	if not cells.any(func(h):return h.iid==item.iid and h.rev==item.rev and h.box==1 and h.slot==item.slot):
 		return
+	if destination<0:
+		if scroll_requested.has_connections():
+			scroll_requested.emit(item.duplicate())
+			return
+		var popup:=PopupMenu.new()
+		add_child(popup)
+		for id in [1,2,3] if field_options&2 else [0]:
+			popup.add_item("返回 "+map_view.TITLE[rescue.TOWNS[id]] if id else "返回当地主城",id)
+		popup.id_pressed.connect(func(id): _use_scroll(item,id))
+		popup.popup_hide.connect(popup.queue_free)
+		popup.popup_centered()
+		return
+	if destination>3 or destination>0 and not field_options&2:
+		return
 	field_mouse.cancel()
-	_move_item(20,1,item.slot,0,0)
+	_move_item(20,1,item.slot,0,destination)
 
 func _drink(group: int,iid:=0) -> void:
 	var need := max_hp-hp if group==1 else max_mp-mp
@@ -1877,18 +1933,20 @@ func _sale_current() -> bool:
 		return false
 	for row in cells:
 		if row.iid==trade_sale.iid:
-			return row.rev==trade_sale.rev and row.tpl==trade_sale.tpl and row.slot==trade_sale.slot and row.qty==trade_sale.qty and Satchel.sale_revision(row,field_sales_enabled)==trade_sale_rev
+			return row.rev==trade_sale.rev and row.tpl==trade_sale.tpl and row.slot==trade_sale.slot and row.qty==trade_sale.qty and Satchel.sale_revision(row,field_sales_enabled,(field_options&32)!=0)==trade_sale_rev
 	return false
 
-func _ask_sale(row: Dictionary) -> void:
+func _ask_sale(row: Dictionary,drag:=false) -> void:
 	var shop:=_latest_page("left")
-	if trade_kind==-1 or not shop or shop.get_meta("title")!="商店":
+	if trade_kind==-1 or not shop or shop.get_meta("title") not in ["商店","武器店","装备店"]:
 		return
 	if not shop.visible:
 		_raise_panel(shop)
 	trade_sale=row.duplicate()
-	trade_sale_rev=Satchel.sale_revision(row,field_sales_enabled)
-	_server_price(2,row.iid,Satchel.sale_name(row))
+	trade_sale_rev=Satchel.sale_revision(row,field_sales_enabled,(field_options&32)!=0)
+	_server_price(2,row.iid,Satchel.sale_name(row),mini(99,row.qty) if drag else 1)
+	if drag and row.qty==1 and (row.tpl<2000000 or row.tpl>=2100000) and Satchel.Mark.grade(row)<4 and not row.get("plus",0) and not row.get("r1",0) and not row.get("r2",0) and not row.get("addition",0) and not row.get("blessing",0) and not row.get("j1",0) and trade_kind==2:
+		quick_sale_req=trade_req
 
 func _change_order(delta: int) -> void:
 	if trade_kind in [1,2]:
@@ -1951,7 +2009,8 @@ func _server_price(kind:=1,object:=2100001,item:="小生命药",qty:=1) -> void:
 	_send_price(trade_req,kind,object,trade_qty,trade_sale_rev)
 
 func _send_price(request: int,kind: int,object: int,quantity: int,sale_rev:=0) -> void:
-	var body := _u32(1,request)+_u32(2,live_scene)+_u8(3,kind)+_u32(4,2 if kind in [3,5] or (kind==1 and object<2000000) else 1)
+	var smith_sale:bool=kind==2 and _latest_page("left")!=null and _latest_page("left").get_meta("title") in ["武器店","装备店"]
+	var body := _u32(1,request)+_u32(2,live_scene)+_u8(3,kind)+_u32(4,2 if smith_sale or kind in [3,5] or (kind==1 and object<2000000) else 1)
 	body += _q(5,object)+_q(7,1 if kind==5 else sale_rev)+_u32(9,quantity)+_u32(10,0)+_q(11,0)+_q(13,0)
 	_send(MSG_PRICE,body)
 
@@ -2234,6 +2293,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			respawn_enabled=false
 			sized_capable=false
 			can_convert_bag=false
+			converting_cid=0
+			field_options=0
 			sized_ops=0
 			var caps := PackedByteArray()
 			caps.append_array(_str(1, "next"))
@@ -2256,6 +2317,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			respawn_enabled=(_u32_of(body,4)&RESPAWN_BITS)==RESPAWN_BITS
 			sized_capable=(CAPS & _u32_of(body,4) & SIZED_BITS)==SIZED_BITS
 			sized_ops=_u8_of(body,23) if sized_capable else 0
+			field_options=_u8_of(body,27)
+			map_view.open_delphi=(field_options&4)!=0
 			can_convert_bag=sized_capable and _u8_of(body,26)==1
 			road_enabled = (_u32_of(body,4) & Road.BIT) != 0
 			formation.enabled = (_u32_of(body,4) & formation.BIT)!=0
@@ -2356,6 +2419,10 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			bag_slot = -1
 		MSG_END:
 			collecting_people = false
+			market_buying=false
+			if field_options&16 and can_convert_bag and live_cid and not sized_bag and live_cid!=converting_cid and char_rev>0 and map_view.journal.rev>0:
+				converting_cid=live_cid
+				_move_item(23,1,0,1,0)
 			if trade_kind==2 and not _sale_current():
 				_trade_error("行囊物品已变化，请重新选择。")
 			if trade_kind==-1 and trade_commit and trade_done==trade_commit and is_instance_valid(trade_button):
@@ -2428,6 +2495,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			var tpl := _u32_of(body, 15)
 			cells.append({"box": box, "slot": slot, "iid": iid, "tpl": tpl, "qty": _u32_of(body, 17), "rev":_q_of(body,13), "bound":_u8_of(body,22),"dur":_u32_of(body,19),"max_dur":_u32_of(body,20),
 				"plus":_u8_of(body,18),"grade":_u8_of(body,23),"r1":_u32_of(body,24),"r2":_u32_of(body,25),
+				"j1":_u32_of(body,29),"j2":_u32_of(body,30),"addition":_u8_of(body,31),"blessing":_u8_of(body,32),
 				"dig_map":_str_of(body,26),"dig_site":Vector2i(_u16_of(body,27),_u16_of(body,28))})
 			if box == 2 and slot == 1:
 				main_iid = iid
@@ -2457,6 +2525,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				field_mouse.beasts = _u32_of(body,30)
 				field_mouse.fangs = _u32_of(body,31)
 				field_mouse.learned = _u8_of(body,32)
+				field_mouse.load_pattern(self)
 				field_mouse.sync_skills(self,body)
 				var books_now := _u8_of(body,33)
 				var acquired: int = books_now & ~field_mouse.books
@@ -2602,6 +2671,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			var phase_id := _u8_of(body,6)
 			if phase_id==3:
 				# Ground locked at commit. This is not another attack or windup.
+				field_mouse.committed(self,body)
 				field_mouse.ground_commit(self,body)
 				field_area.emit(body)
 			elif phase_id==1:
@@ -2612,6 +2682,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 		MSG_HIT:
 			if _u32_of(body, 1) != live_scene:
 				return
+			field_mouse.committed(self,body)
 			var step_id:=_u32_of(body,5)
 			if (step_id==304 or field_mouse.can_cross(step_id) or (step_id==9005 and field_mouse.hero_return_enabled)) and _u32_of(body,3)!=0 and _u32_of(body,4)==_u32_of(body,3) and _q_of(body,9)==0 and _u16_of(body,8)==0:
 				if step_id==9005:
@@ -2655,6 +2726,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 		MSG_COST:
 			if is_instance_valid(guard_forge):
 				guard_forge.cost(body)
+		0x528d:
+			market_receive(body)
 		MSG_QUOTE:
 			if _u8_of(body,11)==11:
 				if is_instance_valid(mentor):
@@ -2689,14 +2762,22 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 						return
 					trade_button.text="确认购买绑定露水  ·  50,000 AQUA" if balance>=0 else "余额不足"
 				trade_button.disabled = balance<0
+				if trade_kind==2 and quick_sale_req==trade_req and quick_sale_req!=0 and trade_button.is_visible_in_tree():
+					quick_sale_req=0
+					_server_confirm()
 		MSG_REJECT:
 			var code := _u16_of(body, 3)
+			if market_buying or market_req>Time.get_ticks_msec():
+				market_buying=false
+				market_req=0
+				field_mouse.notice({1013:"AQUA 不足",1012:"行囊空间不足",1014:"请走近商人",1011:"商品已换批，请重新选择",1008:"物品或余额已变化，请重选"}.get(code,"请检查材料、等级、已学技能或本阶段祝福次数"))
 			if code==1007 and live_cid and _u8_of(body,4)==1 and _u16_of(body,8)>0:
 				status_lbl.text = "对方已拒绝，%d 秒后可再次邀请"%ceili(_u16_of(body,8)/20.)
 				field_mouse.notice(status_lbl.text)
 				return
 			if live_cid and field_mouse.combat_wait(self,body,code):
 				return
+			field_mouse.cast_failed(_u32_of(body,1))
 			if is_instance_valid(mentor) and _u32_of(body,1)==0 and mentor.rejected(code):
 				return
 			if is_instance_valid(guard_forge) and guard_forge.rejected(_u32_of(body,1),code):

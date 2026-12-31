@@ -36,6 +36,12 @@ var order := []
 # The visual order never replaces a physical slot in requests or drag data.
 func arrange() -> void:
 	order.clear()
+	if is_storage() and "field_options" in host and host.field_options&16:
+		grid=Grid.new()
+		grid.vault_layout(items,template)
+		size.y=maxi(365,grid.rows_count*42+108)
+		get_parent().custom_minimum_size.y=size.y
+		return
 	if anchored:
 		grid=host.bag_layout
 		grid_note=""
@@ -95,7 +101,7 @@ func confirm_conversion() -> void:
 func can_sort() -> bool:
 	if anchored:
 		return grid!=null and not storing() and not trading()
-	return page==BAG or is_storage()
+	return page==BAG or (is_storage() and not grid)
 
 func can_claim_sorted() -> bool:
 	return page==OVERFLOW and items.has(selected) and is_instance_valid(host) and "sized_ops" in host and host.sized_bag and (host.sized_ops&2)!=0 and host.bag_layout!=null
@@ -243,13 +249,18 @@ static func group(tpl: int) -> int:
 
 # -1 is unsupported, 0 keeps the original price wire for potions and main
 # hands. Regional sales need the exact instance revision. Prices come from Q19.
-static func sale_revision(item: Dictionary,field_sales: bool) -> int:
+static func sale_revision(item: Dictionary,field_sales: bool,extended:=false) -> int:
 	if item.get("box")!=BAG or item.get("bound",0) or item.get("qty",0)<1:
 		return -1
 	var tpl:=int(item.tpl)
 	var family:=tpl/1000
-	if group(tpl) or tpl==1074040:
+	if group(tpl) or tpl==1074040 or (extended and tpl==2100030):
 		return 0
+	if extended and field_sales and item.get("rev",0)>0:
+		if tpl in range(2000001,2000013) or tpl in range(2000021,2000024) or tpl in range(2000031,2000037):
+			return item.rev
+		if (family in range(1011,1017) or family in range(1031,1036) or family in range(1041,1046) or family in range(1051,1056) or family in range(1061,1065)) and tpl%1000 in range(1,201) and item.qty==1 and item.get("grade",0) in range(1,8) and item.get("max_dur",0)==1000 and item.get("dur",-1) in range(0,1001):
+			return item.rev
 	if tpl%1000 not in range(1,201):
 		return -1
 	if family in range(1001,1007) or family in range(1021,1024):
@@ -269,7 +280,7 @@ static func sale_revision(item: Dictionary,field_sales: bool) -> int:
 
 static func sale_name(item: Dictionary) -> String:
 	var title: String=template(item.tpl).get("name","物品")
-	if group(item.tpl):
+	if template(item.tpl).get("kind",0)!=1:
 		return title
 	return Mark.NAMES[Mark.grade(item)]+"·"+title+(" +%d"%item.plus if item.get("plus",0) else "")
 
@@ -383,7 +394,7 @@ func storing() -> bool:
 	return is_instance_valid(host) and is_instance_valid(host.vault) and not host.vault.is_queued_for_deletion()
 
 func trading() -> bool:
-	return is_instance_valid(host) and host._latest_page("left")!=null and host._latest_page("left").get_meta("title")=="商店"
+	return is_instance_valid(host) and host._latest_page("left")!=null and host._latest_page("left").get_meta("title") in ["商店","武器店","装备店"]
 
 func tabs() -> Array:
 	if is_storage():
@@ -470,7 +481,7 @@ func update_items(rows: Array, job: int) -> void:
 	if not engraving.is_empty() and (not items.has(selected) or engraving!=etch_version(items[selected])):
 		engraving.clear()
 		feedback = ""
-	set_process(not Icons.Loot.Comfort.reduced and ((page==RUNES and main.get("plus",0)>0) or items.values().any(func(row):return row.get("plus",0)>0)))
+	set_process(not Icons.Loot.Comfort.reduced and (page!=RUNES or (page==RUNES and main.get("plus",0)>0) or items.values().any(func(row):return row.get("plus",0)>0)))
 	if selected<0 and not worn_slot:
 		chosen_side = 0
 		selected = -1 if items.is_empty() else int(items.keys().min())
@@ -524,7 +535,7 @@ func show_rack() -> bool:
 	if active!=rack.visible:
 		rack.visible=active
 		position.y=rack.HEIGHT if active else 0
-		get_parent().custom_minimum_size.y=402+position.y
+		get_parent().custom_minimum_size.y=(310 if active else 402)+position.y
 		get_parent().get_parent().scroll_vertical=0
 		if not active:
 			worn_slot=0
@@ -581,7 +592,7 @@ func rect_for(slot: int) -> Rect2:
 
 func at(point: Vector2) -> int:
 	if grid:
-		return grid.cells.get(Grid.index(point),-1)
+		return grid.cells.get(Grid.index(point,grid.rows_count),-1)
 	if page==RUNES:
 		return RunePanel.hit(point)
 	if page==GEAR:
@@ -625,12 +636,28 @@ func storage_hint(item: Dictionary) -> String:
 	return "整叠移动 · 同类能放下时优先合叠"
 
 func _get_tooltip(point: Vector2) -> String:
+	var tip:=item_tooltip(point)
+	var row:Dictionary=items.get(at(point),{})
+	if row.has("tpl") and (GemPanel.Art.stone(row.tpl) or row.tpl==GemPanel.Art.ADD):
+		tip=GemPanel.Art.effect(row.tpl)+"\n右键选择装备，或拖到目标装备上"
+	if row.has("tpl") and page!=RUNES and template(row.tpl).get("kind")!=1:
+		var name_:String=template(row.tpl).get("name","物品")
+		if not tip.begins_with(name_):
+			tip=(name_+"\n"+tip).strip_edges()
+	return tip
+
+func item_tooltip(point:Vector2) -> String:
 	if can_claim_sorted() and ORDER_BUTTON.has_point(point):
 		return "只取回当前选中的一件。空位不足时会重新排列行囊。\n护符按新格号生效。放不下时所有物品留在原位。"
 	if page==GEAR and figure and figure.actor and figure.RESET.has_point(point):
 		return "恢复初始角度"
 	if page==GEAR and figure and figure.contains(point,at(point)):
 		return "按住左键拖动旋转 · 双击复位"
+	var gear:Dictionary=items.get(at(point),{})
+	if gear.has("tpl") and page!=RUNES and template(gear.tpl).get("kind")==1:
+		return gear_tip(gear)
+	if trading() and not gear.is_empty():
+		return sale_name(gear)+("\n拖到左侧货架出售" if sale_revision(gear,host.field_sales_enabled,(host.field_options&32)!=0)>=0 else "\n绑定或不可出售")
 	if page==BAG or is_storage():
 		if can_pack() and SIZE_BUTTON.has_point(point):
 			if can_convert():
@@ -662,6 +689,75 @@ func _get_tooltip(point: Vector2) -> String:
 			return "右键兑换 1000 AQUA"
 		return equipment_hint(row)
 	return ""
+
+func gear_tip(row:Dictionary) -> String:
+	var data:=template(row.tpl)
+	var slot:=int(data.get("slot",0))
+	var dims:=Grid.footprint(row.tpl,data)
+	var lines:PackedStringArray=[sale_name(row),"%s    Lv.%d    %d×%d"%[Icons.SLOTS[slot] if slot in range(1,12) else "装备",int(data.get("req_lv",row.tpl%1000)),dims.x,dims.y]]
+	if slot in [1,3,4,5,6,7,11]:
+		var val:=Mark.stat(row,slot)
+		var change:=val-Mark.stat(equipped.get(slot,{}),slot)
+		lines.append(("%s  +%d"%["攻击力" if slot==1 else "防御力",val])+("    对比已穿 %+d"%change if change and row.get("box")==BAG else ""))
+	if row.get("max_dur",0):
+		lines.append("耐久   %d / %d"%[row.dur,row.max_dur])
+	lines.append("角色绑定" if row.get("bound",0) else ("穿戴绑定" if binds_on_wear(row) else "未绑定"))
+	for key in ["r1","r2"]:
+		if row.get(key,0)>0:
+			lines.append("镶嵌   "+str(template(row[key]).get("name","纹片")))
+	if row.get("blessing",0):
+		lines.append("大精灵祝福   Lv.%d"%row.blessing)
+	if row.get("addition",0):
+		lines.append("追加   +%d / 16"%row.addition)
+	if GemPanel.eligible(row):
+		for n in [1,2]:
+			var gem:int=row.get("j%d"%n,0)
+			lines.append("宝石孔 %d    "%n+(template(gem).name+"    "+GemPanel.Art.effect(gem) if gem else "空"))
+	var note:=equipment_hint(row)
+	if row.get("dur",0)>0:
+		note=note.replace("装备攻击 +%d"%Mark.stat(row,1),"").replace("护甲 +%d"%Mark.stat(row,slot),"").replace("\n   空孔","\n空孔").strip_edges()
+	if not note.is_empty():
+		lines.append(note)
+	if trading():
+		lines.append("拖到商店出售" if sale_revision(row,host.field_sales_enabled,(host.field_options&32)!=0)>=0 else "不可出售")
+	return "\n".join(lines)
+
+static func hover_card(value:String,row:Dictionary) -> Control:
+	if not row.has("tpl"):
+		return null
+	var root:=HBoxContainer.new()
+	root.add_theme_constant_override("separation",10)
+	var info:=template(row.tpl)
+	var tint:=Color(Mark.COLORS[Mark.grade(row)]) if info.get("kind")==1 else Icons.GOLD
+	if ResourceLoader.exists("res://assets/item_preview.gd"):
+		var model=load("res://assets/item_preview.gd").new()
+		model.setup(row.tpl,tint)
+		root.add_child(model)
+	var card:=VBoxContainer.new()
+	card.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	root.add_child(card)
+	var parts:=value.split("\n",true,1)
+	for i in parts.size():
+		var label:=Label.new()
+		label.text=parts[i]
+		label.add_theme_color_override("font_color",tint if i==0 else Color("f3e5cb"))
+		label.add_theme_font_size_override("font_size",18 if i==0 else 15)
+		card.add_child(label)
+	var panel:=PanelContainer.new()
+	var bg:=StyleBoxFlat.new()
+	bg.bg_color=Color("110f0df6")
+	bg.border_color=tint.darkened(.25)
+	bg.set_border_width_all(1)
+	bg.set_corner_radius_all(5)
+	bg.set_content_margin_all(13)
+	bg.shadow_size=6
+	bg.shadow_color=Color(0,0,0,.45)
+	panel.add_theme_stylebox_override("panel",bg)
+	panel.add_child(root)
+	return panel
+
+func _make_custom_tooltip(value:String) -> Control:
+	return hover_card(value,items.get(at(get_local_mouse_position()),{}))
 
 func accessory_line(row: Dictionary) -> String:
 	var value:=Mark.accessory_bonus(row)
@@ -799,7 +895,7 @@ func _get_drag_data(point: Vector2):
 	if page==GEAR and figure and figure.dragging:
 		return null
 	var slot := at(point)
-	if not items.has(slot) or page in [OVERFLOW,RUNES] or trading():
+	if not items.has(slot) or page in [OVERFLOW,RUNES] or (trading() and (page!=BAG or sale_revision(items[slot],host.field_sales_enabled,(host.field_options&32)!=0)<0)):
 		return null
 	select(slot)
 	var item: Dictionary = items[slot]
@@ -857,6 +953,8 @@ func _can_drop_data(point: Vector2,data) -> bool:
 		queue_redraw()
 		var box:=worn_target(point,data)
 		return box.has_area() and (not grid or grid.fits(-1,box))
+	if data.inventory==self and is_storage():
+		return false
 	if data.inventory==self and (grid or data.has("layout")):
 		if not grid or data.get("layout")!=grid:
 			return false
@@ -865,7 +963,7 @@ func _can_drop_data(point: Vector2,data) -> bool:
 		if gem_target(data.item,dest) or not swap_target(data.item.slot,target).is_empty():
 			return true
 		return grid.fits(data.item.slot,target) and (not anchored or target!=grid.boxes[data.item.slot])
-	if dest<0 and not (anchored and Grid.index(point)>=0):
+	if dest<0 and not ((anchored or is_storage()) and Grid.index(point,grid.rows_count if grid else 6)>=0):
 		return false
 	if data.inventory==self:
 		return page==BAG and data.item.slot!=dest
@@ -888,7 +986,7 @@ func _drop_data(point: Vector2,data) -> void:
 			var target: Dictionary=items[at(point)]
 			if not GemPanel.eligible(target):
 				feedback = "此物品不能强化或需要修理"
-			elif GemPanel.needed(target.get("plus",0))!=data.item.tpl:
+			elif not GemPanel.accepts(data.item.tpl,target):
 				feedback = "已达 +15" if target.get("plus",0)>=15 else "宝石档位不符"
 			else:
 				gems.open(data.item,target)
@@ -949,6 +1047,8 @@ static func may_store(item: Dictionary,shared: bool) -> bool:
 		return not shared and item.get("bound",0)==1 and not item.get("grade",0)
 	if id==2100030:
 		return not item.get("bound",0)
+	if GemPanel.Art.is_gem(id) or id==2100030:
+		return not shared or not item.get("bound",0)
 	if Mark.Elven.extended(id):
 		return not item.get("bound",0) or (not shared and item.bound==1)
 	if item.get("bound",0):
@@ -987,7 +1087,7 @@ func command(item: Dictionary) -> Array:
 			return ["不可存入仓库",false]
 		return ["确认存入"+("共享页" if shared else "个人仓"),true]
 	if trading():
-		if page!=BAG or sale_revision(item,host.field_sales_enabled)<0:
+		if page!=BAG or sale_revision(item,host.field_sales_enabled,(host.field_options&32)!=0)<0:
 			return ["绑定物品不可出售" if item.get("bound",0) else "药商不收此物品",false]
 		return ["向药商询价",true]
 	if page==GEAR or (page==BAG and item.get("box",0)==GEAR):
@@ -1227,7 +1327,7 @@ func draw_detail(item: Dictionary) -> void:
 	elif item.tpl==GOLD_COIN:
 		extra = "右击兑换，每枚 1000 AQUA"
 	elif GemPanel.Art.is_gem(item.tpl):
-		extra = "目标等级 %s · 不占孔"%GemPanel.RANGES[item.tpl]
+		extra = "目标等级 %s · 不占孔"%GemPanel.RANGES.get(item.tpl,GemPanel.Art.effect(item.tpl))
 	if Mark.Elven.charm(item.tpl) and not storing():
 		extra = Mark.Elven.row(item.tpl).effect
 	var is_rune: bool = Mark.rune(item.tpl) or item.tpl==2000008
@@ -1345,7 +1445,7 @@ func _draw() -> void:
 		line(Vector2(17,162),"行囊位置异常，请重新登录",Icons.GOLD,16,334,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	if grid:
-		amount="%d / 40 格"%grid.cells.size()
+		amount=("%d / 48 格" if is_storage() else "%d / 40 格")%grid.cells.size()
 	if page==OVERFLOW:
 		amount = "共 %d 件"%maxi(items.size(),host.locker_total)
 	var count_x := int(ORDER_BUTTON.end.x)+8 if sortable else 235
@@ -1353,11 +1453,15 @@ func _draw() -> void:
 	if page==GEAR:
 		draw_doll()
 	elif grid:
-		for i in Grid.CAPACITY:
+		for i in grid.rows_count*8:
 			if not grid.cells.has(i):
 				Icons.tile(self,Grid.pixels(Grid.area(i,Vector2i.ONE)),{},{})
 		for id in items:
 			draw_slot(id)
+		if is_storage():
+			var info:="旧仓超出容量，请先取回" if grid.rows_count>6 else "拖至右侧行囊，再确认取回"
+			line(Vector2(17,grid.rows_count*42+82),info if feedback.is_empty() else feedback,Icons.MINT,14,334,HORIZONTAL_ALIGNMENT_CENTER)
+			return
 		draw_placement()
 		var viewed: Dictionary=items.get(hover,items.get(selected,{}))
 		var hint:="8×5 行囊" if anchored else "8×5 试排"
@@ -1372,11 +1476,17 @@ func _draw() -> void:
 			if storing():
 				help="拖至仓库后点击存入确认"
 			elif trading():
-				help="选择物品后确认出售"
+				help="拖到左侧货架出售"
 		line(Vector2(17,292),hint+"    "+help,Icons.MINT,14,334,HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		for i in 48:
 			draw_slot(i)
+	if page in [BAG,GEAR] or is_storage():
+		var msg:=grid_note if not grid_note.is_empty() else feedback
+		if not msg.is_empty():
+			draw_rect(Rect2(13,273,342,30),Color("211711"))
+			line(Vector2(16,293),msg,Icons.GOLD,14,338,HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	Relic.plate(self,Rect2(11,312,346,92),17)
 	var index := hover if items.has(hover) else selected
 	if items.has(index):

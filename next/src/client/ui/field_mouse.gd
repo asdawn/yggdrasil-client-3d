@@ -145,6 +145,9 @@ func bind_skill(s,no: int) -> void:
 	if not learned & (1<<(no-1)):
 		notice(row[0]+"    "+requirement(s.live_job,no))
 		return
+	cancel()
+	if armed:
+		save_pattern(false)
 	bound = no
 	notice("右键已绑定  "+skill_name(s.live_job))
 	s._sync_map()
@@ -159,7 +162,76 @@ func requirement(job: int,no: int) -> String:
 		return "已领书 · Lv.%d 解锁"%((no-1)*10)
 	return ["","Lv.10 猎证","Lv.20 狼谷","Lv.30 西井","Lv.80 哨所","Lv.140 沉没神殿"][no-1]
 
+# One ordered pass per enemy click. Only a matching authoritative hit or
+# area commit consumes a step. Cooldown rejections never consume a step.
+const CHAIN_PATH:="user://skill_sequences.cfg"
+const CHAIN_LIMIT:=6
+var chain_key:=""
+var pattern:Array[int]=[]
+var armed:=false
+var pending:Array[int]=[]
+var cast_seq:=0
+var cast_wait:=0
+var retry_after:=0
+var attempts:=0
 var bound := 1
+
+func load_pattern(s) -> void:
+	var key:=("%s|%s|%d|%d"%[s.session_host,s.login_edit.text.strip_edges(),s.live_cid,s.live_job]).sha256_text()
+	if key==chain_key:
+		return
+	cancel()
+	chain_key=key
+	pattern.clear()
+	armed=false
+	var config:=ConfigFile.new()
+	if not FileAccess.file_exists(CHAIN_PATH) or config.load(CHAIN_PATH)!=OK:
+		return
+	var steps=config.get_value(key,"steps",[])
+	if not steps is Array or steps.size()>CHAIN_LIMIT:
+		return
+	for index in steps:
+		if not index is int or not usable(s.live_job,index):
+			pattern.clear()
+			return
+		pattern.append(index)
+	armed=not pattern.is_empty() and config.get_value(key,"enabled",false)==true
+
+func usable(job:int,no:int) -> bool:
+	return no>=1 and no<=SKILLS.get(job,[]).size() and not SKILLS[job][no-1].is_empty() and (learned&(1<<(no-1)))!=0
+
+func save_pattern(enabled:bool) -> void:
+	cancel()
+	armed=enabled and not pattern.is_empty()
+	if chain_key.is_empty():
+		return
+	var config:=ConfigFile.new()
+	if FileAccess.file_exists(CHAIN_PATH):
+		config.load(CHAIN_PATH)
+	config.set_value(chain_key,"steps",pattern)
+	config.set_value(chain_key,"enabled",armed)
+	if config.save(CHAIN_PATH)!=OK:
+		notice("无法保存连击，本次登录中仍可使用")
+
+func active_slot() -> int:
+	return bound if pending.is_empty() else pending[0]
+
+func committed(s,body:PackedByteArray) -> void:
+	if cast_seq==0 or s._u32_of(body,2)!=cast_seq or s._u32_of(body,5)!=s.live_job*100+active_slot():
+		return
+	cast_seq=0
+	attempts=0
+	pending.pop_front()
+	if pending.is_empty():
+		cancel()
+	else:
+		retry_after=Time.get_ticks_msec()+150
+
+func cast_failed(seq:int) -> void:
+	if cast_seq and seq==cast_seq:
+		cancel()
+		notice("连击中止，请检查目标、距离和法力")
+
 var honours := 0
 var learned := 1
 var mastery := [0,0,0,0,0,0]
@@ -301,6 +373,13 @@ func combat_wait(s,body: PackedByteArray,code: int) -> bool:
 	if s._u32_of(body,10):
 		if seq==s.action_seq:
 			var ticks: int=s._u16_of(body,13)
+			if seq==cast_seq and target==s._u32_of(body,11) and s._u32_of(body,10)==s.live_job*100+active_slot():
+				if attempts>=5:
+					cast_failed(seq)
+				else:
+					cast_seq=0
+					retry_after=Time.get_ticks_msec()+maxi(250,50*maxi(ticks,s._u16_of(body,9))+60)
+				return true
 			notice("技能还需 %.1f 秒"%(ceili(ticks*.5)*.1) if ticks else "正在收招，请稍候")
 		return true
 	if code==1007 and mode=="attack" and last_basic==seq and target==s._u32_of(body,11):
@@ -331,6 +410,10 @@ func ground_commit(s,body: PackedByteArray) -> void:
 	basic_ready_tick=0
 
 func cancel() -> void:
+	pending.clear()
+	attempts=0
+	cast_seq=0
+	retry_after=0
 	last_basic=0
 	basic_ready_tick=0
 	mode = ""
@@ -460,6 +543,12 @@ func visit(s,index: int) -> void:
 func start(s,action: String,id: int,at: Vector2i) -> void:
 	cancel()
 	s.held_direction = 0
+	if action=="skill" and id>0 and armed:
+		for no in pattern:
+			if not usable(s.live_job,no):
+				notice("连击中有未解锁的技能，请重新设置")
+				return
+		pending.assign(pattern)
 	mode = action
 	target = id
 	point = at
@@ -660,7 +749,7 @@ func within_reach(s,at: Vector2i) -> int:
 	var c = s.map_view
 	var distance := Vector2(c.here).distance_to(Vector2(at))
 	var mask := BASIC if distance<=Bag.profile(s.main_tpl,s.live_job,s.weapon_reach_enabled).y else 0
-	if distance<=skill_reach(s.live_job,bound):
+	if distance<=skill_reach(s.live_job,active_slot()):
 		mask |= SKILL
 	if not mask or c._player_safe() or not clear_shot(c,c.here,at):
 		return 0
@@ -695,6 +784,17 @@ func step(s) -> void:
 		if not found:
 			cancel()
 			return
+		if not pending.is_empty():
+			if cast_seq:
+				if now>cast_wait:
+					cast_failed(cast_seq)
+				return
+			if now<retry_after or cooldown_left()>0:
+				return
+			if s.mp<skill_cost[active_slot()-1]:
+				notice("法力不足，连击中止")
+				cancel()
+				return
 		close = (within_reach(s,point) & (SKILL if mode=="skill" else BASIC))!=0
 	if mode=="pick" and not drops.has(target):
 		cancel()
@@ -727,6 +827,14 @@ func step(s) -> void:
 				next_hit = now+int(Bag.profile(s.main_tpl,s.live_job,s.weapon_reach_enabled).x)*50+50
 			return
 		"skill":
+			if not pending.is_empty():
+				var no:=active_slot()
+				s._server_attack(target,s.live_job*100+no)
+				attempts+=1
+				cast_seq=s.action_seq
+				cast_wait=now+8000
+				notice("连击 %d/%d    %s"%[pattern.size()-pending.size()+1,pattern.size(),SKILLS[s.live_job][no-1][0]])
+				return
 			s._server_attack(target,s.live_job*100+bound)
 			notice("施放  "+skill_name(s.live_job))
 	cancel()

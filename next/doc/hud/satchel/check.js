@@ -35,14 +35,19 @@ assert.deepEqual(g.tidy(exact).sort((a,b)=>a.id-b.id).map(r=>r.at),
   [0,2,4,26,28,6,7,30,31,32,33,38,39]);
 assert.equal(g.tidy([...exact,{id:13,w:1,h:1}]),null);
 const input=read('../../../src/client/settings/items.toml').split('[[item]]').slice(1);
-const counts={};
+const counts={},sizes=[];
 for(const tpl of input){
   const get=k=>Number(tpl.match(new RegExp('^'+k+' = (\\d+)','m'))?.[1]||0);
   const id=get('id'),kind=get('kind'),slot=get('slot');
   assert(id&&kind);
   const [w,h]=g.size(id,slot,kind);
+  sizes.push([id,w,h]);
   assert(w>0&&h>0&&w<=8&&h<=5);
   const key=w+'x'+h;counts[key]=(counts[key]||0)+1;
 }
 for(let id=2100101;id<=2100136;id++)assert.deepEqual(g.size(id,0,4),id>=2100131?[1,3]:[1,1]);
+for(let id=2100101;id<=2100136;id++)sizes.push([id,...g.size(id,0,4)]);
+const hash=require('node:crypto').createHash('sha256');
+for(const size of sizes.sort((a,b)=>a[0]-b[0]))hash.update(size.join(',')+'\n');
+assert.equal(hash.digest('hex'),'88d61437952d934bc766285f607eee9330b34439e2fad470b813acac02db9bde');
 console.log('PASS layouts, bounds, overlap, swap, rings, sorting, fragmented refusal, templates',input.length,counts,'+36 elven rows');

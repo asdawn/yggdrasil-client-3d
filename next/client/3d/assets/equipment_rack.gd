@@ -41,8 +41,15 @@ func _get_tooltip(point: Vector2) -> String:
 		return label+" · 空"
 	var item: Dictionary=bag.equipped[id]
 	var title: String=label+" · "+bag.template(item.tpl).name
-	var hint: String=bag.equipment_hint(item)
-	return title+"\n"+(hint+"\n" if not hint.is_empty() else "")+"左键拖回下方空格，右键自动卸下"
+	var hint: String=bag.gear_tip(item)
+	return (hint+"\n" if not hint.is_empty() else "")+"左键拖回下方空格，右键自动卸下"
+
+func _make_custom_tooltip(value:String) -> Control:
+	return bag.hover_card(value,bag.equipped.get(at(get_local_mouse_position()),{}))
+
+func _process(_dt:float) -> void:
+	if visible and over>0 and not bag.Icons.Loot.Comfort.reduced:
+		queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouse or not bag.figure:

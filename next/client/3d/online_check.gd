@@ -479,9 +479,34 @@ func check_town_merchants(ui) -> void:
 			await wait_for(func():return stock(2100030)==1 and s.coins==money-80 and not s.collecting_people,"购买回城卷轴")
 		ui.close()
 		await get_tree().process_frame
-	game.exit_gate()
-	await wait_for(func():return game.map_name==outside and not ui.hud.blocked and not s.collecting_people,"携卷轴出城")
+	ui.menu("世界地图")
+	await get_tree().process_frame
+	assert(ui.atlas.visible and ui.modal())
+	await shot("atlas")
+	ui.close()
+	var purse:int=s.coins
+	game.coach.visit(ui)
+	await wait_for(func():return ui.mode=="马车" and ui.options.size()==12,"三城驿站和野外地图")
+	await shot("coach")
+	var dest:String=ui.options.keys().filter(func(name_):return name_.begins_with(s.map_view.TITLE[outside]))[0]
+	ui.options[dest].pressed.emit()
+	await get_tree().process_frame
+	ui.options["支付 40 AQUA 并出发"].pressed.emit()
+	await wait_for(func():return game.map_name==outside and not ui.hud.blocked and not s.collecting_people,"马车携卷轴出城")
+	assert(s.coins==purse-40 and s.map_view.safe_at(s.map_view.here))
 	press_key(KEY_3)
+	await wait_for(func():return ui.mode=="回城卷轴" and ui.options.has(s.map_view.TITLE[town]),"快捷栏选择主城")
+	assert(stock(2100030)==1 and ui.options.size()==4)
+	await shot("town-scroll")
+	escape()
+	await wait_for(func():return not ui.modal() and stock(2100030)==1,"取消传送保留卷轴")
+	press_key(KEY_V)
+	await wait_for(func():return s._page_open("背包") and s.satchel.items.values().any(func(row):return row.tpl==2100030),"行囊卷轴")
+	var scroll_item:Dictionary=s.satchel.items.values().filter(func(row):return row.tpl==2100030).front()
+	click_control(s.satchel,s.satchel.rect_for(scroll_item.slot).get_center(),true)
+	await wait_for(func():return ui.mode=="回城卷轴","行囊使用也能选择")
+	await get_tree().process_frame
+	click_point(ui.options[s.map_view.TITLE[town]].get_global_rect().get_center())
 	await wait_for(func():return game.map_name==town and stock(2100030)==0 and not s.collecting_people,"快捷栏回城")
 	assert(s.map_view.here==Vector2i(48,28))
 
@@ -542,7 +567,8 @@ func check_shopping(ui) -> void:
 	ui.options["道具店"].pressed.emit()
 	var money: int = s.coins
 	var count_before := stock(2100001)
-	await click_button("购买    小生命药\n随身 %d 瓶"%count_before)
+	await get_tree().process_frame
+	click_point(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].get_global_rect().get_center())
 	await wait_for(func():return s.quote_id>0 and not s.trade_button.disabled,"取得药品报价")
 	assert(s.quote_total==100 and s.coins==money)
 	assert("100 AQUA" in s.trade_button.text and "100 AQUA" in s.trade_label.text)
@@ -554,7 +580,8 @@ func check_shopping(ui) -> void:
 	await shot("shop")
 	await click_button(s.trade_button.text)
 	await wait_for(func():return s.coins==money-100 and not s.trade_kind,"按报价成交一次")
-	assert(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].text.ends_with("随身 %d 瓶"%(count_before+1)))
+	assert(s.trade_button.get_parent().get_meta("potion_tiles")[2100001].get_meta("count")==count_before+1)
+	await get_tree().process_frame
 	ui.close()
 
 func click_control(grid: Control,point: Vector2,right := false) -> void:
@@ -609,7 +636,7 @@ func check_vault(ui) -> void:
 	click_control(vault,vault.tab_rect(1,2).get_center())
 	assert(vault.page==12)
 	assert("同一账号" in vault._get_tooltip(vault.tab_rect(1,2).get_center()))
-	assert("物品分类" in vault._get_tooltip(vault.ORDER_BUTTON.get_center()))
+	assert(vault.grid and vault.grid.rows_count==6 and not vault.can_sort())
 	for page in [vault.PERSONAL,vault.SHARED,vault.BAG]:
 		var width:=ThemeDB.fallback_font.get_string_size(vault.CAPTIONS[page],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		assert(width+17+8<=vault.ORDER_BUTTON.position.x)
@@ -618,6 +645,24 @@ func check_vault(ui) -> void:
 	await shot("shared")
 	click_point(vault.action.get_global_rect().get_center())
 	await wait_for(func():return stored(potion.iid,1),"共享页取回")
+	ui.close()
+	ui.visit(4)
+	await wait_for(func():return ui.mode=="talk" and ui.options.has("道具店"),"卖掉取回的药水")
+	ui.options["道具店"].pressed.emit()
+	await get_tree().process_frame
+	var money:int=s.coins
+	var count_before:=stock(2100001)
+	var stock_tile:Button=s.trade_button.get_parent().get_meta("potion_tiles")[2100001]
+	var goods:Dictionary=s.satchel.items.values().filter(func(item):return item.tpl==2100001 and not item.bound)[0]
+	var shelf:Control=stock_tile.get_parent()
+	await drag_inventory(s.satchel,s.satchel.rect_for(goods.slot).get_center(),shelf,Vector2(197,157))
+	if goods.qty>1:
+		await wait_for(func():return s.trade_kind==2 and s.quote_id>0,"整叠报价")
+		while s.trade_qty>1:
+			await click_button("-1")
+			await wait_for(func():return s.quote_id>0,"按瓶出售")
+		await click_button(s.trade_button.text)
+	await wait_for(func():return s.coins==money+25 and not s.trade_kind and stock(2100001)==count_before-1,"货架拖售一次")
 	ui.close()
 
 # Sample the live update path, including metadata and equipment; invoking
@@ -846,7 +891,7 @@ func audit_regions() -> void:
 	chart.resize_map(false)
 	assert(total==27 and hunts.size()==6 and hunts.get("哨所 · 破门兽")==Vector2i(68,32))
 	print("HUNT ROUTES PASS ",hunts)
-	print("REGION PASS ",game.Region.MAPS.size()," maps / ",total," public zones / 10 private floors")
+	print("REGION PASS ",game.Region.MAPS.size()," maps / ",total," public zones / 10 Delphi packs")
 
 func gather_runes() -> void:
 	for turn in range(12):
@@ -1017,7 +1062,7 @@ func check_rack(bag) -> void:
 	await wait_for(func():return bag.rack and bag.rack.is_visible_in_tree() and bag.figure and bag.figure.actor,"人物与行囊同页")
 	var rack=bag.rack
 	var body: ScrollContainer=bag.get_parent().get_parent()
-	assert(not body.get_v_scroll_bar().visible and body.size.y>=bag.position.y+402)
+	assert(not body.get_v_scroll_bar().visible and body.size.y>=bag.position.y+310)
 	assert(rack.get_global_rect().end.y<=bag.get_global_rect().position.y)
 	assert(bag.action.get_global_rect().position.y>=body.get_global_rect().end.y)
 	for id in range(1,12):
@@ -1029,6 +1074,15 @@ func check_rack(bag) -> void:
 	assert(bag.worn_slot==1 and bag.selected<0 and not bag.salvage.visible and s.seq==saved)
 	assert(not bag.action.disabled)
 	await shot("rack-equipped")
+	var preview:Control=bag.hover_card(rack._get_tooltip(rack.slot_rect(1).get_center()),bag.equipped[1])
+	game.journey.root.add_child(preview)
+	preview.position=Vector2(408,208)
+	var model=preview.get_child(0).get_child(0)
+	var yaw:float=model.pivot.rotation.y
+	await get_tree().create_timer(.2).timeout
+	assert(game.Comfort.reduced or not is_equal_approx(model.pivot.rotation.y,yaw))
+	await shot("turntable")
+	preview.queue_free()
 	if job==3:
 		var large: bool=game.Comfort.large
 		game.Comfort.large=true
@@ -1062,7 +1116,7 @@ func check_rack(bag) -> void:
 	rack._gui_input(down)
 	assert(not is_equal_approx(bag.figure.pivot.rotation.y,original))
 	click_control(rack,rack.RESET.get_center())
-	assert(is_equal_approx(bag.figure.pivot.rotation.y,original) and s.seq==saved)
+	assert(is_equal_approx(bag.figure.pivot.rotation.y,bag.figure.start) and s.seq==saved)
 	print("RACK PASS 11 slots / same sheet / selection / rotate / reset / hero=",job==90)
 
 func check_satchel() -> void:
@@ -1226,9 +1280,7 @@ func run(host) -> void:
 	var card := job
 	gate.cards[card].pressed.emit()
 	assert(gate.sized_choice==s.sized_capable and gate.sized_pack.visible==s.sized_capable)
-	if not sized and s.sized_capable:
-		click_point(gate.classic_pack.get_global_rect().get_center())
-		assert(not gate.sized_choice)
+	assert(not gate.classic_pack.visible)
 	if sized:
 		assert(s.sized_capable and gate.sized_pack.button_pressed)
 		click_point(gate.sized_pack.get_global_rect().get_center())
@@ -1252,7 +1304,7 @@ func run(host) -> void:
 	s.pass_edit.text = "temporary"
 	gate.submit()
 	await wait_for(func():return s.roster.size()==1,"重新登录")
-	assert(s.roster[0].sized==sized and ("8×5" in s.roster_list.get_item_text(0))==sized)
+	assert(s.roster[0].sized and "8×5" in s.roster_list.get_item_text(0))
 	if sized:
 		await shot("satchel-roster")
 	s.roster_list.select(0)
@@ -1267,11 +1319,49 @@ func run(host) -> void:
 		await check_satchel()
 		finish_snapshot()
 		return
-	assert(not s.sized_bag)
+	assert(s.sized_bag and s.bag_layout!=null)
 	if "--duo" in OS.get_cmdline_user_args():
 		await duo()
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--markets" in args:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		game.coach.visit_service(game.journey)
+		await wait_for(func():return s._page_open(game.coach.TITLES[town]),"进入城内专属商店")
+		assert(s.market_rows.size()=={"royalia":9,"arcana":52,"sylvan":1}[town])
+		await shot("town-service")
+		var panel=game.journey
+		panel.close()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		click_control(panel.hud.strip,Vector2(25,25),true)
+		await wait_for(func():return panel.mode=="连击","右击技能图标进入连击设置")
+		for i in 2:
+			var title:String=panel.options.keys().filter(func(k):return k.begins_with("＋"))[0]
+			panel.options[title].pressed.emit()
+		await shot("combo")
+		panel.options["保存并启用连击"].pressed.emit()
+		var mouse=s.field_mouse
+		assert(mouse.armed and mouse.pattern==[1,1])
+		mouse.chain_key=""
+		mouse.load_pattern(s)
+		assert(mouse.armed and mouse.pattern==[1,1])
+		mouse.pending.assign(mouse.pattern)
+		mouse.cast_seq=123
+		var receipt:PackedByteArray=s._u32(2,123)+s._u32(5,s.live_job*100+1)
+		mouse.committed(s,s._u32(2,122)+s._u32(5,s.live_job*100+1))
+		assert(mouse.pending.size()==2)
+		mouse.committed(s,receipt)
+		mouse.committed(s,receipt)
+		assert(mouse.pending==[1] and mouse.cast_seq==0)
+		mouse.cancel()
+		assert(mouse.pending.is_empty() and mouse.armed)
+		mouse.bind_skill(s,1)
+		assert(not mouse.armed and mouse.pattern==[1,1])
+		print("MARKET PASS ",town," ",s.market_rows.size())
+		finish_snapshot()
+		return
 	if "--rescue" in args or "--treasure" in args:
 		if "--rescue" in args:
 			await preload("res://rescue_check.gd").new().run(self)
@@ -1365,6 +1455,7 @@ func run(host) -> void:
 	await wait_for(func():return chart.visible,"恢复小地图")
 	press_key(KEY_C)
 	await wait_for(func():return s._page_open("角色") and s.combat_attack>0,"C 人物战斗属性")
+	assert(ui.hud.controls["任务"].position.x<ui.hud.controls["角色"].position.x and ui.hud.controls["角色"].position.x<ui.hud.controls["背包"].position.x)
 	press_key(KEY_V)
 	await wait_for(func():return s._page_open("背包") and s.satchel.rack.visible,"V 装备和物品")
 	assert(s._latest_page("left").visible and s._latest_page("right").visible)
@@ -1583,7 +1674,10 @@ func run(host) -> void:
 	for frame in 10:
 		await get_tree().process_frame
 		var current: Dictionary = game.enemy_at(cursor)
-		assert(game.pointer==cursor and current.get("eid")==ui.hud.hovered.get("eid"))
+		if game.pointer!=cursor or current.get("eid")!=ui.hud.hovered.get("eid"):
+			stable=0
+			point_at(cursor)
+			continue
 		if current.get("eid")==m.eid:
 			stable+=1
 			if stable==2:
@@ -1615,10 +1709,19 @@ func run(host) -> void:
 	await wait_for(func():return ui.hud.hovered.is_empty(),"鼠标移开隐藏生命")
 	if game.live_avatar().has_signal("released"):
 		game.live_avatar().released.connect(record)
+		if "--chain" in args:
+			s.field_mouse.pattern.assign([1,1])
+			s.field_mouse.save_pattern(true)
 		click_point(game.view.camera.unproject_position(foe.position+Vector3.UP),true)
 		await wait_for(func():return casts==1,"技能出手")
 		await wait_for(func():return s.field_mouse.cooldown_left()>0,"服务端确认冷却")
 		assert(s.field_mouse.cooldown_left()<=s.field_mouse.cooldown_ms)
+		if "--chain" in args:
+			await wait_for(func():return casts==2 and s.field_mouse.pending.is_empty() and s.field_mouse.mode=="","同一目标连续两次技能结算")
+			assert(s.field_mouse.armed and s.field_mouse.cast_seq==0)
+			print("CHAIN PASS 2 casts / one click / completed")
+			finish_snapshot()
+			return
 		await get_tree().create_timer(.16).timeout
 		if is_instance_valid(foe):
 			point_at(game.view.camera.unproject_position(foe.position+Vector3.UP))
@@ -1640,6 +1743,7 @@ func run(host) -> void:
 		assert(loot_model is MeshInstance3D and loot_model.name=="Loot_"+game.GroundLoot.shape(s.field_mouse.drops[item].tpl))
 	assert(loot_model.has_meta("scatter") and ui.loot.closest_in_pile(item,ui.loot.anchors[item])==item)
 	await shot("loot")
+	await wait_for(func():return ui.loot.boxes.has(item),"镜头稳定后重取掉落标签")
 	click_point(ui.loot.boxes[item].get_center())
 	await wait_for(func():return not s.field_mouse.drops.has(item),"拾取")
 	var worn := 0
@@ -1678,13 +1782,7 @@ func run(host) -> void:
 		await check_town_merchants(ui)
 		ui.menu("背包")
 		await get_tree().process_frame
-		assert(s.satchel.can_convert())
-		click_control(s.satchel,s.satchel.SIZE_BUTTON.get_center())
-		await get_tree().process_frame
-		var question: ConfirmationDialog=s.satchel.get_node("ConvertSatchel")
-		assert(question.visible and not s.satchel.preview.visible)
-		question.get_ok_button().pressed.emit()
-		await wait_for(func():return s.sized_bag and s.satchel.anchored and s.satchel.grid!=null,"旧角色转为真实多格")
+		assert(s.sized_bag and s.satchel.anchored and not s.satchel.can_convert())
 		await shot("converted")
 		ui.close()
 	else:

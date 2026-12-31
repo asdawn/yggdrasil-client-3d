@@ -1,5 +1,5 @@
 extends SubViewport
-## One still per change. Never reparent the field avatar or the fitting-room model.
+## Rate-limited turntable. Never reparent the field avatar or the fitting-room model.
 const FRAME := Rect2(64,59,240,244)
 var start := .34
 const LEFT := [1,2,5,8,9,10]
@@ -11,6 +11,21 @@ var actor
 var source := 0
 var signature := []
 var dragging := false
+var pause_until:=0
+var elapsed:=0.
+
+func _process(delta:float) -> void:
+	if not actor or dragging or not get_parent().is_visible_in_tree() or preload("res://ui/comfort.gd").reduced or Time.get_ticks_msec()<pause_until:
+		return
+	elapsed+=delta
+	if elapsed<.033:
+		return
+	pivot.rotation.y+=minf(.1,elapsed)*.52
+	elapsed=0
+	render_target_update_mode=UPDATE_ONCE
+	get_parent().queue_redraw()
+	if get_parent().rack:
+		get_parent().rack.queue_redraw()
 
 func _ready() -> void:
 	size = Vector2i(FRAME.size*2.)
@@ -85,9 +100,12 @@ func handle(event: InputEventMouse,slot: int,frame:=FRAME,reset:=RESET) -> bool:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			var held:=dragging
+			if held:
+				pause_until=Time.get_ticks_msec()+2400
 			dragging=false
 			return held
 		if reset.has_point(event.position):
+			pause_until=Time.get_ticks_msec()+2400
 			pivot.rotation.y=start
 			render_target_update_mode=UPDATE_ONCE
 			return true

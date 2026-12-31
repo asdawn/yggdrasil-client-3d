@@ -37,7 +37,7 @@ def stage(folder, engine=GODOT):
     shutil.copyfile(ROOT/".next-root", folder/".next-root")
     shutil.copyfile(ROOT/"doc/Windows_Beta.md", folder/"开始游戏.txt")
     (folder/"Online.cmd").write_text(
-        '@echo off\nstart "" "%~dp0bin\\Godot.exe" --path "%~dp0src\\client"\n',
+        '@echo off\nstart "" "%~dp0bin\\Godot.exe" --path "%~dp0src\\client" -- --server=116.148.192.117:54321\n',
         encoding="ascii", newline="\r\n")
     stage_project(folder/"src/client")
     stage_models(folder)

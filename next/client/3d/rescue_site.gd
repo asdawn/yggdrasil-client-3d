@@ -6,6 +6,7 @@ const Art = preload("res://art.gd")
 const MINT := Color("82ffd4")
 const IRON := Color("454452")
 const OAK := Color("794328")
+var beacon:Node3D
 var tag: Label3D
 var wagon: Node3D
 var portal: Node3D
@@ -77,6 +78,13 @@ func _build(game) -> void:
 			Art.box(wagon,Vector3(0,h,side*.87),Vector3(1.4,.12,.12),OAK)
 			for z in [-.87,.87]:
 				Art.box(wagon,Vector3(side*.65,h,z),Vector3(.15,.16,.15),Art.GOLD)
+	beacon=Node3D.new()
+	add_child(beacon)
+	for i in 4:
+		var bar:=Art.box(beacon,Vector3(sin(i*PI/2),cos(i*PI/2),0)*.13,Vector3(.2,.032,.032),Color("ffcd63"))
+		bar.rotation.z=i*PI/2
+		bar.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon.rotation.z=PI/4
 	tag = Region.label(self,"",game.view.hud.get_theme_font("font"),2.82,MINT)
 
 func update_site(game) -> void:
@@ -99,6 +107,10 @@ func update_site(game) -> void:
 		captive.rotation.y = -.55
 	var imprisoned: bool = q.active(q.city)
 	wagon.visible = imprisoned
+	beacon.visible=q.stage==q.WAITING
+	beacon.position.y=2.35 if game.Comfort.reduced else 2.35+.06*sin(Time.get_ticks_msec()*.003)
+	if beacon.visible and not game.Comfort.reduced:
+		beacon.rotation.y+=get_process_delta_time()*1.4
 	if q.stage==q.PORTAL and not portal:
 		portal = _portal()
 	if portal:
@@ -122,8 +134,7 @@ func update_site(game) -> void:
 
 func pick(game,point: Vector2) -> bool:
 	var q = game.shell.rescue
-	if not visible or not q.active(q.city) or not q.is_here(game.shell.map_view) or not game.view.hit_object(point,position,2.6,.65):
+	if not visible or q.stage==q.HOME or not q.is_here(game.shell.map_view) or not game.view.hit_object(point,position,2.6,.65):
 		return false
-	if not q.interact(game.journey):
-		game.journey.travel(q.approach())
+	q.visit(game.journey)
 	return true
