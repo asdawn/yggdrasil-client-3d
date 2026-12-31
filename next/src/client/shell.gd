@@ -976,8 +976,9 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		var axes := ["力", "敏", "体", "灵"]
 		for i in axes.size():
 			var row := Label.new()
-			row.position = Vector2(18, 214 + i * 38)
-			row.size = Vector2(200, 32)
+			row.position = Vector2(47, 211 + i * 38)
+			row.size = Vector2(190, 32)
+			row.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			sheet.add_child(row)
 			stat_labels.append(row)
 			var plus := Button.new()
@@ -994,6 +995,7 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 			sheet.add_child(minus)
 		draft_status = Label.new()
 		draft_status.name = "draft_status"
+		draft_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		draft_status.add_theme_color_override("font_color",Hud.Bronze.MINT)
 		draft_status.position = Vector2(16, 370)
 		draft_status.size = Vector2(340, 28)
@@ -1087,6 +1089,7 @@ func _paint_stats() -> void:
 		var crit:="%.2f%%"%(combat_crit/100.) if combat_crit>=0 else "—"
 		var shown:=_projection(combat_attack,atk,preview) if combat_raw or live_job not in [2,4,6] or live_level<77 or not gain else "%d → 待确认"%combat_attack
 		var speed:=Satchel.profile(main_tpl,live_job,weapon_reach_enabled)
+		stat_combat.update_growth(live_level,live_xp,next_xp,stat_draft)
 		stat_combat.update_values(hp,max_hp,mp,max_mp,2*int(stat_draft[2]),int(stat_draft[3]),[shown if combat_attack else "—",_projection(combat_armour,defence,preview) if combat_attack else "—","100%" if combat_attack else "—",crit,str(combat_luck) if combat_attack else "—","%.2f 秒"%(speed.x*.05)])
 	var names := ["力量", "敏捷", "体力", "精神"]
 	for i in stat_labels.size():

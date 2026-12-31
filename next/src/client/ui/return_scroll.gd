@@ -32,3 +32,39 @@ static func city(id:int) -> Texture2D:
 		tile.filter_clip=true
 		cities[id]=tile
 	return cities[id]
+
+# Preserve the native button, including its label and keyboard focus.
+static func style_card(tile:Button,id:int,large:bool,markets:bool) -> void:
+	tile.custom_minimum_size.y=106 if large else 88
+	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	tile.draw.connect(draw_card.bind(tile,id,large,markets))
+
+static func draw_card(tile:Button,id:int,large:bool,markets:bool) -> void:
+	var active:=tile.is_hovered() or tile.has_focus()
+	var accent:Color=[Color.WHITE,Color("ffce89"),Color("a6e7c1"),Color("b8cdff")][id]
+	var shade:Color=[Color.BLACK,Color("331c16"),Color("0d2a25"),Color("191e39")][id]
+	var gold:=Color("ffdf93") if active else Color("9b7845")
+	var box:=Rect2(Vector2.ZERO,tile.size)
+	var h:=tile.size.y
+	var w:=tile.size.x
+	var edge:=floorf(h*1.78)
+	var fade:=floorf(edge*.25)
+	if active:
+		shade=shade.lightened(.08)
+	tile.draw_rect(box,shade)
+	tile.draw_texture_rect(city(id),Rect2(2,2,edge-2,h-4),false,Color.WHITE if active else Color("e7dcc9"))
+	for k in int(fade):
+		tile.draw_rect(Rect2(edge-fade+k,2,1,h-4),Color(shade,smoothstep(0.,fade-1,k)))
+	tile.draw_rect(box.grow(-.5),gold,false,1.)
+	tile.draw_rect(box.grow(-3.5),Color(gold,.5),false,1.)
+	var x:=edge-6
+	var y:=floorf(h/2)
+	tile.draw_line(Vector2(x,y+2),Vector2(w-32,y+2),Color(gold,.56))
+	tile.draw_string(tile.get_theme_default_font(),Vector2(x,y-6),tile.text,HORIZONTAL_ALIGNMENT_LEFT,w-x-24,24 if large else 20,accent)
+	var caption:String=["","王城  ·  黑市珍品","森林  ·  装备祝福","魔法  ·  宝石合成"][id] if markets else ["","战士之城","精灵之城","魔法之城"][id]
+	tile.draw_string(tile.get_theme_default_font(),Vector2(x,y+(30 if large else 25)),caption,HORIZONTAL_ALIGNMENT_LEFT,w-x-12,18 if large else 15,Color("ebd8b9"))
+	var tip:=Vector2(w-13,y-11)
+	tile.draw_polyline(PackedVector2Array([tip+Vector2(-7,-7),tip,tip+Vector2(-7,7)]),gold,2.,true)
+	for corner in [Vector2(5,5),Vector2(5,h-5),Vector2(w-5,5),Vector2(w-5,h-5)]:
+		var v:Vector2=(box.get_center()-corner).sign()
+		tile.draw_colored_polygon(PackedVector2Array([corner,corner+v*Vector2(12,0),corner+v*3,corner+v*Vector2(0,12)]),gold)

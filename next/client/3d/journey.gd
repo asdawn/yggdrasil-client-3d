@@ -202,6 +202,8 @@ func choose_town(item:Dictionary) -> void:
 		tile.add_theme_color_override("font_color",[s.Hud.GOLD,Color("ffdc94"),Color("9eedbe"),Color("bec9ff")][id])
 		tile.custom_minimum_size.y=67
 		tile.tooltip_text=title+"   ·   主城安全区  (48, 28)"
+		if id:
+			preload("res://ui/return_scroll.gd").style_card(tile,id,game.Comfort.large,(s.field_options&72)==72 and s.sized_bag)
 	finish()
 
 func return_to_town(item:Dictionary,id:int,cid:int,scene:int) -> void:
