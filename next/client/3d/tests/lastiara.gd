@@ -448,7 +448,7 @@ func run() -> void:
     var actors := []
     for i in 2:
         var actor = library.make(library.player_key(90, 2))
-        if not actor or not actor.has_method("set_weapon") or not actor.motion.fitted_sword or not actor.sword_hand:
+        if not actor or not actor.has_method("set_weapon") or not actor.motion.fitted_sword or not actor.sword_hand or not actor.locomotion:
             push_error("R99 is not the active default")
             quit(1)
             return

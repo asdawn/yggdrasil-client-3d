@@ -2,6 +2,10 @@
 
 [主仓库与开发索引](https://github.com/asdawn/yggdrasil-next/blob/master/REPOSITORIES.md) · [操作与存档](next/client/3d/README.md) · [Windows 版说明](next/doc/Windows_Beta.md)
 
+## 0.1.0-beta.3-motion
+
+Esc 配置常驻小地图，Tab 开关区域地图。新版 3D 客户端默认多格行囊，支持从人物装备槽卸到指定格、拖回人物穿戴和加点前预览。旧角色转换行囊与暴击率显示需要配套服务端。星辉拉丝媞雅拉新增原骨架步态和出剑过渡，详见[动作交接与验收](next/doc/人物动作优化与验收.md)。
+
 ## 0.1.0-beta.2-town
 
 三城商店、回城卷轴、英灵普通装备与掉落、四格快捷物品、单选技能和 C / V / Z 面板。请使用配套服务端，详见 [Windows 试玩说明](next/doc/Windows_Beta.md)。

@@ -125,7 +125,7 @@ func original(file: String,key: String) -> Node3D:
 	var id:=file.get_file().get_basename()
 	if STARTERS.has(id):
 		actor.motion.starter=id
-	if actor.setup(visual,key):
+	if actor.setup(visual,key,id=="lastiara_r99_field"):
 		return actor
 	actor.free()
 	return visual

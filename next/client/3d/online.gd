@@ -537,7 +537,7 @@ func _process(delta: float) -> void:
 		barriers.track(visible_model,c.here)
 	if visible_model.has_method("strike"):
 		visible_model.moving = not jumping and diff.length()>.01 and shell.hp>0
-		visible_model.running = c.step_duration<=c.STEP_TICKS
+		visible_model.running = c.gait.run>.5 if c.follow_server else c.step_duration<=c.STEP_TICKS
 	var seen := {}
 	var present := {}
 	if city and shell.mentor_enabled:
@@ -754,6 +754,11 @@ func _input(event: InputEvent) -> void:
 	if active and shell.live_cid and shell.road.room==0 and journey and journey.hud.f:
 		if event is InputEventKey:
 			var focus:=get_viewport().gui_get_focus_owner()
+			if event.keycode==KEY_TAB and event.pressed and not (focus is LineEdit or focus is TextEdit) and not (event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed):
+				if not event.echo:
+					journey.toggle_map()
+				get_viewport().set_input_as_handled()
+				return
 			if not (focus is LineEdit or focus is TextEdit) and journey.hud.shortcut(event):
 				get_viewport().set_input_as_handled()
 				return

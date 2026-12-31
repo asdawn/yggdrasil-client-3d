@@ -492,6 +492,7 @@ func check_shopping(ui) -> void:
 	await click_button("+")
 	await get_tree().process_frame
 	assert(s.stat_draft[0]==1 and s.free_points==before and "→" in s.stat_labels[0].text)
+	assert("→" in s.stat_combat.text and "100%" in s.stat_combat.text and s.combat_crit>=1000)
 	await shot("growth")
 	await click_button("−")
 	await get_tree().process_frame
@@ -1083,6 +1084,15 @@ func check_satchel() -> void:
 	assert(bag.anchored and bag.grid and not bag.can_pack() and bag.items.is_empty())
 	await check_rack(bag)
 	var iid: int=s.main_iid
+	if job==90:
+		var rack=bag.rack
+		var target:Vector2=bag.Grid.pixels(bag.Grid.area(3,Vector2i.ONE)).get_center()
+		await drag_inventory(rack,rack.slot_rect(1).get_center(),bag,target)
+		await wait_for(func():return stored(iid,1) and bag.items.has(3),"拖下起始剑到指定格")
+		assert(bag.grid.boxes[3].size==Vector2i(1,3))
+		await shot("sized-sword")
+		await drag_inventory(bag,target,rack,rack.FRAME.get_center())
+		await wait_for(func():return stored(iid,2) and bag.equipped.has(1),"拖到人物手部穿回")
 	click_control(bag,bag.tab_rect(1,bag.tabs().size()).get_center())
 	await wait_for(func():return bag.page==2 and bag.items.has(1),"选择主手")
 	assert(not bag.rack.visible and bag.worn_slot==0)
@@ -1161,10 +1171,11 @@ func restored() -> void:
 	s.pass_edit.text = "temporary"
 	s.entrance.submit()
 	await wait_for(func():return s.roster.size()==1,"重启后进入名册")
-	assert(s.roster[0].sized==("--satchel" in OS.get_cmdline_user_args()))
+	var roster_sized:bool=s.roster[0].sized
 	s.roster_list.select(0)
 	s.entrance.submit()
 	await wait_for(func():return game.active and not s.collecting_people and s.map_view.bell.ready and not s.cells.is_empty(),"恢复角色和背包")
+	assert(roster_sized==s.sized_bag)
 	var expected := FileAccess.get_file_as_string(signature_path)
 	if expected!=save_signature():
 		push_error("恢复数据与关服前的快照不一致 %s / %s"%[expected,save_signature()])
@@ -1214,14 +1225,17 @@ func run(host) -> void:
 	assert(s.job_pick.get_item_index(job)>=0)
 	var card := job
 	gate.cards[card].pressed.emit()
-	assert(not gate.sized_choice and gate.sized_pack.visible==s.sized_capable)
+	assert(gate.sized_choice==s.sized_capable and gate.sized_pack.visible==s.sized_capable)
+	if not sized and s.sized_capable:
+		click_point(gate.classic_pack.get_global_rect().get_center())
+		assert(not gate.sized_choice)
 	if sized:
-		assert(s.sized_capable and gate.classic_pack.button_pressed)
+		assert(s.sized_capable and gate.sized_pack.button_pressed)
 		click_point(gate.sized_pack.get_global_rect().get_center())
 		assert(gate.sized_choice and not gate.classic_pack.button_pressed)
 		gate.back()
 		gate.secondary.pressed.emit()
-		assert(not gate.sized_choice)
+		assert(gate.sized_choice)
 		if job==90:
 			# Leaving the screen hides the secret card again.
 			reveal_hero(gate)
@@ -1307,6 +1321,7 @@ func run(host) -> void:
 	await get_tree().process_frame
 	var warn_button: Button = ui.buttons["强化预警"]
 	assert(ui.system_menu.bounds().encloses(warn_button.get_global_rect()))
+	assert(not ui.buttons["继续游戏"].get_global_rect().intersects(warn_button.get_global_rect()))
 	click_control(warn_button,Vector2(72,20))
 	assert(game.Comfort.contrast!=previous_contrast and ui.system_menu.visible)
 	click_control(warn_button,Vector2(72,20))
@@ -1332,6 +1347,22 @@ func run(host) -> void:
 	await wait_for(func():return s._page_open("背包") and not ui.system_menu.visible,"从菜单打开背包")
 	escape()
 	await wait_for(func():return not ui.modal() and not ui.hud.blocked and chart.visible,"Esc 关闭背包")
+	ui.open_system()
+	await get_tree().process_frame
+	click_control(ui.buttons["小地图"],Vector2(72,20))
+	ui.close()
+	await wait_for(func():return not chart.visible and not ui.modal(),"关闭常驻小地图")
+	var prefs:=ConfigFile.new()
+	assert(prefs.load(game.Comfort.FILE)==OK and prefs.get_value("view","minimap",true)==false)
+	press_key(KEY_TAB)
+	await wait_for(func():return chart.expanded and chart.visible,"Tab 展开地图")
+	press_key(KEY_TAB)
+	await wait_for(func():return not chart.expanded and not chart.visible,"Tab 关闭并保持小地图偏好")
+	ui.open_system()
+	await get_tree().process_frame
+	click_control(ui.buttons["小地图"],Vector2(72,20))
+	ui.close()
+	await wait_for(func():return chart.visible,"恢复小地图")
 	press_key(KEY_C)
 	await wait_for(func():return s._page_open("角色") and s.combat_attack>0,"C 人物战斗属性")
 	press_key(KEY_V)
@@ -1645,11 +1676,24 @@ func run(host) -> void:
 		await check_runes(ui)
 	elif job==90:
 		await check_town_merchants(ui)
+		ui.menu("背包")
+		await get_tree().process_frame
+		assert(s.satchel.can_convert())
+		click_control(s.satchel,s.satchel.SIZE_BUTTON.get_center())
+		await get_tree().process_frame
+		var question: ConfirmationDialog=s.satchel.get_node("ConvertSatchel")
+		assert(question.visible and not s.satchel.preview.visible)
+		question.get_ok_button().pressed.emit()
+		await wait_for(func():return s.sized_bag and s.satchel.anchored and s.satchel.grid!=null,"旧角色转为真实多格")
+		await shot("converted")
+		ui.close()
 	else:
 		await check_shopping(ui)
 		await check_vault(ui)
 	await relog()
 	await wait_for(func():return game.map_name==town and panel.equipped.get(4)==worn,"保留装备和地图")
+	if job==90 and not runes:
+		await wait_for(func():return s.sized_bag and s.bag_layout!=null,"保留多格行囊")
 	await wait_for(func():return s.map_view.bell.ready and not s.collecting_people and not s.cells.is_empty(),"记录关服前状态")
 	if runes:
 		if job!=90:

@@ -52,8 +52,9 @@ func setup(host,layer: CanvasLayer) -> void:
 	chart.setup(self)
 	loot.art = s.Satchel.Loot
 	system_menu = s.Hud.SystemPanel.new()
-	system_menu.setup(root,["任务","目的地","交互","背包","人物装备","角色","技能","队伍","声音","天气","拾取设置","大字显示","减少动态","强化预警","返回选角","继续游戏"],menu)
+	system_menu.setup(root,["任务","目的地","交互","背包","人物装备","角色","技能","队伍","声音","天气","拾取设置","小地图","大字显示","减少动态","强化预警","返回选角","继续游戏"],menu)
 	buttons = system_menu.buttons
+	buttons["小地图"].tooltip_text = "切换常驻缩略图。按 Tab 随时打开或关闭区域地图。"
 	buttons["任务"].tooltip_text = "J · 查看任务清单"
 	buttons["强化预警"].tooltip_text = "F8 · 用高对比边线和交叉纹标识危险格"
 	s.Hud.style(game.view.wardrobe.toggle)
@@ -174,6 +175,7 @@ func open_system() -> void:
 	buttons["声音"].text = "声音   关" if c.sound.muted else "声音   开"
 	buttons["减少动态"].text = "减少动态   "+("开" if game.Comfort.reduced else "关")
 	buttons["强化预警"].text="强化预警   "+("开" if game.Comfort.contrast else "关")
+	buttons["小地图"].text="小地图   "+("开" if game.Comfort.minimap else "关")
 	system_menu.reveal(s.live_job)
 
 func toggle_map() -> void:
@@ -325,6 +327,11 @@ func messages() -> void:
 	finish()
 
 func menu(title: String) -> void:
+	if title=="小地图":
+		game.Comfort.minimap=not game.Comfort.minimap
+		game.Comfort.save()
+		buttons[title].text="小地图   "+("开" if game.Comfort.minimap else "关")
+		return
 	if title=="大字显示":
 		game.Comfort.large=not game.Comfort.large
 		game.Comfort.save()
@@ -989,7 +996,7 @@ func tick() -> void:
 			tower_pending = 0
 	var side_open: bool = system_menu.visible or box.visible or not s.focus_stack.is_empty() or game.view.wardrobe.panel.visible
 	game.view.wardrobe.toggle.visible = game.view.wardrobe.panel.visible
-	chart.visible = not side_open
+	chart.visible = not side_open and (chart.expanded or game.Comfort.minimap)
 	if chart.visible:
 		chart.refresh()
 	hud.tick()

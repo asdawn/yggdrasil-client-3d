@@ -116,7 +116,7 @@ func setup(s) -> void:
 		button.toggle_mode=true
 		button.add_theme_stylebox_override("pressed",Hud.button_style(Color("28545a"),GOLD))
 		button.add_theme_color_override("font_pressed_color",GOLD)
-	classic_pack.tooltip_text="每叠物品占一格，最多携带 48 叠。创建后不能切换。"
+	classic_pack.tooltip_text="旧版终端兼容模式，每叠物品占一格。"
 	sized_pack.tooltip_text="物品按尺寸占格，可拖动整理。创建后不能切换。\n首次启用将升级世界存档，旧版服务端无法读取。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size",15)
@@ -164,7 +164,7 @@ func _button(title: String, cb: Callable, gold := false) -> Button:
 
 func go(next: Page) -> void:
 	if page!=next:
-		sized_choice=false
+		sized_choice=next==Page.CREATE and shell.sized_capable
 	if page!=next and next in [Page.LOGIN,Page.REGISTER]:
 		shell.pass_edit.clear()
 	if page==Page.CREATE and next!=Page.CREATE:
@@ -462,6 +462,6 @@ func _draw() -> void:
 	else:
 		_text(X,413 if sized_pack.visible else 422,W,"角色名",16,DIM)
 	if sized_pack.visible and hint.text.is_empty():
-		_text(X,521,W,"首次启用将升级世界存档，请先备份，旧版无法读取" if sized_choice else "创建后行囊类型固定",14,GOLD if sized_choice else DIM,true)
+		_text(X,521,W,"装备按大小占格 · 仅供支持多格的客户端使用" if sized_choice else "单格模式供旧终端兼容使用",14,GOLD if sized_choice else DIM,true)
 	if page!=Page.CREATE:
-		_text(32,698,640,"迈锡尼    /    Beta 2 · 城镇     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)
+		_text(32,698,640,"迈锡尼    /    Beta 3 · 动作     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)

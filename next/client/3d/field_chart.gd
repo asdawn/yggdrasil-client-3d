@@ -472,7 +472,7 @@ func guide(pointer: Vector2) -> void:
 		return
 	label(Vector2(x+9,422),"鼠标左键",200,GOLD)
 	label(Vector2(x+9,448),"点地标前往    ·    点空地寻路",215,Color("d1dfdc"))
-	var hint:="点击标题或按 Esc 收起"
+	var hint:="Tab / Esc 收起地图"
 	if entry.get("key","") in ["wasteland.prison","wasteland.citadel"]:
 		hint="按住 Ctrl 可步行前往营地"
 	label(Vector2(x+9,478),hint,218,Color("abc4c5"))
@@ -575,7 +575,7 @@ func _draw() -> void:
 	draw_arc(here,11,0.,TAU,32,TEAL,1.3,true)
 	draw_circle(here,8,INK)
 	draw_colored_polygon(PackedVector2Array([here+tip,here+tip.rotated(2.4)*.75,here+tip.rotated(-2.4)*.75]),TEAL)
-	var legend := "点图寻路   ·   点标题展开" if not expanded else "青绿  仓库      金色  人物      蓝色  出口      紫色  队友      红色  怪物"
+	var legend := "点图寻路   ·   Tab 展开" if not expanded else "青绿  仓库      金色  人物      蓝色  出口      紫色  队友      红色  怪物"
 	if support.has_area():
 		support_peers(support)
 		legend="绿框  支援范围预览（横纵各 6 格）    紫色  队友    蓝色  出口    红色  怪物"

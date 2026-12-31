@@ -5,6 +5,7 @@ static var loaded := false
 static var contrast := false
 static var reduced := false
 static var large := false
+static var minimap := true
 static var until := 0
 
 static func restore() -> void:
@@ -13,6 +14,7 @@ static func restore() -> void:
 	loaded = true
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE)==OK:
+		minimap = cfg.get_value("view","minimap",true)==true
 		large = cfg.get_value("view","large",false)==true
 		contrast = cfg.get_value("view","contrast",false)==true
 		reduced = cfg.get_value("view","reduced",false)==true
@@ -30,6 +32,7 @@ static func toggle(code: int) -> bool:
 
 static func save() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("view","minimap",minimap)
 	cfg.set_value("view","large",large)
 	cfg.set_value("view","contrast",contrast)
 	cfg.set_value("view","reduced",reduced)

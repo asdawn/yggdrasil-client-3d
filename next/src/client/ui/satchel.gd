@@ -68,6 +68,30 @@ func arrange() -> void:
 func can_pack() -> bool:
 	return page==BAG and not anchored and not storing() and not trading()
 
+func can_convert() -> bool:
+	return can_pack() and is_instance_valid(host) and "can_convert_bag" in host and host.can_convert_bag
+
+func confirm_conversion() -> void:
+	if not can_convert() or host.collecting_people or host.char_rev<=0 or has_meta("converting") or has_node("ConvertSatchel"):
+		return
+	var dialog:=ConfirmationDialog.new()
+	dialog.name="ConvertSatchel"
+	dialog.title="改用 8×5 多格行囊"
+	dialog.dialog_text="按物品实际大小重新整理，放不下会保留原状。\n确认后不能切回单格，旧版终端将无法进入此角色。"
+	dialog.ok_button_text="确认转换"
+	dialog.cancel_button_text="取消"
+	add_child(dialog)
+	var cid:int=host.live_cid
+	var rev:int=host.map_view.journal.rev
+	dialog.confirmed.connect(func():
+		if can_convert() and not host.collecting_people and host.live_cid==cid and rev==host.map_view.journal.rev:
+			set_meta("converting",true)
+			host._move_item(21,BAG,0,BAG,0))
+	dialog.close_requested.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
 func can_sort() -> bool:
 	if anchored:
 		return grid!=null and not storing() and not trading()
@@ -419,6 +443,8 @@ func update_items(rows: Array, job: int) -> void:
 		return
 	var was_anchored:=anchored
 	anchored=page==BAG and is_instance_valid(host) and "sized_bag" in host and host.sized_bag
+	if anchored and has_meta("converting"):
+		remove_meta("converting")
 	if was_anchored!=anchored:
 		grid=null
 		unhover()
@@ -607,6 +633,8 @@ func _get_tooltip(point: Vector2) -> String:
 		return "按住左键拖动旋转 · 双击复位"
 	if page==BAG or is_storage():
 		if can_pack() and SIZE_BUTTON.has_point(point):
+			if can_convert():
+				return "改为按尺寸占格的 8×5 行囊。需确认，物品放不下不会转换。"
 			return "返回原格位显示" if grid else "按物品尺寸试排 8×5 行囊。\n只改变显示，不改变服务器容量。"
 		if can_sort() and ORDER_BUTTON.has_point(point):
 			if anchored:
@@ -721,7 +749,10 @@ func _gui_input(event: InputEvent) -> void:
 			host._move_item(19,OVERFLOW,held.slot,BAG,0)
 		return
 	if sizing and event.button_index==MOUSE_BUTTON_LEFT:
-		toggle_grid()
+		if can_convert():
+			confirm_conversion()
+		else:
+			toggle_grid()
 		return
 	if sorting and event.button_index==MOUSE_BUTTON_LEFT:
 		if anchored:
@@ -801,6 +832,17 @@ func swap_target(slot: int,target: Rect2i) -> Dictionary:
 	var row: Dictionary=items.get(grid.swap_slot(slot,target),{})
 	return row if not row.is_empty() and current(row) else {}
 
+func worn_target(point:Vector2,data:Dictionary) -> Rect2i:
+	if not rack_enabled() or data.get("rack")!=rack or not data.has("item") or data.item.box!=GEAR or not current(data.item):
+		return Rect2i()
+	if not grid:
+		var cell:=at(point)
+		return Grid.area(cell,Vector2i.ONE) if cell>=0 and not items.has(cell) else Rect2i()
+	if data.get("layout")!=grid or not anchored:
+		return Rect2i()
+	var cell:=Grid.index(point)
+	return Grid.area(cell,Grid.footprint(data.item.tpl,template(data.item.tpl))) if cell>=0 else Rect2i()
+
 func _can_drop_data(point: Vector2,data) -> bool:
 	if not data is Dictionary or not data.has("inventory") or not is_instance_valid(data.inventory):
 		return false
@@ -811,6 +853,10 @@ func _can_drop_data(point: Vector2,data) -> bool:
 		return false
 	if data.has("layout") and data.inventory.grid!=data.layout:
 		return false
+	if data.inventory==self and data.has("rack"):
+		queue_redraw()
+		var box:=worn_target(point,data)
+		return box.has_area() and (not grid or grid.fits(-1,box))
 	if data.inventory==self and (grid or data.has("layout")):
 		if not grid or data.get("layout")!=grid:
 			return false
@@ -831,6 +877,11 @@ func _can_drop_data(point: Vector2,data) -> bool:
 
 func _drop_data(point: Vector2,data) -> void:
 	if not _can_drop_data(point,data):
+		return
+	if data.inventory==self and data.has("rack"):
+		var anchor:=worn_target(point,data).position
+		host._move_item(3,GEAR,data.item.slot,BAG,anchor.x+Grid.COLS*anchor.y)
+		unhover()
 		return
 	if data.inventory==self:
 		if gem_target(data.item,at(point)):
@@ -1119,6 +1170,14 @@ func draw_placement() -> void:
 	if not data is Dictionary or data.get("inventory")!=self or data.get("layout")!=grid:
 		return
 	var point:=get_local_mouse_position()
+	if data.has("rack"):
+		var target:=worn_target(point,data)
+		var shown:=target.intersection(Rect2i(0,0,Grid.COLS,Grid.ROWS))
+		if shown.has_area():
+			var ink:Color=Icons.MINT if grid.fits(-1,target) else Color("f0775d")
+			draw_rect(Grid.pixels(shown),Color(ink,.27))
+			draw_rect(Grid.pixels(shown),ink,false,2)
+		return
 	var box:=grid_target(point,data)
 	if not box.has_area():
 		return
@@ -1272,7 +1331,7 @@ func _draw() -> void:
 	if can_pack():
 		draw_rect(SIZE_BUTTON,Color("53402a") if SIZE_BUTTON.has_point(get_local_mouse_position()) else Color("302921"))
 		draw_rect(SIZE_BUTTON,Icons.MINT if grid else Icons.GOLD,false,1)
-		line(Vector2(16,51),"返回单格" if grid else "多格试排",Icons.MINT if grid else Icons.GOLD,14,111,HORIZONTAL_ALIGNMENT_CENTER)
+		line(Vector2(16,51),"改用 8×5" if can_convert() else ("返回单格" if grid else "多格试排"),Icons.MINT if grid else Icons.GOLD,14,111,HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		line(Vector2(17,52),caption,Icons.FAINT,14,caption_end-17)
 	if sortable:
@@ -1309,7 +1368,7 @@ func _draw() -> void:
 		if anchored:
 			help="拖动调整位置，松开后保存"
 			if worn_slot and viewed.is_empty():
-				help="已穿戴，右击上方装备卸下"
+				help="将上方装备拖到空格卸下"
 			if storing():
 				help="拖至仓库后点击存入确认"
 			elif trading():
@@ -1331,7 +1390,7 @@ func _draw() -> void:
 		if page==GEAR:
 			hint = "在行囊中右击装备穿戴"
 		elif page==BAG and rack and rack.visible:
-			hint="拖到上方穿戴，右击已穿装备卸下"
+			hint="上拖穿戴，下拖卸装，右键也可操作"
 		line(Vector2(18,362),hint,Icons.FAINT,15,330,HORIZONTAL_ALIGNMENT_CENTER)
 	if not grid_note.is_empty():
 		draw_rect(Rect2(80,365,272,26),Color("211711"))

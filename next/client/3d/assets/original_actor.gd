@@ -6,6 +6,7 @@ const Bow = preload("res://assets/ranger_bow.gd")
 var armour := preload("res://assets/armour.gd").new()
 var landing
 var footing
+var locomotion
 var moving := false
 var running := false
 var skeleton: Skeleton3D
@@ -31,7 +32,7 @@ var string_hand: MeshInstance3D
 var longbow: MeshInstance3D
 var string_parts: Array[MeshInstance3D] = []
 
-func setup(visual: Node3D, role: String) -> bool:
+func setup(visual: Node3D, role: String, native_steps:=false) -> bool:
 	var rigs := visual.find_children("*","Skeleton3D",true,false)
 	if rigs.size()!=1:
 		return false
@@ -80,6 +81,10 @@ func setup(visual: Node3D, role: String) -> bool:
 				var boots = preload("res://assets/lastiara_boots.gd").new()
 				if fall.face and boots.bind(fall.face,motion):
 					footing = boots
+					if native_steps:
+						var steps=preload("res://assets/lastiara_motion.gd").new()
+						if steps.bind(visual,skeleton):
+							locomotion=steps
 	armour.split_skirt=stock.has(6)
 	if motion.socket.has("BowGrip"):
 		setup_string(visual)
@@ -299,10 +304,15 @@ func _process(delta: float) -> void:
 	# Traversal changes each frame, after setup. Update the rig before its gear.
 	var vault: float = get_meta("vault",0.)
 	var brace: float = get_meta("brace",0.)
-	if not landing or not landing.pose(self,delta,vault,brace):
+	if landing and landing.pose(self,delta,vault,brace):
+		if locomotion:
+			locomotion.reset()
+	elif locomotion:
+		locomotion.pose(self,delta,vault,brace)
+	else:
 		motion.pose(skeleton,vault,brace)
 	if footing:
-		footing.apply(skeleton,motion,maxf(vault,brace),landing)
+		footing.apply(skeleton,motion,maxf(vault,brace),landing,locomotion!=null and (locomotion.amount>0. or not locomotion.source.is_empty()))
 	armour.update(motion)
 	draw_string()
 	if motion.release_now:

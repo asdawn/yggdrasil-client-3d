@@ -2,6 +2,7 @@ extends RefCounted
 ## Fit a few rigid sole contacts once per fitted dress. Walking, recoil and
 ## breathing then use the same support measurement without reading the mesh.
 var soles := {}
+var running_soles := {}
 var toe_support := {}
 
 func bind(body: MeshInstance3D, rig) -> bool:
@@ -46,17 +47,18 @@ func bind(body: MeshInstance3D, rig) -> bool:
 				elif not marks.has(best):
 					marks.append(best)
 		soles[bone] = marks
+		running_soles[bone] = sole
 		toe_support[bone] = marks + tips
 	return true
 
-func apply(sk: Skeleton3D, rig, traversal: float, landing) -> void:
+func apply(sk: Skeleton3D, rig, traversal: float, landing, full_contact:=false) -> void:
 	# Airborne poses, deep landings and the GLB's own fall bear weight
 	# elsewhere. Ease out of sole support while transferring to them.
 	var weight := (1.-smoothstep(0.,.20,traversal))*(1.-smoothstep(.24,.36,landing.amount))
 	if weight<=0.:
 		return
 	var floor_y := INF
-	var contacts := toe_support if landing.rise>0. and landing.amount>0. else soles
+	var contacts := toe_support if landing.rise>0. and landing.amount>0. else (running_soles if full_contact else soles)
 	for bone in contacts:
 		var foot: Transform3D = rig.globals[bone]
 		for point in contacts[bone]:

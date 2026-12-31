@@ -26,6 +26,16 @@ def verify():
         result.check_returncode()
         if "ERROR:" in result.stdout or "R99 EQUIPMENT PASS" not in result.stdout:
             raise SystemExit("Lastiara check failed")
+        review = CLIENT_3D / "tests/motion_review.gd"
+        result = subprocess.run(
+            [godot, "--headless", "--path", project, "--script", review],
+            env=dict(os.environ, APPDATA=temp, XDG_DATA_HOME=temp),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90,
+            text=True, encoding="utf8", errors="replace")
+        print(result.stdout)
+        result.check_returncode()
+        if "ERROR:" in result.stdout or "R99 1 walk=" not in result.stdout:
+            raise SystemExit("Locomotion check failed")
 
 
 if __name__ == "__main__":

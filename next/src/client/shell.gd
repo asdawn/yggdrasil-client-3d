@@ -246,6 +246,11 @@ var stat_combat: Label
 var combat_attack := 0
 var combat_armour := 0
 var combat_luck := 0
+var combat_crit := -1
+var combat_raw := 0
+var combat_axis := 0
+var combat_percent := 100
+var can_convert_bag := false
 var draft_status: Label
 var quote_label: Label
 var held_keys := {}
@@ -907,9 +912,10 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		stat_growth = text
 		stat_combat=Label.new()
 		stat_combat.position=Vector2(16,101)
-		stat_combat.size=Vector2(342,42)
+		stat_combat.size=Vector2(360,52)
 		stat_combat.add_theme_color_override("font_color",Hud.Bronze.MINT)
-		stat_combat.add_theme_font_size_override("font_size",17)
+		stat_combat.add_theme_font_size_override("font_size",15)
+		stat_combat.tooltip_text="野外普攻对有效目标无随机闪避。距离、遮挡、出手时目标离开仍可能导致空挥。\n箭头表示本次加点后的数值，确认后生效。"
 		sheet.add_child(stat_combat)
 		sheet.custom_minimum_size.y=510
 		text.add_theme_font_size_override("font_size",15)
@@ -1017,6 +1023,9 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		Pages.shop(self,sheet,text,title=="修理",title)
 
 
+func _projection(value:int,after:int,preview:bool) -> String:
+	return "%d → %d"%[value,after] if preview else str(value)
+
 func _paint_stats() -> void:
 	if is_instance_valid(skill_training) and not collecting_people:
 		Pages.paint_training(self)
@@ -1024,8 +1033,17 @@ func _paint_stats() -> void:
 		return
 	var xp_text := "已满级" if live_level==200 else "%d / %d" % [live_xp,next_xp]
 	stat_growth.text = "Lv.%d    %d 阶    经验 %s\n熟练度    职业 %d    首招 %d    主手 %d" % [live_level,live_rank,xp_text,mastery[0],mastery[1],mastery[2]]
+	var preview:=stat_draft.any(func(n):return n>0)
 	if is_instance_valid(stat_combat):
-		stat_combat.text = "攻击  %d      防御  %d      幸运  %d"%[combat_attack,combat_armour,combat_luck] if combat_attack else "攻击  —       防御  —       等待服务端数据"
+		# Mirror progress.Attack and Armor with integer truncation before the class bonus.
+		var main:=combat_axis if combat_raw else int({2:3,3:1,4:3,5:1,6:3}.get(live_job,0))
+		var attr:=int(stat_now[main])
+		var gain:=int((attr+int(stat_draft[main]))*6/5)-int(attr*6/5)
+		var atk:=int((combat_raw+gain)*combat_percent/100) if combat_raw else combat_attack+gain
+		var defence:=combat_armour+int((stat_now[2]+stat_draft[2])/2)-int(stat_now[2]/2)
+		var crit:="%.2f%%"%(combat_crit/100.) if combat_crit>=0 else "—"
+		var shown:=_projection(combat_attack,atk,preview) if combat_raw or live_job not in [2,4,6] or live_level<77 or not gain else "%d → 待确认"%combat_attack
+		stat_combat.text="攻击 %s    防御 %s    幸运 %d\n有效目标命中 100%%      暴击 %s"%[shown,_projection(combat_armour,defence,preview),combat_luck,crit] if combat_attack else "等待服务端同步战斗属性"
 	var names := ["力量", "敏捷", "体力", "精神"]
 	for i in stat_labels.size():
 		var lbl := stat_labels[i] as Label
@@ -1042,7 +1060,7 @@ func _paint_stats() -> void:
 		draft_status.text = "可投 %d    待确认 %d    剩余 %d" % [free_points,used,maxi(0,free_points-used)]
 	if stat_vitals != null and is_instance_valid(stat_vitals):
 		stat_vitals.text = "生命 %d / %d    法力 %d / %d" % [hp, max_hp, mp, max_mp]
-		if stat_draft[2] or stat_draft[3]:
+		if preview:
 			stat_vitals.text = "生命上限 %d → %d    法力上限 %d → %d" % [max_hp,max_hp+2*stat_draft[2],max_mp,max_mp+stat_draft[3]]
 
 
@@ -1160,8 +1178,11 @@ func _move_item(verb: int, src_box: int, src_slot: int, dst_box: int, dst_slot: 
 
 func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,etch_target: Dictionary={}) -> PackedByteArray:
 	var body := PackedByteArray()
-	var tidy:=verb==18
-	if collecting_people or (tidy and not sized_bag):
+	var converting:=verb==21
+	var tidy:=verb==18 or converting
+	if converting and (sized_bag or not can_convert_bag or char_rev<=0 or src_box!=1 or dst_box!=1 or src_slot!=0 or dst_slot!=0 or not etch_target.is_empty()):
+		return body
+	if collecting_people or (verb==18 and not sized_bag):
 		return body
 	if verb==19 and (not sized_bag or not (sized_ops&2) or src_box!=3 or dst_box!=1 or dst_slot!=0 or not etch_target.is_empty()):
 		return body
@@ -1188,8 +1209,8 @@ func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,
 			return body
 	body.append_array(_u32(1, live_scene))
 	body.append_array(_str(2, "item"))
-	body.append_array(_q(3, char_rev if sized_bag else 1))
-	body.append_array(_q(5, bag_layout.revision if sized_bag else 1))
+	body.append_array(_q(3, char_rev if sized_bag or converting else 1))
+	body.append_array(_q(5, map_view.journal.rev if converting else (bag_layout.revision if sized_bag else 1)))
 	body.append_array(_u8(7, verb))
 	body.append_array(_q(8,source.get("iid",0)))
 	body.append_array(_q(10,source.get("rev",0)))
@@ -1293,6 +1314,8 @@ func _reset_result() -> void:
 	map_view.set_people([])
 	stat_now.fill(0)
 	combat_attack=0
+	combat_crit=-1
+	combat_raw=0
 	combat_armour=0
 	combat_luck=0
 	stat_invested.fill(0)
@@ -2210,6 +2233,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			weapon_reach_enabled=false
 			respawn_enabled=false
 			sized_capable=false
+			can_convert_bag=false
 			sized_ops=0
 			var caps := PackedByteArray()
 			caps.append_array(_str(1, "next"))
@@ -2232,6 +2256,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			respawn_enabled=(_u32_of(body,4)&RESPAWN_BITS)==RESPAWN_BITS
 			sized_capable=(CAPS & _u32_of(body,4) & SIZED_BITS)==SIZED_BITS
 			sized_ops=_u8_of(body,23) if sized_capable else 0
+			can_convert_bag=sized_capable and _u8_of(body,26)==1
 			road_enabled = (_u32_of(body,4) & Road.BIT) != 0
 			formation.enabled = (_u32_of(body,4) & formation.BIT)!=0
 			road.tech_enabled = road_enabled and (_u32_of(body,4) & Road.TECH_BIT)!=0
@@ -2473,6 +2498,10 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				combat_attack = _u32_of(body,15)
 				combat_armour = _u32_of(body,16)
 				combat_luck = _u16_of(body,17)
+				combat_raw = _u32_of(body,19)
+				combat_crit = _u16_of(body,18) if combat_raw else -1
+				combat_axis = clampi(_u8_of(body,20),0,3)
+				combat_percent = clampi(_u8_of(body,21),100,123)
 			if axis < stat_now.size():
 				if stat_invested[axis]!=_u32_of(body,10):
 					stat_draft[axis]=0
@@ -2679,6 +2708,10 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 						full = "仓库已满，无法整叠存入"
 					elif not satchel.incoming.is_empty():
 						full = "请腾出连续空格再取回" if sized_bag else "行囊已满，无法整叠取回"
+				if satchel.has_meta("converting"):
+					satchel.remove_meta("converting")
+					if code==1012:
+						full="8×5 放不下，请先存仓。原行囊和物品未变。"
 				if code==1012 and sized_bag and full.is_empty() and satchel.page in [Satchel.BAG,Satchel.GEAR]:
 					full = "无法排下，请腾出连续空格，物品仍在原处"
 				for grid in [satchel,vault]:
