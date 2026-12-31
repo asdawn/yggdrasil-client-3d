@@ -401,6 +401,7 @@ func menu(title: String) -> void:
 	if title=="世界地图":
 		close()
 		atlas.current=c.map_key
+		atlas.player_level=s.live_level
 		atlas.move_to_front()
 		atlas.show()
 		atlas.queue_redraw()

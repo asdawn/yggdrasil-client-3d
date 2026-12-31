@@ -482,6 +482,8 @@ func check_town_merchants(ui) -> void:
 	ui.menu("世界地图")
 	await get_tree().process_frame
 	assert(ui.atlas.visible and ui.modal())
+	assert(ui.atlas.player_level==s.live_level and ui.atlas.current==s.map_view.map_key)
+	assert(ui.atlas.recommended(6,30) and not ui.atlas.recommended(9,30))
 	await shot("atlas")
 	ui.close()
 	var purse:int=s.coins
