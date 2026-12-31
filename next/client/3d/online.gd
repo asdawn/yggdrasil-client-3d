@@ -617,7 +617,7 @@ func _process(delta: float) -> void:
 		place(key,"aqua" if drop.coin else "loot",drop.at,0,"",delta,seen,Vector2.ZERO,drop.tpl)
 	if not visible_drops.is_empty():
 		GroundLoot.arrange(actors,visible_drops)
-	journey.loot.refresh(actors,view.camera,visible_drops,journey,view.player.position)
+	journey.loot.refresh(actors,view.camera,visible_drops,journey,view.player.position,rescue_site)
 	for id in actors.keys():
 		if not seen.has(id):
 			var old: Node3D = actors[id]
@@ -926,6 +926,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		shell.field_mouse.start(shell,"pick",pick_id,shell.field_mouse.drops[pick_id].at)
 		return
 	var camera := view.camera
+	if left and rescue_site.visible and shell.rescue.stage==shell.rescue.WAITING and shell.rescue.is_here(shell.map_view):
+		if rescue_site.sign_box(camera).has_point(event.position):
+			shell.rescue.visit(journey)
+			return
+		if rescue_site.pick(self,event.position):
+			return
 	var hit := actor_at(event.position)
 	if hit.begins_with("m"):
 		shell.field_mouse.start(shell,"attack" if left else "skill",int(hit.substr(1)),Vector2i.ZERO)

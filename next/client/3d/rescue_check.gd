@@ -29,6 +29,8 @@ func run(check) -> void:
 		await check.wait_for(func():return game.rescue_site.portal and game.rescue_site.portal.visible and game.rescue_site.tag.text.contains("传送阵"),"边缘传送阵显示倒计时")
 		var left: int = q.cars[city].seconds
 		await check.wait_for(func():return q.cars[city].seconds<left,"倒计时推进")
+	assert(game.rescue_site.wheels.size()==4 and game.rescue_site.pieces.size()==7)
+	assert(game.rescue_site.wagon.visible and not game.rescue_site.wreath.visible)
 	await check.shot("rescue-wagon")
 	var charts: int = check.stock(2000051)
 	var saved: Vector2i = q.site
@@ -55,6 +57,15 @@ func run(check) -> void:
 	await check.wait_for(func():return q.stage==q.WAITING and q.entitled(city) and game.rescue_site.visible and not game.rescue_site.wagon.visible,"获救者原地等候")
 	assert(q.site==saved and check.stock(2000051)==charts)
 	await check.shot("rescue-wait")
+	assert(game.rescue_site.wreath.visible and game.rescue_site.beacon.visible)
+	var sign:Rect2=game.rescue_site.sign_box(game.view.camera)
+	assert(sign.has_area())
+	for box in ui.loot.boxes.values():
+		assert(not sign.intersects(box))
+	check.click_point(sign.get_center())
+	await check.wait_for(func():return ui.mode=="营救","点击获救者头顶提示")
+	ui.close()
+	await game.get_tree().process_frame
 	await check.relog()
 	await check.wait_for(func():return q.stage==q.WAITING and q.entitled(city) and game.rescue_site.visible,"重登仍可交谈")
 	var before:int=s.cells.filter(func(h):return h.box==1 and h.grade==4 and h.plus==3).size()
