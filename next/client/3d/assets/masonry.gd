@@ -676,20 +676,108 @@ func sill(key: String) -> void:
 		block(Z*.173*side+U*.225,Vector3(.977,.035,.029),trim*.64,3)
 		saddle(.321*side,leather,.128,tint("5a4641"),3)
 		saddle(.321*side,copper,.051,trim*.79,3)
+	sill_detail(key)
 	seal(U*.347)
+
+# All accents use the existing atlas and share the one-metre rail's surface.
+func sill_detail(key: String) -> void:
+	for side:float in [-1.,1.]:
+		var normal:=Z*side
+		var front:=normal*.19
+		if key=="frostvalley":
+			# Wind packs snow against the strap and leaves the seal exposed.
+			var snow:=tint("e1f1ff")
+			var a:=X*.176*side+U*.346
+			var b:=X*.391*side+U*.406
+			var c:=X*.49*side+U*.362
+			for edge:float in [-1.,1.]:
+				var rim:=Z*edge
+				face(a,a+rim*.113,b+rim*.139,b,snow,11)
+				face(b,b+rim*.139,c+rim*.12,c,snow*.92,11)
+				face(a+rim*.113,a+rim*.155-U*.054,b+rim*.182-U*.09,b+rim*.139,snow*.78,11)
+			for k in 3:
+				var start:=front+U*.328+X*(.309+.058*k)*side
+				limb(start,start-U*(.104+.047*(k%2)),.025,.002,tint("bce6ff"),4,15)
+		elif key=="wasteland":
+			# Broken lines of glassy lava, backed by charred basalt.
+			var a:=front-X*.43+U*.126
+			for k in 6:
+				var b:=front+X*(-.43+.143*(k+1))+U*(.13+.058*sin(2.7*k))
+				face(a-U*.029,a+U*.029,b+U*.026,b-U*.026,tint("241527"))
+				face(a+normal*.004-U*.012,a+normal*.004+U*.012,b+normal*.004+U*.008,b+normal*.004-U*.008,tint("c9400f"),4)
+				a=b
+		elif key=="sands":
+			# Overlapping shell scales, cut from weathered blue-green metal.
+			for j in 5:
+				var center:=front+X*(j-2)*.099+U*.222
+				var lip:=center-U*(.092+.037*(j%2))+normal*.024
+				tri(center-X*.073,center,lip,tint("3d8b86"),3)
+				tri(center,center+X*.073,lip,tint("93c3a5"),3)
+				limb(center-X*.068,lip,.009,.009,trim,4,3)
+		else:
+			var basalt:=tint("393845")
+			block(front+U*.111,Vector3(.99,.073,.038),basalt,3)
+			for x:float in [-.34,0.,.34]:
+				var p:=front+U*.118+X*x
+				limb(p,p+normal*.047,.061,.041,trim,6,3)
+				limb(p+normal*.047,p+normal*.051,.027,.022,tint("ecc57b"),5,3)
+
+func weave(side:float,elm:bool) -> void:
+	var tint_leaf:=tint("72aa54" if elm else "517957")
+	var origin:=X*.36*side+U*.065
+	var last:=origin
+	for j in 7:
+		var arc:=j*.56
+		var node:=origin+Z*side*sin(arc)*.185+U*(.169-.16*cos(arc))-X*side*.026*j
+		limb(last,node,.021,.017,tint("79613b"),4)
+		last=node
+		if j<1:
+			continue
+		var across:=X*side*(.11 if j%2 else -.113)
+		var tip:=node+across+Z*side*.044+U*(.044 if j>3 else .079)
+		var mid:Vector3=node.lerp(tip,.48)+U*.015
+		var wing:=Z*side*.042+U*.033
+		face(node,mid-wing,tip,mid+wing,tint_leaf*(.85+.072*j),15)
+		if j==4 and elm:
+			limb(mid,mid+U*.044,.037,.011,tint("edb9bd"),5,16)
 
 func hurdle(key: String) -> void:
 	var oak:=tint({"grassland":"986446","greenmarch":"856344","shadowmoor":"755748","elfwood":"7c5337"}.get(key,"926347"))
+	var fittings:=tint({"greenmarch":"699489","elfwood":"91aa67","shadowmoor":"754838","tower":"a6a1c4"}.get(key,"c99b53"))
 	var p:=U*.305
 	limb(p-X*.497,p+X*.497,.134,.117,oak,9)
 	limb(p-X*.492,p-X*.499,.131,.108,oak*1.43,9,12)
 	var brace:=X*-.386
 	limb(brace-U*.027,brace+U*.478,.098,.075,oak*.54,7)
-	limb(brace+U*.419,brace+U*.49,.093,.084,trim*.92,7,3)
+	limb(brace+U*.419,brace+U*.49,.093,.084,fittings,7,3)
+	limb(brace-U*.014,brace+U*.101,.109,.094,oak*.38,7)
 	for side: float in [-1.,1.]:
 		var grip:=p+X*.237*side
 		limb(grip-X*.061,grip+X*.061,.144,.144,tint("493632"),9,3)
-		limb(grip-X*.026,grip+X*.026,.154,.154,trim*.79,9,3)
+		limb(grip-X*.026,grip+X*.026,.154,.154,fittings,9,3)
+		if key in ["elfwood","greenmarch"]:
+			weave(side,key=="elfwood")
+		elif key=="grassland":
+			# Hemp lashings cross the grain and loop around the worn hide.
+			for k:float in [-1.,1.]:
+				var a:=grip+X*k*.048+U*.153
+				for j in range(1,11):
+					var angle:=j*TAU/10.
+					var b:=grip+X*k*.048*cos(angle*2.)+(.153+.004*k)*(U*cos(angle)+Z*sin(angle))
+					limb(a,b,.012,.012,tint("e9c483")*(.84+.12*k),4,12)
+					a=b
+		elif key=="tower":
+			block(grip-U*.153,Vector3(.158,.344,.26),tint("504763"))
+			block(grip-U*.204,Vector3(.19,.045,.31),fittings,3)
+		else:
+			# Chains sag below the wet timber.
+			var prev:=grip+Z*side*.13
+			for j in range(1,8):
+				var at:=grip+Z*side*.135-X*side*(.474*j/7.)-U*.202*sin(PI*j/7.)
+				limb(prev,at,.017,.018,fittings,5,3)
+				limb(prev-U*.038,at-U*.038,.009,.009,fittings,4,3)
+				limb(prev,prev-U*.038,.012,.012,fittings,4,3)
+				prev=at
 	limb(p-X*.122,p+X*.128,.132,.135,tint("5a3b28"),8,3)
 	seal(p+U*.134)
 

@@ -50,7 +50,12 @@ func run() -> void:
 	view.climate.preview_hour=12.
 	var args:=OS.get_cmdline_user_args()
 	var sky:="sky" in args
-	for stop in WEATHER if sky else STOPS:
+	var route:Array=WEATHER if sky else STOPS
+	if "rails" in args:
+		route=[]
+		for key in ["grassland","elfwood","greenmarch","shadowmoor","frostvalley","cave","sands","wasteland","tower"]:
+			route.append([key,key,Vector2i(20,32),12.])
+	for stop in route:
 		if sky:
 			view.climate.preview_hour=stop[4]
 			view.climate.override_weather=stop[5]
@@ -63,6 +68,18 @@ func run() -> void:
 		var cells:PackedByteArray=c.blocked.duplicate()
 		scene.transfer(c)
 		assert(c.blocked==cells)
+		if "rails" in args:
+			var nearest:=INF
+			var hit:=Vector2.ZERO
+			for edge:Vector4i in scene.barriers.edges:
+				var mid:=Vector2(edge.x+edge.z+1,edge.y+edge.w+1)*.5
+				var dist:=mid.distance_to(Vector2(22,32))
+				if dist<nearest:
+					hit=mid
+					nearest=dist
+			if is_finite(nearest):
+				view.grid.pos=hit-Vector2(1.45,0.)
+				view.player.position=scene.field_ground.world(view.grid.pos)
 		view.camera_distance=stop[3]
 		if sky:
 			var sky_rig=view.climate
