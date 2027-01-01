@@ -114,47 +114,120 @@ func stone(pos: Vector3,ext: Vector3,col: Color,snow := false) -> void:
 			face(pts[i+tier],pts[i+tier+1],pts[k+tier+1],pts[k+tier],tone)
 		tri(pts[i+2],peak,pts[k+2],tint("eff9ff") if snow else col*1.18)
 
-func meadow(key: String) -> void:
-	var marsh := key in ["rush","coral"]
-	var col := tint({"wheat":"c19948","moor":"675779","frost":"b6cbd2","rush":"46867c","coral":"e77973","fern":"398849","straw":"ad8854"}.get(key,"7f9b39"))
-	var spread := .52 if key=="fern" else .42
-	for j in (11 if key=="fern" else 30):
-		var d := spin(j*2.4)
-		var p := spin(rng.randf()*TAU)*rng.randf_range(0,spread)
-		var w := Vector3(-d.z,0,d.x)*rng.randf_range(.011,.029)
-		var h := rng.randf_range(.16,.44)*(.63 if key=="short" else (1.7 if marsh or key=="wheat" else 1.0))
-		var tip := p+(U+d*rng.randf_range(.18,.88))*h
-		var mid := p.lerp(tip,.52)+U*.044
-		var tone := col*rng.randf_range(.62,1.45)
-		if key=="fern":
-			spray(p*.44,d*.53+U*h*1.12,Vector3(-d.z,0,d.x)*.51,tone*1.33,2,.085)
+# A continuous bent ribbon. The midrib and the tapered end share normals
+# at the fold. Use the same wind response for every part of a plant.
+func blade(p:Vector3,d:Vector3,w:float,h:float,reach:float,col:Color,bend:float) -> void:
+	var crosswise:=Vector3(-d.z,0,d.x)*w
+	var knee:=p+d*reach*.28+U*h*.74
+	var tip:=p+d*reach+U*h
+	var low:=(U*.19-d).normalized()
+	var high:=(U*reach-d*h*.26).normalized()
+	var mid:=(low+high).normalized()
+	var points:=[p-crosswise,p+crosswise,knee+crosswise*.78,knee-crosswise*.78,tip]
+	var normals:=[low,low,mid,mid,high]
+	st.set_uv2(Vector2.ZERO)
+	st.set_color(col)
+	for idx in [0,2,1,0,3,2,3,4,2]:
+		var v:Vector3=points[idx]
+		st.set_normal(normals[idx])
+		st.set_uv(Vector2(v.y*bend,15.))
+		st.add_vertex(v)
+
+func grain() -> void:
+	# A slight common lean keeps the heads together while the blades fan out.
+	for j in 12:
+		var d:=spin(2.4*j)
+		var p:=d*rng.randf_range(.09,.47)
+		var h:=rng.randf_range(.44,.78)
+		var stalk:=U*h+d*rng.randf_range(.055,.19)+X*.08
+		var head:=p+stalk
+		var w:=spin(2.4*j+PI*.5)*.011
+		var ochre:=tint("caa755")*rng.randf_range(.74,1.17)
+		face(p-w,p+w,head+w*.56,head-w*.56,ochre,15,.21)
+		blade(p,d,.028,h*.57,.23,ochre.lerp(tint("73944a"),.58),.21)
+		blade(p+stalk*.30,-d,.018,h*.41,.18,ochre,.21)
+		var axis:=(stalk.normalized()+X*.27).normalized()
+		for k in 6:
+			var side:=spin(k*2.4+j)*(.027-.0017*k)
+			var node:=head+axis*k*.021
+			tri(node-side,node+side,node+axis*.072+side*1.46,ochre.lerp(tint("ffdf8a"),.39+.08*k),16,.21)
+		tri(head-w,head+w,head+axis*.226,tint("ffdf91"),16,.21)
+
+func bracken() -> void:
+	for j in 10:
+		var d:=spin(2.4*j)
+		var side:=Vector3(-d.z,0,d.x)
+		var p:=d*rng.randf_range(.01,.16)
+		var axis:=d*rng.randf_range(.33,.64)+U*rng.randf_range(.22,.54)
+		var col:=tint("256446").lerp(tint("88b544"),rng.randf_range(.08,.76))
+		if j%2:
+			spray(p,axis,side*.44,col,2,.082)
 			continue
-		face(p-w,p+w,mid+w*.74,mid-w*.74,tone*.58,1,.24)
-		tri(mid-w*.74,mid+w*.74,tip,tone,1,.24)
-		if key=="wheat" and j%3==0:
-			var straw := (tip-p).normalized()
-			var amber := tint("e3bc6c")*rng.randf_range(.76,1.1)
-			for k in 5:
-				var start := tip+straw*k*.028
-				var axis := spin(k*2.39+j)*.022
-				tri(start-axis,start+axis,start+straw*.07+axis*1.36,amber,1,.24)
-		elif marsh and j%4==1:
-			face(tip-w,tip+w,tip+w*.42+U*.14,tip-w*.42+U*.14,tone*1.55,1,.24)
+		var mid:=p+axis*.57+U*.088
+		face(p-side*.009,p+side*.009,mid+side*.01,mid-side*.01,col,15,.13)
+		tri(mid-side*.01,mid+side*.01,p+axis,col,15,.13)
+		for k in 6:
+			var t:=.14+.13*k
+			var v:=p.lerp(mid,t/.57) if t<.57 else mid.lerp(p+axis,(t-.57)/.43)
+			for sign_ in [-1.,1.]:
+				var spread:Vector3=side*sign_*(.046+.113*sin(PI*t))
+				tri(v,v+axis*.16,v+spread+d*.12+U*.035,col*(.74+.6*t),15,.13)
+
+func meadow(key: String) -> void:
+	if key=="wheat":
+		grain()
+		return
+	if key=="fern":
+		bracken()
+		return
+	var marsh := key in ["rush","coral"]
+	var col := tint({"moor":"766a90","frost":"b6cbd2","rush":"43897c","coral":"e77973","straw":"ad8854"}.get(key,"82a948"))
+	for j in 30:
+		var d:=spin(j*2.4)
+		var p:=spin(2.4*(j/5))*.28+d*rng.randf_range(.015,.14)
+		var h:=rng.randf_range(.16,.39)*(.62 if key=="short" else (1.7 if marsh else 1.))
+		var width:=rng.randf_range(.015,.034)
+		var reach:=h*rng.randf_range(.34,1.18)*(.49 if marsh else 1.)
+		var tone:=col*rng.randf_range(.59,1.28)
+		blade(p,d,width,h,reach,tone,.22)
+		if marsh and j%5==1:
+			var tip:=p+d*reach+U*h
+			var w:=Vector3(-d.z,0,d.x)*.019
+			face(tip-w,tip+w,tip+w*.48+U*.131,tip-w*.48+U*.131,tint("995c37") if key=="rush" else tone*1.4,15,.22)
 
 func blossom(key: String) -> void:
-	var col := tint({"poppy":"ef5426","heather":"b887f2","sun":"ffbb32","wild":"f8ecba","glow":"85eeff","orchid":"fa94b6"}.get(key,"ffcc77"))
-	for j in 9:
-		var p := spin(j*2.4)*rng.randf_range(.02,.42)
-		var h := rng.randf_range(.2,.48)
-		var center := p+U*h+spin(j*1.76)*.11
-		var scale := rng.randf_range(.036,.067)
-		tri(p-X*.01,p+X*.01,center,tint("407332"),1,.18)
-		for n in 5:
-			var d := spin(n*TAU/5.)
-			var f := spin(n*TAU/5.+PI*.5)
-			var outer := center+(d+U*.43)*scale
-			face(center,outer-d*scale*.34+f*scale*.48,outer,outer-d*scale*.34-f*scale*.48,col*rng.randf_range(.8,1.32),1,.18)
-		tri(center-X*.021,center+U*.034,center+X*.021,tint("ffb838"),1,.18)
+	var col:=tint({"poppy":"f04721","heather":"b887f2","sun":"ffba22","wild":"fff6dc","glow":"85eeff","orchid":"ff82ab"}[key])
+	var leaf:=tint("529344")
+	var petals:int={"sun":9,"wild":7,"poppy":4,"orchid":5,"glow":5}.get(key,5)
+	var heart:=tint("602715") if key in ["sun","poppy"] else tint("ffbf39")
+	for j in (6 if key in ["wild","heather"] else 5):
+		var p:=spin(j*2.4)*rng.randf_range(.06,.39)
+		var d:=spin(j*1.76)
+		var h:=rng.randf_range(.27,.55)
+		var center:=p+U*h+d*.11
+		var radius:=rng.randf_range(.062,.098)*(.77 if key=="wild" else 1.)
+		var w:=Vector3(-d.z,0,d.x)*.009
+		face(p-w,p+w,center+w*.58,center-w*.58,leaf,15,.18)
+		blade(p,-d,.039,h*.56,.22,leaf,.18)
+		if key=="heather":
+			for k in 8:
+				var node:=center-U*.14+U*.023*k
+				var side:=spin(k*2.4)*(.067-.004*k)
+				var edge:=Vector3(-side.z,0,side.x)*.56
+				face(node,node+side-edge,node+side*1.23+U*.047,node+side+edge,col*(.61+.095*k),16,.18)
+			continue
+		for n in petals:
+			var axis:=spin(n*TAU/petals+j)
+			var reach:=radius*(1.34 if key=="orchid" and n==0 else 1.)
+			var edge:=Vector3(-axis.z,0,axis.x)*reach*(.32 if petals>=7 else .57)
+			var outer:=center+(axis+U*(.38+.22*axis.dot(d)))*reach
+			var tone:=col*rng.randf_range(.76,1.16)
+			if key=="orchid" and n<2:
+				tone=tint("ffdfdf")
+			face(center,outer-axis*reach*.43+edge,outer,outer-axis*reach*.43-edge,tone,16,.18)
+		var bud:=center+U*radius*.23
+		var r:=radius*.27
+		face(bud-X*r,bud+Z*r,bud+X*r,bud-Z*r,heart,16,.18)
 
 func spray(at: Vector3,axis: Vector3,across: Vector3,col: Color,part: int,bend: float) -> void:
 	# Two gently folded planes per spray, attached at the stem. UV2 samples a

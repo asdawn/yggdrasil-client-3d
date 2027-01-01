@@ -84,7 +84,9 @@ func apply(mat: ShaderMaterial,area: String,ground) -> void:
 func imprint(part: String,p: Vector3,s: float,parent: Node3D,area: String) -> void:
 	var radius := .0
 	match part:
-		"turf","short","straw","wheat","pebble","rush","moor","frost","coral": return
+		"short","straw","pebble","frost","coral": return
+		"turf","rush","moor": radius=.44
+		"wheat": radius=.51
 		"orchid","wild","glow","poppy","heather","sun","fern": radius=.42
 		"shop","well","spire","spring": radius=1.98
 		"coral_fan","lilies": radius=.49

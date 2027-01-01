@@ -67,7 +67,26 @@ void fragment(){
 	ROUGHNESS=.84-.21*wet;
 	float glimmer=.92+.081*sin(TIME*3.48+origin.x);
 	float canopy_light=.5+.5*sin(world.x*2.21+cos(world.z*1.2)+sin(world.z*4.34)+wind*.36*sin(TIME*.91+world.x));
-	if(kind>13.5){
+	if(kind>14.5){
+		// Fine foliage and petals share the wind field but transmit light
+		// differently. Keep the shadows cool and pick out sunlit tips.
+		float bed=.5+.5*sin(origin.x*.89+sin(origin.z*.53)*1.8+origin.z*.35);
+		float height=smoothstep(.01,.38,loc.y);
+		float light=mix(.68,1.08,canopy_light)*daylight;
+		if(!FRONT_FACING)NORMAL=-NORMAL;
+		NORMAL=normalize(NORMAL*.58+mat3(VIEW_MATRIX)*vec3(0.,.86,0.));
+		if(kind<15.5){
+			vec3 stem=mix(vec3(.52,.79,.81),vec3(1.08,.97,.71),bed);
+			surface*=mix(vec3(.27,.41,.32),stem*(.87+.36*light),height);
+			BACKLIGHT=surface*.39;
+			EMISSION=surface*(.034+.101*light)*height;
+		}else{
+			surface*=mix(vec3(.90,.94,1.04),vec3(1.06,.93,.8),bed);
+			BACKLIGHT=surface*.48;
+			EMISSION=surface*(.12+.09*light);
+		}
+		ROUGHNESS=.74-.29*wet;
+	}else if(kind>13.5){
 		// Split light along the growth planes. The inclusion and bevel taper
 		// away under minification so distant crystals do not flicker.
 		float rim=1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.);
