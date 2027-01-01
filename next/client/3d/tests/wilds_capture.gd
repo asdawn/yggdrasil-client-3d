@@ -5,6 +5,14 @@ const STOPS:=[
 	["path","grassland",Vector2i(21,32),19.],
 	["grove","elfwood",Vector2i(23,36),14.],
 	["moor","shadowmoor",Vector2i(33,35),14.]]
+const WEATHER:=[
+	["day","elfwood",Vector2i(23,36),18.,12.,-1],
+	["sunset","elfwood",Vector2i(23,36),18.,17.,-1],
+	["night","elfwood",Vector2i(23,36),18.,23.,-1],
+	["rain","shadowmoor",Vector2i(33,35),16.,15.,0],
+	["mist","grassland",Vector2i(21,32),19.,7.5,5],
+	["snow","frostvalley",Vector2i(22,32),18.,10.,1],
+	["clear","elfwood",Vector2i(23,36),18.,12.,7]]
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -41,7 +49,11 @@ func run() -> void:
 	view.hud.get_parent().visible=false
 	view.climate.preview_hour=12.
 	var args:=OS.get_cmdline_user_args()
-	for stop in STOPS:
+	var sky:="sky" in args
+	for stop in WEATHER if sky else STOPS:
+		if sky:
+			view.climate.preview_hour=stop[4]
+			view.climate.override_weather=stop[5]
 		var q:Vector2i=stop[2]
 		c.open_at(stop[1],q)
 		if not c.walkable(q.x,q.y):
@@ -52,6 +64,24 @@ func run() -> void:
 		scene.transfer(c)
 		assert(c.blocked==cells)
 		view.camera_distance=stop[3]
+		if sky:
+			var sky_rig=view.climate
+			var beams:bool=sky_rig.layers.has(7) and bool(sky_rig.layers[7].visible)
+			assert(beams==(stop[0] in ["day","sunset","clear"]))
+			assert(sky_rig.layers[5].visible==(stop[0]!="clear"))
+			assert(sky_rig.wet==(1. if stop[0]=="rain" else 0.))
+			if stop[0]=="day":
+				sky_rig.reduce(true)
+				for layer in sky_rig.layers.values():
+					assert(not layer.visible)
+				sky_rig.reduce(false)
+				var far_corner:=Vector3(573,0,-125)
+				sky_rig.follow(far_corner)
+				for layer in sky_rig.layers.values():
+					if layer.visible:
+						assert(layer.custom_aabb.has_point(far_corner+Vector3(21,8,-21)))
+				sky_rig.follow(view.player.position)
+				assert(sky_rig.layers[7].visible and sky_rig.layers[7].custom_aabb.has_point(view.player.position))
 		var count:=0
 		for layer in scene.field.get_children():
 			if layer is MultiMeshInstance3D and layer.material_override is ShaderMaterial and layer.material_override.shader==preload("res://assets/scatter.gdshader"):

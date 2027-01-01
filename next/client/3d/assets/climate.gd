@@ -18,8 +18,10 @@ const SKY := {
 	"tower":["aaa3ca","e9caff","8780a1",.009,.32,3,.56],
 	"wasteland":["bd91a2","ffb27c","995140",.012,1.07,4,.59]
 }
-const PARTICLES := [1150,870,98,123,265,36,370]
-const HUES := ["c4deff","f4fcff","ffcea1","9effe2","ff8035","c2cbd9","b5dbe5"]
+const PARTICLES := [1150,870,98,123,265,43,370,19]
+const SUNBEAM := 7
+const CANOPY := ["sylvan","greenmarch","elfwood"]
+const HUES := ["c4deff","f4fcff","ffcea1","9effe2","ff8035","c2cbd9","b5dbe5","ffebb6"]
 const NO_REFLECTION := 1<<17
 const PLAYER_LIGHT := 1<<18
 var host
@@ -121,7 +123,7 @@ func sheet(kind: int) -> MultiMeshInstance3D:
 	node.name="Drift"+str(kind)
 	node.layers=NO_REFLECTION
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb=AABB(Vector3(-30,-4,-100),Vector3(560,23,140))
+	node.custom_aabb=AABB(Vector3(-45,-15,-45),Vector3(90,32,90))
 	var shader := ShaderMaterial.new()
 	shader.shader=preload("res://assets/drift.gdshader")
 	shader.set_shader_parameter("kind",kind)
@@ -166,15 +168,11 @@ func apply_weather() -> void:
 	if not reduced and DisplayServer.get_name()!="headless":
 		if kind<5:
 			var main := sheet(kind)
-			var tone: Color=Color("ffc7d6") if kind==2 and biome=="sylvan" else Color(HUES[kind])
-			main.material_override.set_shader_parameter("tint",tone)
 			main.show()
 		if kind==0:
 			sheet(6).show()
-		var fog := sheet(5)
-		fog.material_override.set_shader_parameter("strength",1.65 if kind==5 else (0. if kind==7 else settings[6]))
-		fog.material_override.set_shader_parameter("tint",Color(settings[2]).lightened(.25))
-		fog.show()
+		if kind!=7:
+			sheet(5).show()
 	leaves.set_shader_parameter("wind",float(settings[4])*speed)
 	leaves.set_shader_parameter("wet",wet)
 	ground.set_shader_parameter("wet",wet)
@@ -216,6 +214,27 @@ func update_sun() -> void:
 	ground.set_shader_parameter("daylight",daylight)
 	leaves.set_shader_parameter("daylight",daylight)
 	if rim:
+		# The ground mist picks up both skylight and grazing sun. Weather 7
+		# means clear sky, while layer 7 is a separate shaft under foliage.
+		if layers.has(2) and layers[2].visible:
+			var leaf_tint:=Color("ffc7d6") if biome=="sylvan" else Color(HUES[2])
+			layers[2].material_override.set_shader_parameter("tint",leaf_tint.lerp(Color("8496b6"),.78*night))
+		if layers.has(5) and layers[5].visible:
+			var vapor:ShaderMaterial=layers[5].material_override
+			var tone:=env.fog_light_color.lerp(sky,.32).lightened(.16*daylight)
+			vapor.set_shader_parameter("tint",tone.lerp(Color("ffe5be"),.28*twilight))
+			var density:float=1.56 if kind==5 else settings[6]
+			vapor.set_shader_parameter("strength",density*(.91+.23*twilight-.14*night))
+		if not reduced and biome in CANOPY and kind not in [0,1,5] and daylight>.04:
+			var shafts:=sheet(SUNBEAM)
+			var sun:Vector3=host.sun.global_basis.z
+			var direct_tint:=Color("fff0bd").lerp(Color("ffad66"),twilight)
+			shafts.material_override.set_shader_parameter("tint",direct_tint)
+			shafts.material_override.set_shader_parameter("sun",sun)
+			shafts.material_override.set_shader_parameter("strength",daylight*(.96+.44*twilight))
+			shafts.show()
+		elif layers.has(SUNBEAM):
+			layers[SUNBEAM].hide()
 		rim.light_energy=(.91 if biome in ["wasteland","shadowmoor","cave","greenmarch","tower"] else .5)+night*.51
 		# Low fill opposite the noon sun. Reduce it in direct light to protect
 		# blonde hair and polished armour, and keep night noticeably cooler.
@@ -285,6 +304,10 @@ func follow(at: Vector3) -> void:
 		key_light.position=at+Vector3(1.41,1.07,-.68)
 	for layer in layers.values():
 		if layer.visible:
+			# Weather wraps around the player in world space. Keep its
+			# culling volume nearby even beyond the final map sector.
+			if layer.custom_aabb.get_center().distance_squared_to(at)>144.:
+				layer.custom_aabb=AABB(at-Vector3(45,16,45),Vector3(90,32,90))
 			layer.material_override.set_shader_parameter("center",at)
 	if not reflection:
 		return
