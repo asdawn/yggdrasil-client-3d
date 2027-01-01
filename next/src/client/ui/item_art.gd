@@ -50,7 +50,8 @@ static func swatch(tpl: int) -> Color:
 static func tile(c: CanvasItem,box: Rect2,item: Dictionary,info: Dictionary,slot:=0,active:=false,hover:=false) -> void:
 	var empty := item.is_empty()
 	var tpl := int(item.get("tpl",0))
-	var edge := swatch(tpl)
+	var dye:=preload("res://ui/item_catalogue.gd").dye(info)
+	var edge:=dye if info.has("tint") else swatch(tpl)
 	var selected := GOLD if active else MINT
 	c.draw_rect(box,Color("4c3924") if hover or active else (Color("120f0e") if empty else Color("35251b")))
 	c.draw_rect(box,selected if hover or active else (Color("665445") if empty else edge.darkened(.32)),false,2 if active else 1)
@@ -75,7 +76,15 @@ static func tile(c: CanvasItem,box: Rect2,item: Dictionary,info: Dictionary,slot
 	if kind in [2,3,5,6,11] and not Loot.portrait(tpl):
 		glyph(c,kind,icon.grow(-3),edge.darkened(.42),edge)
 	else:
-		Loot.icon(c,Loot.kind(tpl,info),icon.grow(-3),Color.WHITE,tpl)
+		Loot.icon(c,Loot.kind(tpl,info),icon.grow(-3),dye.lightened(.32),tpl)
+	if info.get("outfit",0) and box.size.x>=28:
+		# One to five inlaid studs distinguish a set from a loose piece.
+		var count:=clampi(1+int(info.get("req_lv",1))/50,1,5)
+		var at:=box.position+Vector2(6,box.size.y-6)
+		for i in count:
+			var pt:=at+Vector2(i*4,0)
+			c.draw_circle(pt,2.1,Color("130f12"))
+			c.draw_circle(pt,1.42,dye.lightened(.46))
 	if spin:
 		c.draw_set_transform(Vector2.ZERO)
 	if int(info.get("kind",0))==1:

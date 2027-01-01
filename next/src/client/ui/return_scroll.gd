@@ -61,7 +61,7 @@ static func draw_card(tile:Button,id:int,large:bool,markets:bool) -> void:
 	var y:=floorf(h/2)
 	tile.draw_line(Vector2(x,y+2),Vector2(w-32,y+2),Color(gold,.56))
 	tile.draw_string(tile.get_theme_default_font(),Vector2(x,y-6),tile.text,HORIZONTAL_ALIGNMENT_LEFT,w-x-24,24 if large else 20,accent)
-	var caption:String=["","王城  ·  黑市珍品","森林  ·  装备祝福","魔法  ·  宝石合成"][id] if markets else ["","战士之城","精灵之城","魔法之城"][id]
+	var caption:String=["","王城  ·  黑市珍品","森林  ·  精灵市集","魔法  ·  宝石合成"][id] if markets else ["","战士之城","精灵之城","魔法之城"][id]
 	tile.draw_string(tile.get_theme_default_font(),Vector2(x,y+(30 if large else 25)),caption,HORIZONTAL_ALIGNMENT_LEFT,w-x-12,18 if large else 15,Color("ebd8b9"))
 	var tip:=Vector2(w-13,y-11)
 	tile.draw_polyline(PackedVector2Array([tip+Vector2(-7,-7),tip,tip+Vector2(-7,7)]),gold,2.,true)

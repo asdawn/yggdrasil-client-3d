@@ -42,6 +42,8 @@ const LOOK_NAMES = {"archer":["奇幻写实","哥特","动漫"],"lastiara":["星
 static func style_for(tpl: int) -> int:
 	if tpl in [1073022,1071001,1072001,1090002,1090003]:
 		return 1
+	if tpl>=1101001 and tpl<=1180200:
+		return [1,1,2,3,2,3,3,2,2,3,2,2,2,1,2,2][(tpl/1000-1101)/5]
 	match int(tpl/10000):
 		103: return 2
 		104: return 1
@@ -232,9 +234,9 @@ func close() -> void:
 	model = null
 
 func choose(i: int) -> void:
-	role = view.library.player_key(shell.live_job,shell.live_sex) if shell else JOBS[i]
+	role = view.library.player_key(shell.live_job,shell.live_sex,shell.live_legend) if shell else JOBS[i]
 	if shell:
-		preview_role.set_item_text(i,shell.entrance.JOBS[shell.entrance.RoleArt.card(shell.live_job,shell.live_sex)])
+		preview_role.set_item_text(i,shell.entrance.JOBS[shell.entrance.RoleArt.card(shell.live_job,shell.live_sex,shell.live_legend)])
 	var current = view.simple if view.simple.visible else view.detail
 	look = current.get_meta("look",0) if current and current.name==role else 0
 	reset()
@@ -245,7 +247,7 @@ func restore() -> void:
 
 func apply_look() -> void:
 	var index := JOBS.find(role)
-	if shell and (role!=view.library.player_key(shell.live_job,shell.live_sex) or shell.hp<=0):
+	if shell and (role!=view.library.player_key(shell.live_job,shell.live_sex,shell.live_legend) or shell.hp<=0):
 		return
 	var current = view.simple if view.simple.visible else view.detail
 	if shell and current.has_method("act") and current.motion.pending_release:
@@ -309,6 +311,8 @@ func reset() -> void:
 		if not labels[slot].disabled:
 			model.dress(slot,styles[slot])
 		update_preview_label(slot)
+	if shell:
+		preload("res://assets/legend_style.gd").apply(model,shell.live_legend)
 	light_local(model,armour_levels())
 	hint.text = "拖动旋转 · 滚轮缩放 · 穿戴以服务器为准" if shell else "拖动旋转 · 滚轮缩放 · 点击部位试穿"
 	if not model:
@@ -370,7 +374,9 @@ func light_weapon(actor, item: Dictionary) -> void:
 	if item.get("max_dur",0)>0 and item.get("dur",0)<=0:
 		grade = 1
 		plus = 0
-	WeaponLight.apply(actor.weapon_mesh(),grade,plus,Color(icons.Mark.COLORS[grade]),Color(icons.Mark.PLUS[plus]),icons.Loot.Comfort.reduced)
+	var info:Dictionary=shell.Satchel.template(item.get("tpl",0)) if shell else {}
+	var hue:=Color((int(info.tint)<<8)|255) if info.has("tint") else Color(icons.Mark.COLORS[grade])
+	WeaponLight.apply(actor.weapon_mesh(),grade,plus,hue,Color(icons.Mark.PLUS[plus]),icons.Loot.Comfort.reduced)
 
 func armour_levels() -> Array:
 	var levels := []
@@ -396,7 +402,9 @@ func light_local(actor,levels: Array,candidate: Dictionary={},candidate_slot: in
 		var item: Dictionary=candidate if candidate_slot==slot else gear_rows.get(slot,{})
 		var broken: bool=item.get("max_dur",0)>0 and item.get("dur",0)<=0
 		var grade: int=1 if broken else icons.Mark.grade(item)
-		actor.armour.quality(slot,grade,Color(icons.Mark.COLORS[grade]))
+		var info:Dictionary=shell.Satchel.template(item.get("tpl",0)) if shell else {}
+		var cloth:=preload("res://ui/item_catalogue.gd").dye(info)
+		actor.armour.quality(slot,grade,Color(icons.Mark.COLORS[grade]),cloth)
 
 func apply_live() -> void:
 	var avatar = view.detail if shell and shell.live_job==90 else view.simple
@@ -409,6 +417,8 @@ func apply_snapshot(avatar) -> void:
 		return
 	if avatar.has_method("set_weapon") and main>=0:
 		avatar.set_weapon(main)
+	if shell:
+		preload("res://assets/legend_style.gd").apply(avatar,shell.live_legend)
 	light_weapon(avatar,gear_rows.get(1,{}))
 	if avatar.has_method("dress"):
 		for slot in labels:

@@ -76,7 +76,6 @@ func show_page(index:int) -> void:
 		if page_of(row)!=index:
 			continue
 		if row.bless:
-			choose(row)
 			continue
 		var info:Dictionary=bag.template(row.tpl)
 		var dims:=Grid.footprint(row.tpl,info)
@@ -105,8 +104,6 @@ func show_page(index:int) -> void:
 	queue_redraw()
 
 func details(row:Dictionary) -> String:
-	if row.bless:
-		return "大精灵的祝福    ·    Lv.%d\n每十级可祝福一次当前穿戴的装备。将基础数值提升至当前等级魔法装备的水平。保留较高数值、强化、追加、宝石与刻纹。\n不足 10 级、未穿装备或本阶段已祝福时无法领取。"%row.bless
 	var item_name:String=bag.sale_name(row)
 	var line:="售价  %d AQUA"%row.cost
 	if row.book:
@@ -131,18 +128,18 @@ func choose(row:Dictionary) -> void:
 	if is_instance_valid(preview):
 		preview.queue_free()
 		preview=null
-	if not row.bless and ResourceLoader.exists("res://assets/item_preview.gd"):
+	if ResourceLoader.exists("res://assets/item_preview.gd"):
 		preview=load("res://assets/item_preview.gd").new()
-		preview.setup(row.tpl,Color("edd395"))
+		preview.setup(row.tpl,Color("edd395"),bag.template(row.tpl))
 		add_child(preview)
 		preview.position=Vector2(0,305)
 		preview.size=Vector2(128,128)
-	description.position=Vector2(0,112) if row.bless else Vector2(135,300)
-	description.size=Vector2(336,224) if row.bless else Vector2(202,150)
+	description.position=Vector2(135,300)
+	description.size=Vector2(202,150)
 	description.text=details(row)
 	description.add_theme_color_override("font_color",Color(bag.Mark.COLORS[row.grade]) if row.grade else Color("f6dba8"))
-	commit.disabled=host.coins<row.cost or (row.book and (host.live_job!=2 or host.live_level<(row.book-1)*10 or (host.field_mouse.books&(1<<(row.book-1))))) or (row.bless and row.bless<10)
-	commit.text="祝福当前穿戴" if row.bless else ("AQUA 不足" if host.coins<row.cost else (("确认合成" if row.input else "确认购买")+"    ·    %d AQUA"%row.cost))
+	commit.disabled=host.coins<row.cost or (row.book and (host.live_job!=2 or host.live_level<(row.book-1)*10 or (host.field_mouse.books&(1<<(row.book-1)))))
+	commit.text=("AQUA 不足" if host.coins<row.cost else (("确认合成" if row.input else "确认购买")+"    ·    %d AQUA"%row.cost))
 	if row.book and commit.disabled and host.coins>=row.cost:
 		commit.text="职业、等级不符或已学习"
 	for tile in goods:
@@ -164,9 +161,8 @@ func paint(tile:Button) -> void:
 	Icons.tile(tile,Rect2(Vector2.ZERO,tile.size),row.merged({"qty":1,"bound":0}),bag.template(row.tpl),0,row==current,tile.is_hovered())
 
 func _draw() -> void:
-	if shop!="大精灵":
-		for i in 40:
-			Icons.tile(self,Rect2(Vector2(i%8,i/8)*42+Vector2(0,81),Vector2(39,39)),{},{})
+	for i in 40:
+		Icons.tile(self,Rect2(Vector2(i%8,i/8)*42+Vector2(0,81),Vector2(39,39)),{},{})
 
 func _process(_dt:float) -> void:
 	if not is_visible_in_tree():

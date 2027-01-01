@@ -128,13 +128,13 @@ func toggle_grid(repack:=false) -> void:
 static func profile(tpl: int,job: int,weapon_reach:=false) -> Vector2:
 	# Older gates used the original class even for a cross-class basic weapon.
 	if weapon_reach:
-		match tpl/1000:
+		match Offhand.base(tpl):
 			1001: return Vector2(20,1.75)
 			1002: return Vector2(20,6.)
 			1003: return Vector2(20,5.)
 	if tpl==1074040:
 		return Vector2(22,6.8)
-	match tpl/1000:
+	match Offhand.base(tpl):
 		1021: return Vector2(24,2.05)
 		1022: return Vector2(17,5.)
 		1023: return Vector2(22,6.8)
@@ -191,7 +191,9 @@ static func load_catalog() -> void:
 				catalog[int(line.substr(5))] = current
 			elif line.begins_with("name = "):
 				current.name = line.get_slice('"',1)
-			elif line.begins_with("slot = ") or line.begins_with("alt_slot = ") or line.begins_with("kind = ") or line.begins_with("job = ") or line.begins_with("req_lv = ") or line.begins_with("skill = "):
+			elif line.begins_with("effect = ") or line.begins_with("source = "):
+				current[line.get_slice(" ",0)]=line.get_slice('"',1)
+			elif line.begins_with("need_") or line.get_slice(" ",0) in ["tint","outfit","sex","family"] or line.begins_with("slot = ") or line.begins_with("alt_slot = ") or line.begins_with("kind = ") or line.begins_with("job = ") or line.begins_with("req_lv = ") or line.begins_with("skill = "):
 				current[line.get_slice(" ",0)] = int(line.get_slice(" ",2))
 
 const POTENCY := {2100001:132,2100002:800,2100003:2400,2100011:60,2100012:240,2100013:600}
@@ -251,7 +253,7 @@ static func sale_revision(item: Dictionary,field_sales: bool,extended:=false) ->
 	if item.get("sell",0)>0:
 		return item.rev
 	var tpl:=int(item.tpl)
-	var family:=tpl/1000
+	var family:=int(template(tpl).get("family",tpl/1000))
 	if group(tpl) or tpl==1074040 or (extended and tpl==2100030):
 		return 0
 	if extended and field_sales and item.get("rev",0)>0:
@@ -693,6 +695,15 @@ func item_tooltip(point:Vector2) -> String:
 		return equipment_hint(row)
 	return ""
 
+const NEED:=["need_str","need_agi","need_vit","need_spi"]
+static func requirements(data:Dictionary) -> String:
+	var parts:=PackedStringArray()
+	for i in 4:
+		if data.get(NEED[i],0):
+			parts.append(["力量","敏捷","体力","精神"][i]+" "+str(data[NEED[i]]))
+	var owner:String={1:"男圣骑士",2:"女剑士",3:"男法师",4:"女精灵",5:"女神官",6:"男刺客"}.get(int(data.get("outfit",0))/1000,"通用")
+	return owner+"  ·  "+"   ".join(parts)
+
 func gear_tip(row:Dictionary) -> String:
 	var data:=template(row.tpl)
 	var slot:=int(data.get("slot",0))
@@ -708,8 +719,30 @@ func gear_tip(row:Dictionary) -> String:
 	for key in ["r1","r2"]:
 		if row.get(key,0)>0:
 			lines.append("镶嵌   "+str(template(row[key]).get("name","纹片")))
-	if row.get("blessing",0):
-		lines.append("大精灵祝福   Lv.%d"%row.blessing)
+	if data.get("outfit",0):
+		lines.append(requirements(data))
+		var worn:=0
+		var low:=15
+		for index in range(3,8):
+			var piece:Dictionary=equipped.get(index,{})
+			if piece.get("dur",0)>0 and template(piece.tpl).get("outfit",0)==data.outfit:
+				worn+=1
+				low=mini(low,piece.get("plus",0))
+		var total:=0 if worn<5 else (20 if low>=15 else (15 if low>=9 else 5))
+		lines.append("同系列 %d/5   会心与防御成功率 +%d%%"%[worn,total])
+		lines.append("全套 +5%   全部 +9 合计 15%   +15 合计 20%")
+	if data.has("source"):
+		lines.append(data.effect+"  ·  "+data.source+" 更易掉落")
+	if row.tpl==1090001:
+		lines.append("魔剑士专属  ·  解锁亡灵一闪（60 秒）")
+	var rolled:=int(row.get("traits",0))
+	var mods:=PackedStringArray()
+	for i in 7:
+		var v:=(rolled>>(i*3))&7
+		if v:
+			mods.append(["幸运","吸血","回血","回蓝","减伤","反伤","击昏"][i]+" +"+str(v)+("" if i==0 else "%"))
+	if not mods.is_empty():
+		lines.append("  ·  ".join(mods))
 	if row.get("addition",0):
 		lines.append("追加   +%d / 16"%row.addition)
 	if GemPanel.eligible(row):
@@ -736,7 +769,7 @@ static func hover_card(value:String,row:Dictionary) -> Control:
 	var tint:=Color(Mark.COLORS[Mark.grade(row)]) if info.get("kind")==1 else Icons.GOLD
 	if ResourceLoader.exists("res://assets/item_preview.gd"):
 		var model=load("res://assets/item_preview.gd").new()
-		model.setup(row.tpl,tint)
+		model.setup(row.tpl,tint,info)
 		root.add_child(model)
 	var card:=VBoxContainer.new()
 	card.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -1040,8 +1073,10 @@ static func personal_gear(tpl: int,grade: int) -> bool:
 
 static func may_store(item: Dictionary,shared: bool) -> bool:
 	var id: int = item.tpl
+	if id>=1101001 and id<=1212200:
+		return not item.get("bound",0) or not shared
 	if id in [1090001,1090002,1090003]:
-		return not shared and item.get("bound",0)==1 and not item.get("grade",0)
+		return not shared and item.get("bound",0)==1 and (id==1090001 or not item.get("grade",0))
 	if id==2100030:
 		return not item.get("bound",0)
 	if GemPanel.Art.is_gem(id) or id==2100030:
@@ -1131,10 +1166,16 @@ func command(item: Dictionary) -> Array:
 		return ["材料",false]
 	if (tpl in [1090001,1090002,1090003] and hero!=90) or (info.get("job",0) not in [0,1 if hero==90 else hero] and not can_wear(tpl,hero,host.map_view.noa==2)):
 		return ["职业不符",false]
+	if info.get("sex",0) and info.sex!=host.live_sex and not (host.live_legend==35 and info.get("job",0)==2):
+		return ["性别不符",false]
+	if info.get("outfit",0):
+		for i in 4:
+			if host.stat_now[i]<info.get(NEED[i],0):
+				return ["属性不足 · "+requirements(info),false]
 	if info.get("req_lv",1)>host.live_level:
 		return ["等级不足",false]
 	if host.offhand_enabled and Offhand.known(tpl) and not Offhand.matches(main.get("tpl",0),tpl):
-		return ["需配"+Offhand.WEAPON[tpl/1000],false]
+		return ["需配"+Offhand.WEAPON[Offhand.base(tpl)],false]
 	if binds_on_wear(item):
 		return ["确认穿戴并绑定" if armed==item.iid else "穿戴 · 将绑定",true]
 	if returns_offhand(item):
@@ -1243,7 +1284,7 @@ func line(at_: Vector2, value: String, color: Color, px:=15, width:=340,align:=H
 
 func draw_portrait() -> void:
 	var role: String = {1:"warrior_m",2:"mage_f",3:"archer_f",90:"hero"}.get(hero,"warrior_m")
-	var portrait := RoleArt.portrait(RoleArt.card(hero,host.live_sex if host and "live_sex" in host else 0))
+	var portrait := RoleArt.portrait(RoleArt.card(hero,host.live_sex if host and "live_sex" in host else 0,host.live_legend if host and "live_legend" in host else 0))
 	var center := Vector2(184,173)
 	if portrait:
 		RoleArt.framed(self,portrait,center,202,Icons.GOLD)

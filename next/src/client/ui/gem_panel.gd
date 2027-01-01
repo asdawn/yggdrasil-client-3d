@@ -23,7 +23,7 @@ static func eligible(item: Dictionary) -> bool:
 	var family := tpl/1000
 	if tpl==Mark.FEATHER_CLOAK:
 		return true
-	return family in range(1001,1007) or family in range(1021,1024) or family in range(1031,1036) or family in range(1041,1046) or family in range(1051,1056) or family in [1064,1076,1077,1078] or tpl in [1073022,1074040,1090001,1090002]
+	return (family in range(1101,1181) or (family in range(1201,1213) and family not in [1202,1208,1209])) or family in range(1001,1007) or family in range(1021,1024) or family in range(1031,1036) or family in range(1041,1046) or family in range(1051,1056) or family in [1064,1076,1077,1078] or tpl in [1073022,1074040,1090001,1090002]
 
 func _init() -> void:
 	title = "宝石强化"

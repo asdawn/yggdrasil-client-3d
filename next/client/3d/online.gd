@@ -204,17 +204,23 @@ func on_hit(eid: int,amount: int,critical: bool,skill: int,seq: int) -> void:
 			aim_valid=false
 		effects.number(view.player.position,0)
 
+var fallen_cid:int=0
+
 func on_health(before: int, after: int) -> void:
 	if not active:
 		return
 	var avatar = live_avatar()
 	if avatar and avatar.has_method("act"):
 		if after<=0:
+			fallen_cid=shell.live_cid
 			avatar.act("death")
 			pending_area=Vector2i.ZERO
 			aim_valid = false
 		elif before<=0:
 			avatar.act("idle")
+			if before==0 and shell.live_cid and fallen_cid==shell.live_cid:
+				fallen_cid=0
+				preload("res://assets/legend_fx.gd").revive(effects,view.player.position)
 		elif after<before:
 			avatar.act("hurt")
 			effects.number(view.player.position,before-after,false,true)
@@ -434,7 +440,7 @@ func place(id: String,key: String,cell: Vector2i,level: int,title: String,delta:
 				coin.position = Vector3.UP*.20 - coin.basis.y*.012
 				actor.add_child(coin)
 			else:
-				actor.add_child(GroundLoot.make(2000052 if key=="aqua" else tpl))
+				actor.add_child(GroundLoot.make(2000052 if key=="aqua" else tpl,shell.Satchel.template(tpl) if tpl>0 else {}))
 		else:
 			var visual := view.library.make(key)
 			if not visual and FALLBACKS.has(key):
@@ -505,7 +511,7 @@ func _process(delta: float) -> void:
 		owner_cid = shell.live_cid
 		view.wardrobe.close()
 		job = shell.live_job
-		view.preview({4:1,5:0}.get(job,clampi(job-1,0,2)),view.library.player_key(job,shell.live_sex) if job!=90 else "")
+		view.preview({4:1,5:0}.get(job,clampi(job-1,0,2)),view.library.player_key(job,shell.live_sex,shell.live_legend) if job!=90 else "")
 		if job==90:
 			view.swap()
 		refresh_avatar()
@@ -547,12 +553,13 @@ func _process(delta: float) -> void:
 	if city and shell.mentor_enabled:
 		place("trainer","mentor",c.bell.MENTOR_CELL,0,"导师 · "+c.bell.NAMES[c.bell.MENTOR],delta,seen)
 	for row in shell.people_rows:
-		var key: String = view.library.player_key(row.job,row.get("sex",0))
+		var key: String = view.library.player_key(row.job,row.get("sex",0),row.get("legend",0))
 		var actor_id:=peer_actor_id(row,key)
 		place(actor_id,key,Vector2i(row.x,row.y),row.get("layer",0),row.name,delta,seen,row.get("step_offset",Vector2.ZERO))
 		var remote = actors.get(actor_id)
 		if remote and remote.get_child(0).has_method("act"):
 			remote.get_child(0).running = row.step_ticks<=c.STEP_TICKS
+			preload("res://assets/legend_style.gd").apply(remote.get_child(0),row.get("legend",0))
 			var worn: Array = row.get("outfit",[])
 			if worn.size()==6 and remote.get_meta("outfit",[])!=worn:
 				var model = remote.get_child(0)
@@ -593,6 +600,7 @@ func _process(delta: float) -> void:
 				if c.map_key=="tower" and c.open_delphi and not floor_number:
 					preload("res://assets/delphi.gd").dress(foe,str(m.name).trim_prefix("愤怒的"))
 				foe.set_meta("zone",m.zone)
+				preload("res://assets/relic_arms.gd").wear(foe,m,shell.Satchel)
 				barriers.contact(foe.get_child(0),m.get("hits",0))
 				var duration: int=effects.warning(foe,m,c,view.player.global_position)
 				if duration and shell.hp>0 and m.wind<journey.hud.threat.get("wind",99):

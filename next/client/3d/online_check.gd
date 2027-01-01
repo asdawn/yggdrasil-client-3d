@@ -1157,7 +1157,7 @@ func check_satchel() -> void:
 	if job==90:
 		assert(bag.command(bag.items[1])[1] and s.live_level==1 and s.live_rank==0)
 		click_control(bag,bag.rect_for(1).get_center(),true)
-		await wait_for(func():return stored(iid,1),"英灵卸下单星直剑")
+		await wait_for(func():return stored(iid,1),"英灵卸下诺文.长剑")
 		var sword:Dictionary=s.cells.filter(func(h):return h.iid==iid)[0]
 		assert(sword.bound)
 		await wait_for(func():return not game.live_avatar().main_hand.visible,"卸下后不显示主手")
@@ -1225,7 +1225,7 @@ func save_signature() -> String:
 		s.map_view.here,s.floor_id,s.map_view.bell.steps,s.map_view.bell.bronze,items])
 
 func restored() -> void:
-	s.login_edit.text = "plaza3d"
+	s.login_edit.text = "plaza3d"+(str(job) if "--legends" in OS.get_cmdline_user_args() else "")
 	s.pass_edit.text = "temporary"
 	s.entrance.submit()
 	await wait_for(func():return s.roster.size()==1,"重启后进入名册")
@@ -1266,7 +1266,7 @@ func run(host) -> void:
 		audit_regions()
 	var gate = s.entrance
 	gate.secondary.pressed.emit()
-	s.login_edit.text = "plaza3d"
+	s.login_edit.text = "plaza3d"+(str(job) if "--legends" in OS.get_cmdline_user_args() else "")
 	s.pass_edit.text = "temporary"
 	gate.confirm.text = s.pass_edit.text
 	gate.submit()
@@ -1277,9 +1277,12 @@ func run(host) -> void:
 	assert(s.job_pick.item_count==6)
 	for i in 6:
 		assert(s.job_pick.get_item_id(i)==[11,1,2,4,3,5][i])
+	if "--legends" in OS.get_cmdline_user_args():
+		await check_legend(gate)
+		return
 	if job==90:
 		reveal_hero(gate)
-	assert(s.job_pick.item_count==(7 if job==90 else 6))
+	assert(s.job_pick.item_count==(10 if job==90 else 6))
 	assert(s.job_pick.get_item_index(job)>=0)
 	var card := job
 	gate.cards[card].pressed.emit()
@@ -1815,3 +1818,73 @@ func finish_snapshot() -> void:
 	save_file.close()
 	print("3D ONLINE PASS")
 	get_tree().quit()
+
+# Run against an empty test account on a disposable server.
+func check_legend(gate) -> void:
+	reveal_hero(gate)
+	assert(s.job_pick.item_count==10)
+	gate.cards[job].pressed.emit()
+	gate.submit()
+	await wait_for(func():return s.roster.size()==1,"英灵创角")
+	var id:int=gate.LEGENDS[job]
+	assert(gate.RoleArt.portrait(job).get_size()==Vector2(704,1152))
+	assert(s.roster[0].legend==id and s.roster[0].level==1 and s.roster[0].sized)
+	s.roster_list.select(0)
+	gate.submit()
+	await wait_for(func():return game.active and s.live_legend==id and not s.collecting_people,"英灵进入地图")
+	await get_tree().process_frame
+	assert(s.live_job==gate.BASE[job] and s.live_sex==2 and s.sized_bag)
+	if id!=16:
+		assert(game.live_avatar().has_meta("regalia"))
+	if id in [16,35]:
+		var fx=preload("res://assets/release.gd").new()
+		game.effects.add_child(fx)
+		fx.setup(Vector3.ZERO,Vector3(1,0,2),s.live_job,9007 if id==16 else 207)
+	if id==38:
+		preload("res://assets/legend_fx.gd").revive(game.effects,Vector3.ZERO)
+	await get_tree().process_frame
+	assert(s.main_tpl=={16:1090001,35:1003001,38:1004001,39:1004001}[id])
+	var lookup=s.Satchel
+	lookup.load_catalog()
+	var outfits:={}
+	var sources:=0
+	var foe:=Node3D.new()
+	add_child(foe)
+	for tpl in lookup.catalog:
+		var row:Dictionary=lookup.catalog[tpl]
+		if row.get("outfit",0):
+			outfits[row.outfit]=int(outfits.get(row.outfit,0))+1
+		if row.has("source"):
+			sources+=1
+			var hit:=Node3D.new()
+			foe.add_child(hit)
+			preload("res://assets/relic_arms.gd").wear(hit,{"name":row.source,"wind":4},lookup)
+			assert(hit.has_node("CarriedRelic"))
+	assert(sources==12 and outfits.size()==76)
+	var loot=preload("res://assets/ground_loot.gd")
+	var steel:MeshInstance3D=loot.make(1101020,lookup.template(1101020))
+	var rose:MeshInstance3D=loot.make(1106020,lookup.template(1106020))
+	foe.add_child(steel)
+	foe.add_child(rose)
+	assert(steel.mesh==rose.mesh and steel.material_override!=rose.material_override)
+	assert(lookup.template(1101020).tint!=lookup.template(1106020).tint)
+	for count in outfits.values():
+		assert(count==5)
+	s._push_panel("背包")
+	await get_tree().process_frame
+	var tip:String=s.satchel.gear_tip({"tpl":1101020,"qty":1,"grade":1,"traits":9,"box":1,"slot":0,"dur":1000,"max_dur":1000,"bound":0,"plus":0})
+	assert("全套" in tip and "力量" in tip and "吸血" in tip)
+	s._push_panel("角色")
+	await get_tree().process_frame
+	assert("防御成功率" in s.stat_combat.text)
+	var starting:Dictionary=s.cells.filter(func(cell):return cell.box==2 and cell.slot==1)[0]
+	if id==16:
+		assert(starting.grade==5 and starting.bound)
+	s._unequip_gear(1)
+	await wait_for(func():return stored(starting.iid,1) and s.main_tpl==0,"英灵收起主手")
+	var unequipped:Dictionary=s.cells.filter(func(cell):return cell.iid==starting.iid)[0]
+	assert(unequipped.bound)
+	s._move_item(2,1,unequipped.slot,2,1)
+	await wait_for(func():return stored(starting.iid,2) and s.main_tpl==starting.tpl,"英灵重装主手")
+	print("WINDOWS LEGEND PASS ",id," ",s.roster[0].name," ",s.main_tpl," ",s.stat_combat.text)
+	get_tree().quit(0)

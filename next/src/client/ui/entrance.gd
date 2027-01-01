@@ -7,8 +7,11 @@ const Comfort = preload("res://ui/comfort.gd")
 const InputRules = preload("res://input_arbiter.gd")
 const Hud = preload("res://ui/field_hud.gd")
 const HERO := 90
-const JOBS := {11:"女剑士", 1:"男圣骑士", 2:"男法师", 4:"女神官", 3:"女精灵", 5:"男刺客", HERO:"拉丝媞雅拉"}
-const ROLES := {11:"剑术  ·  旋风横扫", 1:"剑盾  ·  正面强攻", 2:"巫术  ·  火焰与雷霆", 3:"长弓  ·  箭雨齐射", 4:"弦月  ·  祝福与庇护", 5:"弯刃  ·  连击终结", HERO:"英灵  ·  人类剑士"}
+const LEGENDS:=RoleArt.LEGENDS
+const BASE:={90:90,91:2,92:4,93:4}
+const NOTES:={90:["诺文.长剑  ·  亡灵一闪","无视防御  ·  冷却 60 秒"],91:["冰光鹰  ·  范围攻击并治疗","冰系、光系魔法效果 +50%"],92:["水系伤害与治疗 ×2  ·  水伤减半","克制不死系  ·  幸运减半  ·  三秒复活"],93:["幸运 ×2  ·  金币 ×2","普通战利品双份"]}
+const JOBS := {11:"女剑士", 1:"男圣骑士", 2:"男法师", 4:"女神官", 3:"女精灵", 5:"男刺客", HERO:"拉丝媞雅拉",91:"史黛拉·霍华德",92:"阿库娅",93:"厄里斯"}
+const ROLES := {11:"剑术  ·  旋风横扫", 1:"剑盾  ·  正面强攻", 2:"巫术  ·  火焰与雷霆", 3:"长弓  ·  箭雨齐射", 4:"弦月  ·  祝福与庇护", 5:"弯刃  ·  连击终结", HERO:"魔剑士",91:"冰光法师",92:"元素祭祀",93:"幸运祭司"}
 const GOLD := Color("f6d699")
 const PALE := Color("f4efe2")
 const DIM := Color("a7bec9")
@@ -88,9 +91,9 @@ func setup(s) -> void:
 		if card.icon:
 			card.expand_icon = true
 		else:
-			card.icon = Art.pose(Art.identity(id),"idle",Vector2i.ZERO)
+			card.icon = Art.pose(Art.identity(BASE.get(id,id)),"idle",Vector2i.ZERO)
 		cards[id] = card
-		if id!=HERO:
+		if not LEGENDS.has(id):
 			s.job_pick.add_item(JOBS[id],id)
 	s.roster_list = ItemList.new()
 	add_child(s.roster_list)
@@ -169,9 +172,11 @@ func go(next: Page) -> void:
 		shell.pass_edit.clear()
 	if page==Page.CREATE and next!=Page.CREATE:
 		keys.clear()
-		if shell.job_pick.get_item_index(HERO)>=0:
-			shell.job_pick.select(0)
-			shell.job_pick.remove_item(shell.job_pick.get_item_index(HERO))
+		shell.job_pick.select(0)
+		for key in LEGENDS:
+			var at:int=shell.job_pick.get_item_index(key)
+			if at>=0:
+				shell.job_pick.remove_item(at)
 		shell.name_edit.clear()
 	page = next
 	confirm.clear()
@@ -207,7 +212,7 @@ func refresh() -> void:
 	var make := page==Page.CREATE
 	var roster := page==Page.ROSTER
 	var locked := busy()
-	var hero: bool = shell.job_pick.get_selected_id()==HERO
+	var hero: bool = LEGENDS.has(shell.job_pick.get_selected_id())
 	for edit in [shell.host_edit,shell.login_edit,shell.pass_edit,confirm,shell.name_edit]:
 		edit.editable = not locked
 	_place(shell.host_edit,auth,180 if reg else 202,42)
@@ -226,7 +231,12 @@ func refresh() -> void:
 	sized_pack.disabled=locked
 	for id in cards:
 		var idx: int = shell.job_pick.get_item_index(id)
-		_place(cards[id],make and idx>=0,139+idx*36 if packs else 132+idx*41,34 if packs else 39)
+		if shell.job_pick.item_count>6:
+			_place(cards[id],make and idx>=0,138+idx*26,25)
+			cards[id].add_theme_font_size_override("font_size",14)
+		else:
+			_place(cards[id],make and idx>=0,139+idx*36 if packs else 132+idx*41,34 if packs else 39)
+			cards[id].add_theme_font_size_override("font_size",16)
 		cards[id].disabled = locked
 		cards[id].add_theme_stylebox_override("normal",Hud.button_style(Color("2a4c59"),GOLD) if shell.job_pick.get_selected_id()==id else Hud.button_style(Color("172c3c"),Color("435966")))
 	shell.roster_list.visible = roster and not shell.roster.is_empty()
@@ -305,14 +315,13 @@ func key(ev: InputEventKey) -> bool:
 	keys.append(code)
 	if keys.size()>12:
 		keys.remove_at(0)
-	if InputRules.hero_card(keys) and shell.job_pick.get_item_index(HERO)<0:
-		if shell.roster.any(func(p): return p.job==HERO):
-			hint.text = "拉丝媞雅拉已在你的名册中。"
-		else:
-			shell.job_pick.add_item(JOBS[HERO],HERO)
-			hint.text = "新英灵已可选择。"
-			refresh()
-			shell.map_view.sound.cue("echo")
+	if InputRules.hero_card(keys):
+		for hero in LEGENDS:
+			if shell.job_pick.get_item_index(hero)<0 and not shell.roster.any(func(p): return p.get("legend",16 if p.job==90 else 0)==LEGENDS[hero]):
+				shell.job_pick.add_item(JOBS[hero],hero)
+		hint.text = "已显示可创建的英灵。"
+		refresh()
+		shell.map_view.sound.cue("echo")
 	return code!=""
 
 
@@ -385,7 +394,7 @@ func _leaves() -> void:
 func _preview(job: int, who: String, details: String) -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(INK,0.66))
 	var foot := Vector2(413,502)
-	var accent := Color("99e7ef") if job in [2,HERO] else GOLD
+	var accent:Color={2:Color("99e7ef"),91:Color("9dd8fe"),92:Color("76e6d9"),93:Color("ffc786")}.get(job,GOLD)
 	var card := RoleArt.portrait(job)
 	if card:
 		var center := Vector2(413,280)
@@ -411,7 +420,9 @@ func _preview(job: int, who: String, details: String) -> void:
 	_text(62,585,702,who,32,PALE,true)
 	_rule(413,610,148)
 	_text(65,639,696,details,19,GOLD,true)
-	if page==Page.CREATE and RoleArt.START.has(job):
+	if page==Page.CREATE and LEGENDS.has(job):
+		_text(54,678,718,"英灵恢复    ·    Lv.1    /    0 阶    ·    经验与熟练度 ×2",17,PALE,true)
+	elif page==Page.CREATE and RoleArt.START.has(job):
 		var row: Array = RoleArt.START[job]
 		_text(48,668,730,"力 / 敏 / 体 / 灵     %s     ·     每级  + %s"%[row[0],row[1]],16,PALE,true)
 		_text(48,696,730,"起装    %s       ·       %s"%[row[2],row[3]],17,GOLD,true)
@@ -422,11 +433,11 @@ func _draw() -> void:
 	var selection := shell.roster_list.get_selected_items() as PackedInt32Array
 	if page==Page.CREATE:
 		var id: int = shell.job_pick.get_selected_id()
-		_preview(id,JOBS[id],ROLES[id]+"   ·   "+{2:"奥瑟兰",3:"艾露森",5:"艾露森",11:"迈锡尼"}.get(id,"迈锡尼"))
+		_preview(id,JOBS[id],ROLES[id]+"   ·   "+{2:"奥瑟兰",3:"艾露森",5:"艾露森",11:"迈锡尼",91:"奥瑟兰",92:"奥瑟兰",93:"奥瑟兰"}.get(id,"迈锡尼"))
 	elif page==Page.ROSTER and not selection.is_empty() and selection[0]<shell.roster.size():
 		var person: Dictionary = shell.roster[selection[0]]
-		var card := RoleArt.card(person.job,person.get("sex",0))
-		_preview(card,person.name,"Lv.%d    ·    %s    ·    %s"%[person.level,"无职" if person.get("noa",0)==2 else "人类剑士" if person.job==HERO else JOBS.get(card,"旅人"),shell.map_view.TITLE.get(person.place,person.place)])
+		var card := RoleArt.card(person.job,person.get("sex",0),person.get("legend",0))
+		_preview(card,person.name,"Lv.%d    ·    %s    ·    %s"%[person.level,"无职" if person.get("noa",0)==2 else ROLES.get(LEGENDS.find_key(person.get("legend",0)),JOBS.get(card,"旅人")),shell.map_view.TITLE.get(person.place,person.place)])
 	else:
 		var origin := Vector2(77,546)
 		draw_string_outline(title_font,origin,"遗迹传说",HORIZONTAL_ALIGNMENT_CENTER,672,92,6,Color("09111bbd"))
@@ -454,14 +465,16 @@ func _draw() -> void:
 		if shell.roster.is_empty():
 			_text(X,328,W,"尚无角色" if shell.roster_received else "正在读取名册…",21,PALE,true)
 			_text(X,366,W,"选择下方的「创建角色」开始冒险",16,DIM,true)
-	elif shell.job_pick.get_selected_id()==HERO:
-		var shift:=18 if sized_pack.visible else 0
-		_text(X,425-shift,W,"英灵恢复    Lv.1   ·   0 阶   ·   经验与熟练度 ×2",16,GOLD)
-		_text(X,450-shift,W,"招式预览    连斩    穿步    回锋",16,DIM)
-		_text(X,474-shift,W,"月弧    返身    星辉觉醒",16,DIM)
+	elif LEGENDS.has(shell.job_pick.get_selected_id()):
+		var notes:Array=NOTES[shell.job_pick.get_selected_id()]
+		_text(X,423,W,notes[0],16,GOLD,true)
+		_text(X,448,W,notes[1],16,DIM,true)
 	else:
-		_text(X,413 if sized_pack.visible else 422,W,"角色名",16,DIM)
+		if shell.job_pick.item_count<=6:
+			_text(X,413 if sized_pack.visible else 422,W,"角色名",16,DIM)
+		else:
+			shell.name_edit.placeholder_text="输入角色名"
 	if sized_pack.visible and hint.text.is_empty():
-		_text(X,521,W,"装备按大小占格 · 仅供支持多格的客户端使用" if sized_choice else "单格模式供旧终端兼容使用",14,GOLD if sized_choice else DIM,true)
+		_text(X,521,W,"80 格  ·  装备按大小占格，可自由拖放" if sized_choice else "单格模式供旧终端兼容使用",14,GOLD if sized_choice else DIM,true)
 	if page!=Page.CREATE:
-		_text(32,698,640,"迈锡尼    /    Beta 4 · 图志     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)
+		_text(32,698,640,"迈锡尼    /    Beta 5 · 英灵     F9  减少动态  "+("开" if Comfort.reduced else "关")+"      F10  声音",14,DIM)

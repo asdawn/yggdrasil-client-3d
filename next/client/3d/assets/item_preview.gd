@@ -7,7 +7,7 @@ var stage:=SubViewport.new()
 var pivot:=Node3D.new()
 var age:=0.
 
-func setup(tpl:int,tint:Color) -> void:
+func setup(tpl:int,tint:Color,info:Dictionary={}) -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	custom_minimum_size=Vector2(128,128)
 	expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -20,7 +20,7 @@ func setup(tpl:int,tint:Color) -> void:
 	stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 	add_child(stage)
 	stage.add_child(pivot)
-	var piece:=Loot.make(tpl)
+	var piece:=Loot.make(tpl,info)
 	var bounds:=piece.mesh.get_aabb()
 	piece.transform=Transform3D(Basis.IDENTITY,-bounds.get_center())
 	pivot.add_child(piece)

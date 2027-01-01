@@ -30,15 +30,21 @@ def digest(path):
         return h.hexdigest()
 
 
-def stage(folder, engine=GODOT):
+def stage(folder, engine=GODOT, preview=False):
     folder.mkdir()
     (folder/"bin").mkdir()
     shutil.copyfile(GODOT, folder/"bin/Godot.exe")
     shutil.copyfile(ROOT/".next-root", folder/".next-root")
     shutil.copyfile(ROOT/"doc/Windows_Beta.md", folder/"开始游戏.txt")
-    (folder/"Online.cmd").write_text(
-        '@echo off\nstart "" "%~dp0bin\\Godot.exe" --path "%~dp0src\\client" -- --server=116.148.192.117:54321\n',
-        encoding="ascii", newline="\r\n")
+    flags = "-s -w -H=windowsgui"
+    if preview:
+        flags += " -X main.saveProfile=PC-Beta-3D-Preview"
+        (folder/"Online.cmd").write_text('@echo off\nstart "" "%~dp0Play.exe"\n', encoding="ascii", newline="\r\n")
+        shutil.copyfile(ROOT/"doc/Windows_Preview.txt", folder/"开始游戏.txt")
+    else:
+        (folder/"Online.cmd").write_text(
+            '@echo off\nstart "" "%~dp0bin\\Godot.exe" --path "%~dp0src\\client" -- --server=116.148.192.117:54321\n',
+            encoding="ascii", newline="\r\n")
     stage_project(folder/"src/client")
     stage_models(folder)
     for name in ("art", "settings/dataspec_next", "doc/art/boards"):
@@ -55,7 +61,7 @@ def stage(folder, engine=GODOT):
             dest.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(p, dest)
     go("build", "-trimpath", "-buildvcs=false", "-mod=readonly",
-       "-ldflags=-s -w -H=windowsgui", "-o", folder/"Play.exe", CMD)
+       "-ldflags="+flags, "-o", folder/"Play.exe", CMD)
     with (folder/"NOTICES.txt").open("w", encoding="utf8") as notices:
         print(go("version"), (Path(go("env", "GOROOT"))/"LICENSE").read_text("utf8"), file=notices)
         fmt = "{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Version}} {{.Module.Dir}}{{end}}{{end}}"
@@ -99,6 +105,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cross", action="store_true",
                         help="Cross-compile with host Godot 4.4.1. Windows Play.exe checks require Windows.")
+    parser.add_argument("--preview", action="store_true", help="Use isolated saves and local launcher for both entry points.")
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=1)
     parser.add_argument("--checks", nargs="+", default=[
@@ -117,7 +124,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=out) as tmp:
         folder = Path(tmp)/NAME
-        stage(folder, engine)
+        stage(folder, engine, args.preview)
         archive = Path(tmp)/(NAME+".zip")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
             for p in sorted(folder.rglob("*")):

@@ -26,6 +26,11 @@ static func _regions() -> Dictionary:
 	return result
 
 static func key(tpl: int) -> int:
+	if tpl>=1101001 and tpl<=1180200:
+		var k:=tpl/1000-1101
+		return int([41,41,31,51,31,51,51,31,31,51,31,31,31,41,31,31][k/5])+k%5
+	if tpl>=1201001 and tpl<=1212200:
+		return int([2,11,3,21,22,4,3,11,11,1,5,1][tpl/1000-1201])
 	if tpl>1000000 and tpl<1079000 and not cells.has(tpl):
 		var family := (tpl-1000000)/1000
 		var level := tpl%1000
@@ -33,3 +38,13 @@ static func key(tpl: int) -> int:
 			return 0
 		return family if cells.has(family) else 0
 	return tpl if tpl>=1000000 and cells.has(tpl) else 0
+
+# One palette for the inventory, shops, dropped mesh and the worn pieces.
+static func dye(info:Dictionary) -> Color:
+	if not info.has("tint"):
+		return Color.WHITE
+	var base:=Color((int(info.tint)<<8)|255)
+	if info.get("outfit",0):
+		var tier:=clampi(int(info.get("req_lv",1))/20,0,10)
+		base=base.lightened(tier*.018)
+	return base

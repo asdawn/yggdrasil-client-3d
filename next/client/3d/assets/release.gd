@@ -18,7 +18,7 @@ func setup(start: Vector3, target: Vector3, job: int, skill: int, path: Dictiona
 	from = start
 	to = target
 	tone = {1:Color("ffd282"),2:Color("ff782a"),3:Color("76f5e3"),4:Color("fff0ad"),5:Color("df6394"),6:Color("b380ff"),90:Color("c4cbff")}.get(job,Color.WHITE)
-	tone = {102:Color("ff9743"),103:Color("ffe6ab"),202:Color("b7a6ff"),203:Color("ff4c24"),204:Color("88ceff"),302:Color("76c5ff"),303:Color("caff80"),9004:Color("8ac3ff")}.get(skill,tone)
+	tone = {207:Color("83edff"),9007:Color("c1b3ff"),102:Color("ff9743"),103:Color("ffe6ab"),202:Color("b7a6ff"),203:Color("ff4c24"),204:Color("88ceff"),302:Color("76c5ff"),303:Color("caff80"),9004:Color("8ac3ff")}.get(skill,tone)
 	add_child(bolt)
 	bolt.position = start
 	var ranged := job in [2,3,4,6]
@@ -39,6 +39,10 @@ func setup(start: Vector3, target: Vector3, job: int, skill: int, path: Dictiona
 				travel = .92 if skill==203 else .37
 				bolt.position = from
 		bolt.add_child(shaft)
+		if skill==207:
+			shaft.scale=Vector3.ONE*.088
+			travel=clampf(from.distance_to(to)/12.,.21,.44)
+			preload("res://assets/legend_fx.gd").eagle(bolt,travel)
 		if from.distance_squared_to(to)>.001:
 			var facing:=from.direction_to(to)
 			if job==3 and skill!=302:
@@ -65,6 +69,8 @@ func setup(start: Vector3, target: Vector3, job: int, skill: int, path: Dictiona
 			plume.hide()
 			bolt.add_child(plume)
 	else:
+		if skill==9007:
+			preload("res://assets/legend_fx.gd").flash(self,start,target)
 		slash(skill)
 	if skill>0 and (job!=3 or skill==302):
 		bolt.scale *= 1.45

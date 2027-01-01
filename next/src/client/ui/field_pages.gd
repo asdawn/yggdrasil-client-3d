@@ -130,6 +130,13 @@ static func skill(s,sheet,text) -> void:
 			note.text += "\n划影、错步和追记交替命中积点更快。断章和归鞘耗点增伤并回复生命。"
 	if s.map_view.noa==2:
 		note.text += "\n无职    可用五职武器。经验和熟练度 ×0.1。"
+	elif s.live_legend:
+		var hero_card:=Bag.RoleArt.card(s.live_job,s.live_sex,s.live_legend)
+		note.text+="\n"+s.entrance.ROLES[hero_card]+"    "+"    ".join(s.entrance.NOTES[hero_card])
+		if s.live_legend==35:
+			note.text+="\n冰光系    雷爆按光系结算，冰陨、霜之新星与冰光鹰按冰系结算。"
+		elif s.live_legend==38:
+			note.text+="\n水系    圣击与净水造成双倍伤害，净水的治疗量翻倍。"
 	elif s.live_job!=90:
 		var card := Bag.RoleArt.card(s.live_job,s.live_sex)
 		note.text += "\n专长    "+Bag.RoleArt.START[card][3]
@@ -359,7 +366,7 @@ static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 		var weapon: int = [0,1,3,2,4,5][school] if school in range(1,6) else 1
 		var families: Array = [weapon,weapon+10]
 		if store_name=="装备店":
-			var first: int = {1:41,2:31,3:51,4:31,5:51}.get(school,31)
+			var first: int = {1:106 if s.live_sex==2 else 101,2:111,3:116,4:121,5:126}.get(school,111)
 			families=[first+1,first+2,first+3,first+4,first]
 		elif weapon==1:
 			families.append(21)

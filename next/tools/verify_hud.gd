@@ -566,7 +566,7 @@ func check_sized_bag(shell,bag) -> void:
 		assert(dims.x>0 and dims.y>0,"missing footprint "+str(tpl))
 		rows.append("%d,%d,%d\n"%[tpl,dims.x,dims.y])
 	# Same canonical table as the server. Size changes need an explicit cross-check.
-	assert(ids.size()==7528 and "".join(rows).sha256_text()=="88d61437952d934bc766285f607eee9330b34439e2fad470b813acac02db9bde")
+	assert(ids.size()==7920 and "".join(rows).sha256_text()=="6fcbe31fd37241363f0944a7e0197ef7b8251e1430bd0cff6be09a130193d792")
 	var sequence: int=shell.action_seq
 	var bow:={"box":1,"slot":47,"iid":203,"rev":5,"tpl":1074040,"qty":1,"grade":1,"dur":800,"max_dur":1000}
 	var cloak:={"box":1,"slot":11,"iid":204,"rev":1,"tpl":1064050,"qty":1,"grade":2,"dur":1000,"max_dur":1000}

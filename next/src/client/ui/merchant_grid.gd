@@ -2,7 +2,7 @@ extends Control
 ## The whole shelf is a sale target, including occupied and empty squares.
 const Icons=preload("res://ui/item_art.gd")
 const Grid=preload("res://ui/pack_grid.gd")
-const PITCH:=42
+const PITCH:=33
 class StockTile extends Button:
 	var catalogue
 	var row:Dictionary
@@ -26,13 +26,13 @@ func setup(s,sheet,families:Array,library) -> void:
 	size=Vector2(336,316)
 	sheet.custom_minimum_size.y=500
 	var potions:={}
-	for level in ([1,10,25] if family_goods else [0]):
+	for level in ([1,20,40,60] if family_goods else [0]):
 		var items:=[]
 		if family_goods:
 			var tab:=Button.new()
 			tab.text="Lv.%d"%level
-			tab.position=Vector2(tabs.size()*113,0)
-			tab.size=Vector2(109,36)
+			tab.position=Vector2(tabs.size()*84,0)
+			tab.size=Vector2(81,36)
 			tab.pressed.connect(page.bind(level))
 			add_child(tab)
 			tabs[level]=tab
@@ -63,6 +63,8 @@ func setup(s,sheet,families:Array,library) -> void:
 			tile.set_meta("stock_id",tpl)
 			tile.set_meta("level",level)
 			tile.tooltip_text=info.name+("    ·    Lv.%d    %d×%d"%[level,dims.x,dims.y] if level else "")
+			if info.get("outfit",0):
+				tile.tooltip_text+="\n"+bag.requirements(info)+"\n五件同系列    会心与防御成功率 +5%"
 			if tpl==2100030:
 				tile.tooltip_text+="\n野外使用，选择返回的城市。"
 			if tpl==2000050:
@@ -106,8 +108,8 @@ func page(value:int) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for i in Grid.CAPACITY:
-		Icons.tile(self,Rect2(Vector2(i%8,i/8)*PITCH+Vector2(0,46),Vector2(39,39)),{},{})
+	for i in 60:
+		Icons.tile(self,Rect2(Vector2(i%10,i/10)*PITCH+Vector2(0,46),Vector2(PITCH-3,PITCH-3)),{},{})
 	if not family_goods:
 		draw_string(get_theme_default_font(),Vector2(0,27),"道具货架    ·    药剂与旅行用品",HORIZONTAL_ALIGNMENT_CENTER,336,16,Color("e8c791"))
 

@@ -19,6 +19,7 @@ const RED:=Color(.95,.045,.082)
 const BLUE:=Color(.031,.293,1.)
 static var cache:={}
 static var finish: ShaderMaterial
+static var glazes:Dictionary={}
 
 static func shape(tpl: int) -> String:
 	if Gems.stone(tpl):
@@ -254,7 +255,7 @@ static func armour(m,type: String) -> void:
 				m.limb(U*.111+at*.712+Z*.148,U*-.034+Z*.186,.018,.013,GOLD)
 			m.limb(-U*.048+Z*.176,U*.079+Z*.232,.034,.012,IRON,4)
 
-static func make(template_id: int) -> MeshInstance3D:
+static func make(template_id: int,info:Dictionary={}) -> MeshInstance3D:
 	var type:=shape(template_id)
 	if not finish:
 		finish=ShaderMaterial.new()
@@ -275,6 +276,14 @@ static func make(template_id: int) -> MeshInstance3D:
 	var piece:=MeshInstance3D.new()
 	piece.name="Loot_"+type
 	piece.mesh=cache[type][0]
+	if info.has("tint"):
+		var hue:=Catalogue.dye(info)
+		var k:=hue.to_rgba32()
+		if not glazes.has(k):
+			var glaze:=finish.duplicate() as ShaderMaterial
+			glaze.set_shader_parameter("enamel",hue.lightened(.24))
+			glazes[k]=glaze
+		piece.material_override=glazes[k]
 	piece.transform=cache[type][1]
 	return piece
 

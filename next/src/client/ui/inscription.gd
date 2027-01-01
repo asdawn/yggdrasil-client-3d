@@ -31,24 +31,13 @@ static func stat(item: Dictionary,slot: int) -> int:
 	var p := clampi(item.get("plus",0),0,15)
 	var d := maxi(0,p-9)
 	var boost := maxi(0,g-1)*(1+level/40)+3*p+d*(d+1)/2
-	var blessed:=int(item.get("blessing",0))
-	if blessed>0:
-		var old:=maxi(1,level/3)
-		var now:=maxi(1,blessed/3)
-		if slot==1:
-			old=0 if tpl==1090001 else 3*(level-(1 if item.get("bound",0) and g==0 and tpl!=1074040 else 0))
-			now=blessed*3
-		elif slot==11:
-			old=maxi(1,level/6)
-			now=maxi(1,blessed/6)
-		boost=maxi(boost,now-old+2*(1+blessed/40)+3*p+d*(d+1)/2)
 	boost+=int(item.get("addition",0))
 	if slot==1 and tpl==1090001:
 		return boost
 	# The first batches of the named bow have grade 0 but are field loot.
 	if slot==1 and tpl==1074040:
 		return 3*level+boost
-	if slot==1 and ((tpl>=1001001 and tpl<=1006200) or (tpl>=1021001 and tpl<=1023200)):
+	if slot==1 and ((tpl>=1001001 and tpl<=1006200) or (tpl>=1021001 and tpl<=1023200) or tpl in range(1201001,1212201)):
 		return 3*(level-(1 if item.get("bound",0) and g==0 else 0))+boost
 	if slot==11 and (tpl==FEATHER_CLOAK or tpl/1000 in [1064,1076]) and item.get("max_dur",0)>0:
 		return maxi(1,level/6)+boost
@@ -138,7 +127,7 @@ static func problem(host, source: int, hand: Dictionary) -> String:
 		return "请先装备主手"
 	if not host.map_view.map_key in host.map_view.chart.CITIES or host.floor_id!=0:
 		return "回主城后刻纹"
-	if grade(hand)!=1:
+	if grade(hand)!=1 and hand.get("tpl",0)!=1090001:
 		return "仅限白色主手"
 	if hand.get("max_dur",0)>0 and hand.dur<=0:
 		return "请先修理武器"

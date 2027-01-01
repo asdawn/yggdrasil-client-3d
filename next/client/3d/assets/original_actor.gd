@@ -224,7 +224,7 @@ func set_weapon(tpl: int) -> void:
 		sword_hand.set_blend_shape_value(grip_target,0. if tpl>0 else 1.)
 	if main_hand:
 		main_hand.visible = tpl>0
-		var family := 1023 if tpl==1074040 else tpl/1000
+		var family := 1023 if tpl==1074040 else int({1201:1002,1203:1003,1204:1021,1205:1022,1206:1004,1207:1003,1210:1001,1211:1005,1212:1001}.get(tpl/1000,tpl/1000))
 		if longbow:
 			span=1.16 if family==1023 else (.78 if family==1022 else 1.)
 			main_hand.mesh=weapon_variant(family if family in [1022,1023] else 0)
@@ -275,8 +275,10 @@ func dress(slot: int,style: int) -> bool:
 	if not armour.equip(skeleton,motion,slot,style):
 		return false
 	if stock.has(slot):
-		stock[slot].visible=false
+		stock[slot].visible=style==0 and has_meta("regalia")
 	if slot==4:
+		if has_meta("regalia") and is_instance_valid(armour.underlayer):
+			armour.underlayer.visible=false
 		if not cloth_ready:
 			armour.Cloth.prepare(self,armour.wearer)
 			cloth_ready=true
@@ -322,6 +324,8 @@ func _process(delta: float) -> void:
 	if footing:
 		footing.apply(skeleton,motion,maxf(vault,brace),landing,locomotion!=null and (locomotion.amount>0. or not locomotion.source.is_empty()))
 	armour.update(motion)
+	if has_meta("regalia"):
+		preload("res://assets/legend_style.gd").animate(self)
 	draw_string()
 	if motion.release_now:
 		released.emit(motion.skill_id)

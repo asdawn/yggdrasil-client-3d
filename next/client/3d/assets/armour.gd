@@ -41,7 +41,7 @@ func mat(style: int,tone: int) -> StandardMaterial3D:
 	return materials[id]
 
 func shell_material(style: int,tone: int,grade: int=1,tint:=Color.WHITE) -> StandardMaterial3D:
-	var key := Vector3i(style,tone,grade)
+	var key := Vector4i(style,tone,grade,tint.to_rgba32())
 	if not materials.has(key):
 		var m := mat(style,tone).duplicate() as StandardMaterial3D
 		m.vertex_color_use_as_albedo=true
@@ -49,6 +49,8 @@ func shell_material(style: int,tone: int,grade: int=1,tint:=Color.WHITE) -> Stan
 			if ENAMEL.has(wearer):
 				var enamel: Color=ENAMEL[wearer]
 				m.albedo_color=m.albedo_color.lerp(enamel,.52 if style!=3 else .32)
+			if tint!=Color.WHITE:
+				m.albedo_color=m.albedo_color.lerp(tint,.78)
 			var hide := style==3
 			var kind := "leather" if hide else "metal"
 			m.albedo_texture=Finish.swatch(kind)
@@ -90,17 +92,19 @@ func shell(parent: Node3D,piece: int,style: int,at: Vector3,size: Vector3,angle:
 	parent.add_child(node)
 
 # A candidate and the worn item can share a mesh, never a surface override.
-func quality(slot: int,grade: int,tint: Color) -> void:
+func quality(slot: int,grade: int,tint: Color,cloth:=Color.WHITE) -> void:
 	var style: int=styles.get(slot,0)
 	if not style:
 		return
 	for key in JOINTS[slot]:
 		var mount: Node3D=mounts[key]
-		if mount.get_meta("grade",1)==grade:
+		if mount.get_meta("grade",1)==grade and mount.get_meta("cloth",Color.WHITE)==cloth:
 			continue
 		mount.set_meta("grade",grade)
+		mount.set_meta("cloth",cloth)
 		for part in mount.find_children("*","MeshInstance3D",true,false):
 			if part.mesh is ArrayMesh:
+				part.set_surface_override_material(0,shell_material(style,0,1,cloth))
 				part.set_surface_override_material(1,shell_material(style,1,grade,tint))
 			elif part.has_meta("jewel"):
 				part.material_override=shell_material(style,2,grade,tint)

@@ -8,7 +8,7 @@ const SKY := {
 	"royalia":["c1d3ed","ffe3ba","ced7da",.003,.68,2,.10],
 	"grassland":["b4cae7","ffe1a4","c1cbb3",.005,1.18,2,.19],
 	"sylvan":["adcbd9","ffe6c4","97c6ab",.008,.75,2,.44],
-	"arcana":["b5b1e9","ffd8ca","9598ca",.009,.62,3,.47],
+	"arcana":["92b0dc","ffe8c1","7084aa",.005,.62,3,.31],
 	"greenmarch":["aacaca","cef0d5","87afaa",.012,1.42,0,.86],
 	"shadowmoor":["9d98bb","b9bbec","827f9c",.014,1.83,0,1.1],
 	"cave":["8f90b1","f9bc81","564b66",.014,.25,3,.72],
@@ -153,7 +153,8 @@ func change(area: String,number: int,material: ShaderMaterial,foliage: ShaderMat
 	host.sun.shadow_bias=.045
 	host.sun.shadow_normal_bias=1.3
 	if rim:
-		lens.material_override.set_shader_parameter("radiance",.39 if area in ["wasteland","arcana","cave"] else .16)
+		lens.material_override.set_shader_parameter("radiance",.39 if area in ["wasteland","cave"] else (.24 if area=="arcana" else .16))
+		lens.material_override.set_shader_parameter("shadow",.64 if area in ["arcana","royalia","sylvan"] else .33)
 	env.fog_enabled=true
 	env.fog_light_energy=.71
 	env.fog_aerial_perspective=.08
@@ -211,6 +212,11 @@ func update_sun() -> void:
 	host.sun.light_color=direct.lerp(Color("9dbdf5"),night).lerp(Color("ff8842"),.85*twilight)
 	host.sun.light_energy=(.68 if biome=="frostvalley" else 1.04)*(.68 if kind in [0,5] or biome in ["cave","tower"] else 1.)*(1.-night*.51)
 	host.sun.rotation_degrees=Vector3(-54.+24.*twilight,-32.+45.*sin(phase),0.)
+	if biome=="arcana":
+		# Let warm grazing light catch the bronze cornices against the cool square.
+		host.sun.rotation_degrees=Vector3(-38.,-52.,0.)
+		env.ambient_light_energy=.575
+		host.sun.light_energy=.94
 	ground.set_shader_parameter("daylight",daylight)
 	leaves.set_shader_parameter("daylight",daylight)
 	if rim:
@@ -240,6 +246,9 @@ func update_sun() -> void:
 		# blonde hair and polished armour, and keep night noticeably cooler.
 		key_light.light_color=Color("fff0dc").lerp(Color("bbddff"),night)
 		key_light.light_energy=1.34-.40*host.sun.light_energy
+		if biome=="arcana":
+			key_light.light_energy=.83
+			rim.light_energy=.47
 		mirror.environment.background_color=Color("79a4bb").lerp(Color("2e3c60"),night).lerp(Color("c29485"),twilight*.53)
 		mirror.environment.ambient_light_color=sky
 

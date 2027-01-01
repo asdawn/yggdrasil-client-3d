@@ -124,7 +124,7 @@ func original(file: String,key: String) -> Node3D:
 	var actor := preload("res://assets/original_actor.gd").new()
 	var id:=file.get_file().get_basename()
 	if STARTERS.has(id):
-		actor.motion.starter=id
+		actor.motion.starter="moon" if id in ["glacier","tide","grace"] else id
 	if actor.setup(visual,key,id=="lastiara_r99_field"):
 		return actor
 	actor.free()
@@ -135,9 +135,11 @@ func make_portrait(key: String, index := 0) -> Node3D:
 		return null
 	return original("res://../../art/3d/"+LOOKS[key][index]+".glb",key)
 
-const STARTERS := {"paladin":"warrior","swordswoman":"warrior","assassin":"warrior","wizard":"mage","moon":"mage"}
+const STARTERS := {"paladin":"warrior","swordswoman":"warrior","assassin":"warrior","wizard":"mage","moon":"mage","glacier":"mage","tide":"mage","grace":"mage"}
 
-static func player_key(job: int, sex: int) -> String:
+static func player_key(job: int, sex: int,legend:=0) -> String:
+	if legend in [35,38,39]:
+		return {35:"glacier",38:"tide",39:"grace"}[legend]
 	if job==1:
 		return "swordswoman" if sex==2 else "paladin"
 	return {2:"wizard",3:"archer",4:"moon",5:"assassin",90:"lastiara"}.get(job,"warrior")

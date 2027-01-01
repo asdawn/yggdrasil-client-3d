@@ -100,12 +100,35 @@ func stone_badge(center: Vector3) -> void:
 	limb(point+crossbar*.226,point-crossbar*.237,.045,.011,ashlar*1.7,6,0)
 	limb(point+crossbar*.172,point+crossbar*.239,.047,.068,trim,7,3)
 
+# A cast brass astrolabe recessed in the gable, with a lit stone at its centre.
+func observatory(h:float) -> void:
+	var core:=Vector3(0,h+.751,.672)
+	for j in 32:
+		var q:=TAU*j/32.
+		var u:=TAU*(j+1)/32.
+		var arm:=Vector3(cos(q),sin(q),0.)
+		var following:=Vector3(cos(u),sin(u),0.)
+		tri(core-Z*.034,core+arm*.435-Z*.034,core+following*.435-Z*.034,roof*.5)
+		limb(core+arm*.458,core+following*.458,.027,.027,trim,5,3)
+		limb(core+arm*.354,core+following*.354,.012,.012,trim,5,3)
+		limb(core+arm*.39,core+arm*(.525 if j%4==0 else .444),.015,.009,trim,5,3)
+		if j%4==0:
+			limb(core+Z*.021+arm*.102,core+Z*.021+arm*.337,.046,.006,lamp*.62,5,4)
+	limb(core-Z*.032,core+Z*.11,.144,.104,trim,10,3)
+	limb(core+Z*.11,core+Z*.197,.106,.0,lamp,8,4)
+	for s:float in [-1.,1.]:
+		for i in 3:
+			var foot:=Vector3(s*(.658+i*.225),h+.218,.639)
+			var tip:=foot+U*(.61-.155*i)
+			limb(foot,tip,.056,.028,roof,6,0)
+			limb(foot+U*.032+Z*.052,tip+Z*.025,.023,.008,lamp*.77,6,4)
+
 func shop(key: String,workshop:=false) -> void:
 	if workshop:
 		ashlar=tint("9b988a")
 		roof=tint("4d6a71")
 		trim=tint("bc8d53")
-	var timber := tint("63371e")
+	var timber := tint("363355" if key=="arcana" else "63371e")
 	var h := 2.24
 	for i in 3:
 		block(Vector3(0,i*.09,-.54),Vector3(3.31-.15*i,.11,2.27-.13*i),ashlar*(.62+i*.11))
@@ -170,7 +193,9 @@ func shop(key: String,workshop:=false) -> void:
 			limb(a-Z*1.84,b-Z*1.84,.063,.065,trim,5,3)
 		tri(Vector3(0,h+.14,.59),Vector3(side*1.77,h+.14,.59),Vector3(0,h+rise+.17,.59),ashlar*.76)
 	limb(Vector3(0,h+rise+.18,-1.93),Vector3(0,h+rise+.18,.78),.086,.084,trim,10,3)
-	if workshop:
+	if key=="arcana":
+		observatory(h)
+	elif workshop:
 		stone_badge(Vector3(0,h+.414,.754))
 	else:
 		for j in 12:

@@ -19,7 +19,7 @@ static func footprint(tpl: int,info: Dictionary) -> Vector2i:
 		return Vector2i(1,2)
 	if info.get("kind",0)!=1:
 		return Vector2i.ONE
-	var family:=tpl/1000
+	var family:=int(info.get("family",tpl/1000))
 	match int(info.get("slot",0)):
 		1:
 			match family:

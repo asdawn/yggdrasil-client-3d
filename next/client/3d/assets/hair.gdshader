@@ -3,6 +3,7 @@ render_mode cull_disabled;
 
 uniform sampler2D strands : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.);
+uniform vec4 dye : source_color = vec4(0.);
 uniform float cutoff;
 uniform bool single_sided;
 varying vec3 fibre;
@@ -18,6 +19,8 @@ void fragment(){
 	float ridge=cos(comb*11.+sin(UV.y*8.+comb*3.))*(1.-smoothstep(.013,.043,size));
 	if(lock.a<cutoff || (single_sided && !FRONT_FACING))discard;
 	vec3 tone=lock.rgb*tint.rgb*COLOR.rgb;
+	float strand_light=clamp(dot(lock.rgb, vec3(.25,.6,.15))*.78+.23,0.,1.);
+	tone=mix(tone,dye.rgb*strand_light,dye.a);
 	// Open the shadows on the darker dyes without lifting the pale braids.
 	float value=max(tone.x,max(tone.y,tone.z));
 	tone=mix(tone,sqrt(tone),.27*(1.-smoothstep(.09,.59,value)));

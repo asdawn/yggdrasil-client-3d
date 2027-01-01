@@ -97,7 +97,83 @@ class RecentGains:
 
 var gains := RecentGains.new()
 
+var signature:=Button.new()
+var rescue_clock:=Label.new()
+
+func use_signature() -> void:
+	if ui.modal() or s.hp<=0 or s.live_cid==0:
+		return
+	var id:int={16:9007,35:207,38:407}.get(s.live_legend,0)
+	if not id:
+		return
+	if id==9007 and s.legend_ready>Time.get_ticks_msec():
+		f.notice("亡灵一闪仍在冷却")
+		return
+	var eid:=int(f.target)
+	if not hovered.is_empty():
+		eid=int(hovered.get("eid",eid))
+	s._server_attack(0 if id==407 else eid,id)
+
+func signature_state() -> void:
+	var left:int=maxi(0,ceili((s.legend_ready-Time.get_ticks_msec())/1000.0))
+	var spell:String={16:"亡灵一闪",35:"冰光鹰",38:"复活"}.get(s.live_legend,"")
+	signature.visible=not spell.is_empty() and not ui.modal() and s.hp>0
+	var ink:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(s.live_legend,GOLD)
+	if signature.get_meta("hero",0)!=s.live_legend:
+		signature.set_meta("hero",s.live_legend)
+		for state in ["normal","hover","pressed","disabled"]:
+			var plate:=StyleBoxFlat.new()
+			plate.bg_color=Color("0e1727f2").lerp(ink,.18 if state=="hover" else .07)
+			plate.border_color=ink if state=="hover" else Color(ink,.52)
+			plate.set_border_width_all(1)
+			plate.set_corner_radius_all(5)
+			plate.shadow_size=3
+			plate.shadow_color=Color("000000ad")
+			plate.content_margin_left=35
+			plate.content_margin_right=8
+			signature.add_theme_stylebox_override(state,plate)
+		signature.add_theme_color_override("font_color",ink.lightened(.25))
+	signature.text=spell+("  %d 秒"%left if left else "")
+	signature.disabled=left>0 or (s.live_legend==16 and s.main_tpl!=1090001)
+	signature.tooltip_text={16:"装备诺文.长剑后可用，攻击指定或附近目标",35:"冰系范围攻击，同时治疗自己和附近队友",38:"八格内最近的倒地同伴在三秒内满血复活"}.get(s.live_legend,"")
+	rescue_clock.visible=s.down_end>0 and s.hp==0
+	if rescue_clock.visible:
+		rescue_clock.text="等待复活    %.1f 秒    ·    到时返回营地"%maxf(0.0,(s.down_end-Time.get_ticks_msec())/1000.0)
+
+func inscribe() -> void:
+	var tone:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(s.live_legend,GOLD)
+	if signature.disabled:
+		tone=Color("848996")
+	var center:=Vector2(20,18)
+	var rim:=PackedVector2Array()
+	for i in 8:
+		rim.append(center+Vector2.RIGHT.rotated(i*PI*.25)*13)
+	signature.draw_colored_polygon(rim,Color("0c111d"))
+	rim.append(rim[0])
+	signature.draw_polyline(rim,tone,1.2,true)
+	signature.draw_string(ThemeDB.fallback_font,Vector2(8,24),"T",HORIZONTAL_ALIGNMENT_CENTER,24,16,tone)
+	for side in [-1,1]:
+		var x:int=92+90*side
+		signature.draw_line(Vector2(x-side*9,2),Vector2(x,2),GOLD,1.5)
+		signature.draw_line(Vector2(x-side*9,34),Vector2(x,34),GOLD,1.5)
 func setup(host) -> void:
+	add_child(signature)
+	signature.draw.connect(inscribe)
+	signature.add_theme_font_size_override("font_size",16)
+	signature.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	signature.position=Vector2(548,592)
+	signature.size=Vector2(184,36)
+	signature.visible=false
+	signature.focus_mode=Control.FOCUS_NONE
+	signature.pressed.connect(use_signature)
+	add_child(rescue_clock)
+	rescue_clock.position=Vector2(382,245)
+	rescue_clock.size=Vector2(516,50)
+	rescue_clock.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	rescue_clock.add_theme_font_size_override("font_size",24)
+	rescue_clock.add_theme_color_override("font_color",Color("ffe1a5"))
+	rescue_clock.add_theme_constant_override("outline_size",6)
+	rescue_clock.visible=false
 	ui = host
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	strip_center = 597.
@@ -227,6 +303,10 @@ func shortcut(key:InputEventKey) -> bool:
 	if not key.pressed or key.ctrl_pressed or key.meta_pressed or key.shift_pressed:
 		return false
 	var code:=key.keycode
+	if code==KEY_T and signature.visible and not key.alt_pressed:
+		if not key.echo:
+			use_signature()
+		return true
 	if code==KEY_ESCAPE and (choices.visible or belt.pick.visible or picker.visible):
 		collapse()
 		return true
@@ -334,6 +414,7 @@ func party_card() -> void:
 
 func tick() -> void:
 	f = s.field_mouse
+	signature_state()
 	gains.read(s,Time.get_ticks_msec())
 	blocked = ui.modal() or ui.game.view.wardrobe.panel.visible
 	picker.tick()
@@ -382,6 +463,8 @@ func tick() -> void:
 	queue_redraw()
 
 func captures(point: Vector2) -> bool:
+	if signature.visible and signature.get_rect().has_point(point):
+		return true
 	if choices.visible and (choices.get_rect().has_point(point) or choices.get_child(0).get_global_rect().has_point(point)):
 		return true
 	if belt.pick.visible and belt.pick.get_rect().has_point(point):
@@ -788,4 +871,4 @@ func _draw() -> void:
 func role_title() -> String:
 	if s.map_view.noa==2:
 		return "无职"
-	return "剑士" if s.live_job==1 and s.live_sex==2 else ROLES[s.live_job]
+	return {16:"魔剑士",35:"冰光法师",38:"元素祭祀",39:"幸运祭司"}.get(s.live_legend,"剑士" if s.live_job==1 and s.live_sex==2 else ROLES[s.live_job])

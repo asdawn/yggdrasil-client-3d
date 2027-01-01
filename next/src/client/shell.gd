@@ -223,7 +223,7 @@ var market_buying:=false
 func request_market(books_only:=false) -> void:
 	if not field_options&64 or not live_scene or not sized_bag:
 		return
-	market_title="魔法书店" if books_only else {"royalia":"黑市商人","arcana":"宝石商人","sylvan":"大精灵"}.get(map_view.map_key,"")
+	market_title="魔法书店" if books_only else {"royalia":"黑市商人","arcana":"宝石商人"}.get(map_view.map_key,"")
 	if market_title.is_empty():
 		return
 	while not focus_stack.is_empty():
@@ -291,6 +291,10 @@ var stat_labels: Array = []
 var stat_combat
 var combat_attack := 0
 var combat_armour := 0
+var live_legend:=0
+var legend_ready:=0
+var down_end:=0
+var gear_values:=[0,0,0,0,0,0,0,0]
 var combat_luck := 0
 var combat_crit := -1
 var combat_raw := 0
@@ -859,10 +863,10 @@ func _place_panels() -> void:
 		tab.visible = not shown
 		if shown:
 			var combined: bool=panel.has_meta("inventory") and panel.get_meta("inventory").show_rack()
-			var height:=610.0/ui_u if combined else (640.0/ui_u if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else local_h)
+			var height:=610.0/ui_u if combined else (640.0/ui_u if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","魔法书店"] else local_h)
 			panel.scale = Vector2(ui_u, ui_u)
 			panel.size = Vector2(400, height)
-			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else inset.y)
+			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","魔法书店"] else inset.y)
 			var body := panel.get_meta("body") as Control
 			body.position = Vector2(0, 48)
 			body.size = Vector2(400, local_h - 152)
@@ -872,7 +876,7 @@ func _place_panels() -> void:
 			if panel.get_meta("title") in ["精灵符文","属性重配","技能","修理"] or panel.get_meta("title") in SMITH_PAGES:
 				body.size.y = local_h-104
 				close.position.y = local_h-48
-			if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"]:
+			if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","魔法书店"]:
 				body.size.y=height-100
 				close.position.y=height-46
 			if panel.has_meta("inventory"):
@@ -1062,7 +1066,7 @@ func _fill_page(panel: Panel, title: String, body: Control) -> void:
 		Pages.tasks(self,sheet,text)
 	elif title=="更多":
 		Pages.more(self,sheet,text)
-	elif title in ["黑市商人","宝石商人","大精灵","魔法书店"]:
+	elif title in ["黑市商人","宝石商人","魔法书店"]:
 		text.hide()
 		preload("res://ui/city_market.gd").new().setup(self,sheet,Satchel,title)
 	elif title in ["商店","修理","武器店","装备店"]:
@@ -1091,7 +1095,8 @@ func _paint_stats() -> void:
 		var shown:=_projection(combat_attack,atk,preview) if combat_raw or live_job not in [2,4,6] or live_level<77 or not gain else "%d → 待确认"%combat_attack
 		var speed:=Satchel.profile(main_tpl,live_job,weapon_reach_enabled)
 		stat_combat.update_growth(live_level,live_xp,next_xp,stat_draft)
-		stat_combat.update_values(hp,max_hp,mp,max_mp,2*int(stat_draft[2]),int(stat_draft[3]),[shown if combat_attack else "—",_projection(combat_armour,defence,preview) if combat_attack else "—","100%" if combat_attack else "—",crit,str(combat_luck) if combat_attack else "—","%.2f 秒"%(speed.x*.05)])
+		stat_combat.update_values(hp,max_hp,mp,max_mp,2*int(stat_draft[2]),int(stat_draft[3]),[shown if combat_attack else "—",_projection(combat_armour,defence,preview) if combat_attack else "—","100%" if combat_attack else "—",crit,str(combat_luck) if combat_attack else "—","%.2f 秒"%(speed.x*.05),"+%d%%"%gear_values[1],"+%d"%gear_values[0]])
+		stat_combat.tooltip_text="吸血 %d%%    每5秒回血 %d%%    回蓝 %d%%\n减伤 %d%%    反伤 %d%%    击昏 %d%%"%gear_values.slice(2)
 	var names := ["力量", "敏捷", "体力", "精神"]
 	for i in stat_labels.size():
 		var lbl := stat_labels[i] as Label
@@ -1378,6 +1383,10 @@ func _reset_result() -> void:
 	combat_raw=0
 	combat_armour=0
 	combat_luck=0
+	gear_values.fill(0)
+	live_legend=0
+	down_end=0
+	legend_ready=0
 	stat_invested.fill(0)
 	live_level = 1
 	live_rank = 0
@@ -1698,7 +1707,7 @@ func _on_create() -> void:
 	var card := job_pick.get_selected_id()
 	var job := 1 if card==Entrance.RoleArt.SWORD else card
 	var sex := Entrance.RoleArt.sex_of(card)
-	var hero := job == Entrance.HERO
+	var hero := Entrance.LEGENDS.has(card)
 	if not hero and not _check_char():
 		return
 	var raw := "%x%x0123456789abcdef0123456789abcdef" % [Time.get_ticks_usec(), randi()]
@@ -1708,7 +1717,7 @@ func _on_create() -> void:
 	body.append_array(_q(2, 0))
 	body.append_array(_str(4, "" if hero else name_edit.text))
 	body.append_array(_u8(5, 2 if hero else 1))
-	body.append_array(_u8(6, 16 if hero else 0))
+	body.append_array(_u8(6, Entrance.LEGENDS.get(card,0)))
 	body.append_array(_u32(7, 0 if hero else (3 if job==3 else sex)))
 	body.append_array(_u8(8, 0 if hero else sex))
 	body.append_array(_u32(9, 0 if hero else job))
@@ -1748,7 +1757,7 @@ func _create_reason(code: int) -> String:
 		1016:
 			return "这个职业还不能创建。"
 		1017:
-			return "拉丝媞雅拉已在你的名册中。"
+			return "这位英灵已在你的名册中。"
 		_:
 			return "创建没有完成，码=%d" % code
 
@@ -1957,7 +1966,7 @@ func _direct_sale(rows: Array,confirmed:=false) -> void:
 		body.encode_s64(20+i*20,row.iid)
 		body.encode_s64(28+i*20,row.rev)
 		body.encode_u32(36+i*20,row.qty)
-	if not confirmed and rows.any(func(row):return Satchel.Mark.grade(row)>=4 or row.get("plus",0)>0 or row.get("j1",0)>0 or row.get("j2",0)>0 or row.get("r1",0)>0 or row.get("r2",0)>0 or row.get("addition",0)>0 or row.get("blessing",0)>0):
+	if not confirmed and rows.any(func(row):return Satchel.Mark.grade(row)>=4 or row.get("plus",0)>0 or row.get("j1",0)>0 or row.get("j2",0)>0 or row.get("r1",0)>0 or row.get("r2",0)>0 or row.get("addition",0)>0 or row.get("traits",0)>0):
 		var warning:=ConfirmationDialog.new()
 		warning.title="出售贵重装备"
 		warning.dialog_text="包含高品质或加工过的装备。确认出售 %d 组，获得 %d AQUA？"%[rows.size(),total]
@@ -1989,7 +1998,7 @@ func _ask_sale(row: Dictionary,drag:=false) -> void:
 	trade_sale=row.duplicate()
 	trade_sale_rev=Satchel.sale_revision(row,field_sales_enabled,(field_options&32)!=0)
 	_server_price(2,row.iid,Satchel.sale_name(row),mini(99,row.qty) if drag else 1)
-	if drag and row.qty==1 and (row.tpl<2000000 or row.tpl>=2100000) and Satchel.Mark.grade(row)<4 and not row.get("plus",0) and not row.get("r1",0) and not row.get("r2",0) and not row.get("addition",0) and not row.get("blessing",0) and not row.get("j1",0) and trade_kind==2:
+	if drag and row.qty==1 and (row.tpl<2000000 or row.tpl>=2100000) and Satchel.Mark.grade(row)<4 and not row.get("plus",0) and not row.get("r1",0) and not row.get("r2",0) and not row.get("addition",0) and not row.get("traits",0) and not row.get("j1",0) and trade_kind==2:
 		quick_sale_req=trade_req
 
 func _change_order(delta: int) -> void:
@@ -2517,7 +2526,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				"offhand": _u32_of(body,36) if appearance.has(36) and appearance[36].size()==4 else -1,
 				"eid": entity,
 				"job": peer_job,
-				"sex": peer_sex,
+				"sex": peer_sex,"legend":_u8_of(body,34),
 				"name": peer_name,
 				"x": (_u16_of(body, 11) - 2) / 4,
 				"y": (_u16_of(body, 12) - 2) / 4,
@@ -2539,7 +2548,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			var tpl := _u32_of(body, 15)
 			cells.append({"box": box, "slot": slot, "iid": iid, "tpl": tpl, "qty": _u32_of(body, 17), "rev":_q_of(body,13), "bound":_u8_of(body,22),"dur":_u32_of(body,19),"max_dur":_u32_of(body,20),
 				"plus":_u8_of(body,18),"grade":_u8_of(body,23),"r1":_u32_of(body,24),"r2":_u32_of(body,25),
-				"j1":_u32_of(body,29),"j2":_u32_of(body,30),"addition":_u8_of(body,31),"blessing":_u8_of(body,32),"sell":_u32_of(body,33),
+				"j1":_u32_of(body,29),"j2":_u32_of(body,30),"addition":_u8_of(body,31),"traits":_u32_of(body,34),"sell":_u32_of(body,33),
 				"dig_map":_str_of(body,26),"dig_site":Vector2i(_u16_of(body,27),_u16_of(body,28))})
 			if box == 2 and slot == 1:
 				main_iid = iid
@@ -2549,6 +2558,9 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				bag_slot = slot
 		MSG_SELF:
 			sized_bag=sized_capable and _u8_of(body,64)==1
+			live_legend=_u8_of(body,67)
+			down_end=Time.get_ticks_msec()+50*_u16_of(body,65) if _u16_of(body,65)>0 else 0
+			legend_ready=Time.get_ticks_msec()+50*_u16_of(body,66)
 			char_rev=_q_of(body,9)
 			field_mouse.sync_potions(self,body)
 			locker_total = _u32_of(body,60)
@@ -2611,6 +2623,8 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				combat_attack = _u32_of(body,15)
 				combat_armour = _u32_of(body,16)
 				combat_luck = _u16_of(body,17)
+				for i in 8:
+					gear_values[i]=_u8_of(body,22+i)
 				combat_raw = _u32_of(body,19)
 				combat_crit = _u16_of(body,18) if combat_raw else -1
 				combat_axis = clampi(_u8_of(body,20),0,3)
@@ -2910,6 +2924,7 @@ func _show_person(body: PackedByteArray) -> void:
 	var person := {
 		"cid": cid,
 		"name": _str_of(body, 9),
+		"legend":_u32_of(body,11),
 		"level": _u16_of(body, 15),
 		"job": _u32_of(body, 14),
 		"noa": _u8_of(body,23),
@@ -2952,7 +2967,7 @@ func _roster_line(person: Dictionary) -> String:
 func _fill_list(pick: int = -1) -> void:
 	roster_list.clear()
 	for person in roster:
-		var card := Entrance.RoleArt.card(person.job,person.get("sex",0))
+		var card := Entrance.RoleArt.card(person.job,person.get("sex",0),person.get("legend",0))
 		var idx := roster_list.add_item(_roster_line(person),Entrance.RoleArt.portrait(card,true))
 		roster_list.set_item_tooltip(idx, _roster_line(person)+"   "+("无职" if person.get("noa",0)==2 else Entrance.JOBS.get(card,"旅人")))
 	roster_list.fixed_icon_size = Vector2i(32,42)

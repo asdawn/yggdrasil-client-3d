@@ -1,6 +1,6 @@
 extends Control
 ## The values are read from the field snapshot and the local, uncommitted draft.
-const KEYS:=["攻击力","防御力","攻击成功率","暴击率","幸运","普攻间隔"]
+const KEYS:=["攻击力","防御力","攻击成功率","会心率","掉宝幸运","普攻间隔","防御成功率","装备幸运"]
 var text:=""
 var values:=[]
 var meters:=[]
@@ -87,11 +87,11 @@ func _draw() -> void:
 		ink(Vector2(x+41,22),digits,Color("aaffda") if m[2] else Color.WHITE,122,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in values.size():
 		var x:=174*(i%2)
-		var y:=38+34*floori(i*.5)
+		var y:=37+27*floori(i*.5)
 		var changed:bool="→" in values[i] and values[i].get_slice(" → ",0)!=values[i].get_slice(" → ",1)
-		draw_rect(Rect2(x,y,170,32),Color("14332e") if changed else Color("101417da"))
+		draw_rect(Rect2(x,y,170,25),Color("14332e") if changed else Color("101417da"))
 		if changed:
-			draw_rect(Rect2(x,y,2,32),Color("90f3c9"))
-		draw_line(Vector2(x,y+32),Vector2(x+170,y+32),Color("654924"))
-		ink(Vector2(x+6,y+22),KEYS[i],Color("dbc095"),78)
-		ink(Vector2(x+65 if i!=2 else x+87,y+22),values[i] if changed else values[i].get_slice(" → ",0),Color("90f3c9") if changed else Color("fff4dc"),98 if i!=2 else 76,HORIZONTAL_ALIGNMENT_RIGHT)
+			draw_rect(Rect2(x,y,2,25),Color("90f3c9"))
+		draw_line(Vector2(x,y+25),Vector2(x+170,y+25),Color("654924"))
+		ink(Vector2(x+6,y+18),KEYS[i],Color("dbc095"),78)
+		ink(Vector2(x+65 if i!=2 else x+87,y+18),values[i] if changed else values[i].get_slice(" → ",0),Color("90f3c9") if changed else Color("fff4dc"),98 if i!=2 else 76,HORIZONTAL_ALIGNMENT_RIGHT)

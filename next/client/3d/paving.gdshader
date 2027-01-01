@@ -227,7 +227,21 @@ void fragment() {
 			surface*=mix(vec3(.91,.77,.97),vec3(1.08,.96,1.03),mix_bed);
 			surface*=1.-.17*margin;
 		}else if(biome==3){
-			surface*=vec3(.53,.57,.89);
+			// Polished concentric stone courses around the observatory. Give the
+			// stones alternating cuts and keep the central sigil clean.
+			float annulus=smoothstep(1.15,1.5,radius)*(1.-smoothstep(5.12,5.4,radius));
+			float row=floor((radius-.05)*2.);
+			float sweep=angle*7.639437+.5*mod(row,2.);
+			float join=min(abs(fract(sweep)-.5)*radius*.13,abs(fract((radius-.05)*2.)-.5)*.5);
+			float bevel=smoothstep(.0,.039,join);
+			float patina=noise(vec2(floor(sweep+.5),row)*2.37);
+			vec3 stone=mix(vec3(.46,.59,.87),vec3(.37,.60,.66),patina);
+			surface*=mix(vec3(.49,.60,.81),stone*(.61+.52*bevel),annulus);
+			surface*=.72+.49*smoothstep(.19,.85,stain);
+			rough=mix(rough,.41+.31*patina,annulus);
+			float keys=line(abs(radius-4.68)-.12,.016);
+			float spark=line(abs(fract(angle*3.8197186)-.5)*.74+abs(radius-4.68)-.087,.021);
+			inlay+=keys*.47+spark*.81;
 			surface*=1.-.32*margin;
 			inlay+=line(radius-3.3,.041)+line(radius-3.57,.025);
 			if(radius>2.89 && radius<3.55)inlay+=line(sin(24.*angle),.1);
@@ -254,7 +268,10 @@ void fragment() {
 	surface=mix(surface,vec3(.68,.41,.14)*(.65+.49*grain),inlay);
 	METALLIC=inlay*.5;
 	rough=mix(rough,.31,inlay);
-	if(biome==3)EMISSION=vec3(.25,.51,.77)*inlay;
+	if(biome==3){
+		float pulse=.5+.5*sin(length(plaza)*2.5-t*.91);
+		EMISSION=mix(vec3(.043,.22,.36),vec3(.11,.51,.71),pulse)*inlay;
+	}
 	if(biome==10){
 		vec3 core=storey<4.?vec3(.12,.31,.34):(storey<8.?vec3(.32,.17,.39):vec3(.36,.19,.051));
 		EMISSION=core*inlay*(storey>0.?.68:.24);

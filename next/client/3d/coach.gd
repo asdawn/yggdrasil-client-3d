@@ -5,7 +5,7 @@ const Region=preload("res://region.gd")
 const Grid=preload("res://grid.gd")
 const SITE:=Vector2i(48,24)
 const SERVICE:=Vector2i(48,36)
-const TITLES:={"royalia":"黑市商人","sylvan":"大精灵","arcana":"宝石商人"}
+const TITLES:={"royalia":"黑市商人","sylvan":"","arcana":"宝石商人"}
 var specialist:Node3D
 var service_pending:=0
 var route_scene:=0
@@ -114,7 +114,7 @@ func update_site(game) -> void:
 		build(game,c.map_key)
 	var ground=game.view.grid.terrain if c.map_key=="royalia" else game.field_ground
 	position=ground.world(Grid.center(SITE))
-	specialist.visible=(s.field_options&64)!=0 and s.sized_bag
+	specialist.visible=(s.field_options&64)!=0 and s.sized_bag and s.map_view.map_key!="sylvan"
 	specialist.position=ground.world(Grid.center(SERVICE))-position
 	if service_pending and near_service(s) and not game.journey.modal():
 		visit_service(game.journey)

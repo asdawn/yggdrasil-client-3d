@@ -2,6 +2,7 @@ extends RefCounted
 ## 11 只在界面中表示女剑士。两种剑系角色沿用协议号 1，用性别区分。
 const Plates = preload("res://plates.gd")
 const SWORD := 11
+const LEGENDS:={90:16,91:35,92:38,93:39}
 const CUTS := {
 	1: ["1",Rect2(0,0,626,1254),Rect2(210,0,213,213)],
 	SWORD: ["1",Rect2(629,0,625,1254),Rect2(843,0,218,218)],
@@ -23,18 +24,34 @@ const START := {
 }
 static var cache := {}
 
-static func card(job: int, sex: int) -> int:
+static func card(job: int, sex: int,legend:=0) -> int:
+	if legend and LEGENDS.values().has(legend):
+		return LEGENDS.find_key(legend)
 	return SWORD if job==1 and sex==2 else job
 
 static func sex_of(id: int) -> int:
 	return 1 if id in [1,2,5] else 2
 
 static func portrait(job: int, face := false) -> Texture2D:
-	if not CUTS.has(job):
+	if not CUTS.has(job) and not LEGENDS.has(job):
 		return null
 	var key := job*2+int(face)
 	if cache.has(key):
 		return cache[key]
+	if LEGENDS.has(job):
+		var art:=Plates.get_tex("art/entrance/legend_%d.png"%LEGENDS[job])
+		if art:
+			if face:
+				var head:=AtlasTexture.new()
+				head.atlas=art
+				head.region=Rect2(145,177,414,414) if job==90 else Rect2(170,130,364,364)
+				head.filter_clip=true
+				cache[key]=head
+				return head
+			cache[key]=art
+			return art
+		if job!=90:
+			return null
 	var board: String = CUTS[job][0]
 	var path := "doc/art/boards/myth.png" if job==90 else "art/entrance/vocations_"+board+".png"
 	var src := Plates.get_tex(path)
