@@ -27,7 +27,7 @@ func rect(pos:Vector2,extent:Vector2,ink:Color) -> ColorRect:
 	root.add_child(r)
 	return r
 
-func studio() -> void:
+func studio(compare:bool) -> void:
 	var world:=WorldEnvironment.new()
 	var env:=Environment.new()
 	env.background_mode=Environment.BG_COLOR
@@ -62,8 +62,8 @@ func studio() -> void:
 		disk.material_override=mat
 		root.add_child(disk)
 	rect(Vector2(640,87),Vector2(1,520),Color("324258"))
-	caption(Vector2(0,34),640,"旧版    /    通用步态",Color("a5b7d1"),21)
-	caption(Vector2(640,34),640,"新版    /    专属步态与过渡",Color("f4d39c"),21)
+	caption(Vector2(0,34),640,"Beta 4    /    原步态" if compare else "旧版    /    通用步态",Color("a5b7d1"),21)
+	caption(Vector2(640,34),640,"美术试玩    /    重心与出剑过渡" if compare else "新版    /    专属步态与过渡",Color("f4d39c"),21)
 	caption(Vector2(0,622),1280,"拉丝媞雅拉    ·    R99     /     同一模型  ·  同一出手时刻",Color("9eafc8"),15)
 	cue=caption(Vector2(0,651),1280,"",Color("f6ead8"),23)
 	rect(Vector2(64,703),Vector2(1152,3),Color("374861"))
@@ -72,8 +72,11 @@ func studio() -> void:
 func run() -> void:
 	var args:=OS.get_cmdline_user_args()
 	var out:=args[0] if args.size()>0 else ""
+	# Stage the previous lastiara_motion.gd as reference_steps.gd for
+	# side-by-side review. The normal headless comparison needs no copy.
+	var compare:="--reference" in args
 	if out:
-		studio()
+		studio(compare)
 	var library:=Library.new()
 	var actors:=[]
 	for i in 2:
@@ -87,11 +90,18 @@ func run() -> void:
 		actor.set_weapon(1001001)
 		actor.position.x=(i-.5)*2.38
 		actor.rotation.y=.96
-		if not i:
+		if not i and compare:
+			actor.locomotion=load("res://reference_steps.gd").new()
+			if not actor.locomotion.bind(actor,actor.skeleton):
+				push_error("Cannot load the reference locomotion")
+				quit(1)
+				return
+		elif not i:
 			actor.locomotion=null
 		actors.append(actor)
 	var before:=[Vector3.ZERO,Vector3.ZERO]
 	var wrist:=[0.,0.]
+	var peak:=[Vector3.ZERO,Vector3.ZERO]
 	var angles:=[[[],[]],[[],[]]]
 	var hits:=[[],[]]
 	for frame in 240:
@@ -117,6 +127,13 @@ func run() -> void:
 			var hand:Vector3=rig.globals[actor.hand].origin
 			if frame==108:
 				wrist[i]=hand.distance_to(before[i])*1000.
+			var delta_mm:=hand.distance_to(before[i])*1000.
+			if frame in range(108,118):
+				peak[i].x=maxf(peak[i].x,delta_mm)
+			if frame in range(135,149):
+				peak[i].y=maxf(peak[i].y,delta_mm)
+			if frame in range(171,182):
+				peak[i].z=maxf(peak[i].z,delta_mm)
 			before[i]=hand
 			if (frame>=21 and frame<60) or (frame>=72 and frame<108):
 				var q:Quaternion=actor.skeleton.get_bone_pose_rotation(rig.socket.Thigh_L)
@@ -124,7 +141,8 @@ func run() -> void:
 		if out:
 			timeline.size.x=1152.*(frame+1)/240.
 			await RenderingServer.frame_post_draw
-			if root.get_texture().get_image().save_png(out.path_join("%04d.png"%frame))!=OK:
+			var file:="%04d.png"%frame
+			if root.get_texture().get_image().save_png(out.path_join(file))!=OK:
 				quit(1)
 				return
 	var spans:=[]
@@ -133,8 +151,56 @@ func run() -> void:
 		var run_angles:Array=angles[i][1]
 		spans.append(Vector2(walk.max()-walk.min(),run_angles.max()-run_angles.min()))
 		print("R99 %d walk=%.2f run=%.2f first_swing_mm=%.2f hits="%[i,rad_to_deg(walk.max()-walk.min()),rad_to_deg(run_angles.max()-run_angles.min()),wrist[i]],hits[i])
-	if spans[1].x<=spans[0].x or spans[1].y<=spans[0].y or hits[0]!=[117,148] or hits[0]!=hits[1] or wrist[1]>=wrist[0] or actors[1].locomotion.amount>0.:
+		print("Wrist peak mm per frame (attack, skill, restart) ",peak[i])
+	var failed:=false
+	if compare:
+		failed=peak[1].x>=peak[0].x or peak[1].y>=peak[0].y or peak[1].z>=peak[0].z
+	else:
+		failed=spans[1].x<=spans[0].x or spans[1].y<=spans[0].y or wrist[1]>=wrist[0]
+	var steps=actors[1].locomotion
+	if failed or hits[0]!=[117,148] or hits[0]!=hits[1] or steps.amount>0. or steps.sprint>0. or steps.phase not in [0.,.5] or peak[1].x>245. or peak[1].y>162. or peak[1].z>67.:
 		push_error("R99 release or blend regression")
 		quit(1)
 		return
+	if not check_cadence(actors[1]):
+		push_error("R99 interrupted locomotion or release timing regression")
+		quit(1)
+		return
+	print("STRIDE PASS")
 	quit()
+
+func check_cadence(actor) -> bool:
+	var steps=actor.locomotion
+	for rate in [24,30,60,120]:
+		var dt:float=1./rate
+		actor.act("run")
+		for tick in rate:
+			actor._process(dt)
+		# One dropped movement snapshot must not restart the gait.
+		actor.act("idle")
+		actor._process(dt)
+		if steps.amount<.99 or steps.sprint<.75:
+			return false
+		actor.act("run")
+		actor._process(dt)
+		actor.moving=false
+		actor.running=false
+		for clip in ["attack","skill"]:
+			var windup:=.24 if clip=="attack" else .46
+			actor.act(clip,windup,606)
+			var hits:=0
+			for tick in rate:
+				actor._process(dt)
+				if actor.motion.release_now:
+					hits+=1
+					var lag:float=(tick+1)*dt-windup
+					if lag<-.0001 or lag>dt+.0001 or not steps.source.is_empty():
+						return false
+			if hits!=1 or steps.amount!=0. or steps.sprint!=0. or steps.phase not in [0.,.5]:
+				return false
+		actor.act("walk")
+		actor._process(dt)
+		if steps.sprint!=0. or steps.amount<=0.:
+			return false
+	print("R99 cadence PASS 24/30/60/120")
+	return true
