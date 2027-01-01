@@ -39,7 +39,7 @@ static func stat(item: Dictionary,slot: int) -> int:
 		return 3*level+boost
 	if slot==1 and ((tpl>=1001001 and tpl<=1006200) or (tpl>=1021001 and tpl<=1023200) or tpl in range(1201001,1212201)):
 		return 3*(level-(1 if item.get("bound",0) and g==0 else 0))+boost
-	if slot==11 and (tpl==FEATHER_CLOAK or tpl/1000 in [1064,1076]) and item.get("max_dur",0)>0:
+	if slot==11 and (tpl in [FEATHER_CLOAK,1090003] or tpl/1000 in [1064,1076]) and item.get("max_dur",0)>0:
 		return maxi(1,level/6)+boost
 	if slot>=3 and slot<=7 and item.get("max_dur",0)>0:
 		return maxi(1,level/3)+boost

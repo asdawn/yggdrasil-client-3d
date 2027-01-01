@@ -2,6 +2,12 @@
 
 [离线造型室](index.html)　·　[十人侧面](profiles.png)　·　[十人全身](lineup.png)　·　[卡蒙斯与罗宾汉](details.png)　·　[原始造型档案](../../doc/art/legends/README.md)
 
+## Windows 场景模型
+
+史黛拉、阿库娅和厄里斯分别使用原档案 35、38、39。运行 python -B next/tools/legend_costumes.py（需要 NumPy）可从本目录的 GLB 重建场景用的 [glacier](../field/glacier.glb)、[tide](../field/tide.glb) 和 [grace](../field/grace.glb)。保留原件的网格、配色和来源记录，按各自姿势绑定 26 个骨骼节点。阿库娅以左手杖尖为施法点，史黛拉用右手月纹悠悠球，厄里斯用右手金币。人物职业、装备和技能以当前游戏设定为准。
+
+选角卡由 next/tools/legend_portraits.gd 使用场景模型渲染。用 next/tools/legend_poses.gd 在 1536×896 下输出检查图。上排依次为待机和跑步，下排为施法和换装。检查长裙及手持物的遮挡。以下静态模型说明仅针对原档案。
+
 默认打开[罗宾汉](index.html#36)。点击「半身」检查颈肩和手势，点击「头部」检查发际、耳廓、下颌与眼神。「白模」隐藏配色。用左右方向键切换角色时，保留预设取景、角度和白模状态。拖动可旋转，滚轮可缩放，按住 Shift 拖动可平移。「全身」保留角度，「复位」回到正面全身。网页内嵌十个模型，支持离线使用和逐个下载。
 
 ## 05 版 · 罗宾汉与卡蒙斯

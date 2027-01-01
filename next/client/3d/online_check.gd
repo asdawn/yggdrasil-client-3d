@@ -1157,7 +1157,7 @@ func check_satchel() -> void:
 	if job==90:
 		assert(bag.command(bag.items[1])[1] and s.live_level==1 and s.live_rank==0)
 		click_control(bag,bag.rect_for(1).get_center(),true)
-		await wait_for(func():return stored(iid,1),"英灵卸下诺文.长剑")
+		await wait_for(func():return stored(iid,1),"英灵卸下普通起装")
 		var sword:Dictionary=s.cells.filter(func(h):return h.iid==iid)[0]
 		assert(sword.bound)
 		await wait_for(func():return not game.live_avatar().main_hand.visible,"卸下后不显示主手")
@@ -1835,7 +1835,10 @@ func check_legend(gate) -> void:
 	await get_tree().process_frame
 	assert(s.live_job==gate.BASE[job] and s.live_sex==2 and s.sized_bag)
 	if id!=16:
-		assert(game.live_avatar().has_meta("regalia"))
+		var avatar=game.live_avatar()
+		assert(avatar.get_meta("regalia")==id and avatar.motion.legend_id==id)
+		assert(avatar.skeleton.get_bone_count()==26 and avatar.main_hand.visible)
+		assert(avatar.hand==avatar.skeleton.find_bone("Hand_L" if id==38 else "Hand_R"))
 	if id in [16,35]:
 		var fx=preload("res://assets/release.gd").new()
 		game.effects.add_child(fx)
@@ -1843,7 +1846,7 @@ func check_legend(gate) -> void:
 	if id==38:
 		preload("res://assets/legend_fx.gd").revive(game.effects,Vector3.ZERO)
 	await get_tree().process_frame
-	assert(s.main_tpl=={16:1090001,35:1003001,38:1004001,39:1004001}[id])
+	assert(s.main_tpl=={16:1001001,35:1003001,38:1004001,39:1004001}[id])
 	var lookup=s.Satchel
 	lookup.load_catalog()
 	var outfits:={}
@@ -1874,12 +1877,20 @@ func check_legend(gate) -> void:
 	await get_tree().process_frame
 	var tip:String=s.satchel.gear_tip({"tpl":1101020,"qty":1,"grade":1,"traits":9,"box":1,"slot":0,"dur":1000,"max_dur":1000,"bound":0,"plus":0})
 	assert("全套" in tip and "力量" in tip and "吸血" in tip)
+	var robe={"tpl":1171180,"qty":1,"grade":7,"box":1,"slot":0,"dur":1000,"max_dur":1000,"bound":0,"plus":0}
+	var label:String=s.satchel.gear_tip(robe)
+	assert("女神官" in label and "潮汐回响" in label and "卓越 / 传说" in label)
+	assert(lookup.may_store(robe,true))
+	robe.grade=6
+	assert(not lookup.may_store(robe,false))
+	robe.tpl=1090001
+	robe.grade=5
+	assert("亡灵一闪" in s.satchel.gear_tip(robe) and lookup.may_store(robe,true))
 	s._push_panel("角色")
 	await get_tree().process_frame
 	assert("防御成功率" in s.stat_combat.text)
 	var starting:Dictionary=s.cells.filter(func(cell):return cell.box==2 and cell.slot==1)[0]
-	if id==16:
-		assert(starting.grade==5 and starting.bound)
+	assert(starting.grade==0 and starting.bound)
 	s._unequip_gear(1)
 	await wait_for(func():return stored(starting.iid,1) and s.main_tpl==0,"英灵收起主手")
 	var unequipped:Dictionary=s.cells.filter(func(cell):return cell.iid==starting.iid)[0]

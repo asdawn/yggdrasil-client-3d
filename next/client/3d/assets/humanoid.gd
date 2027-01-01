@@ -10,6 +10,7 @@ const LIMBS = {"UpperArm":"Arm", "Forearm":"Elbow", "Hand":"Hand", "Thigh":"Thig
 const CLIPS = ["idle","walk","run","attack","skill","hurt","death"]
 var role := ""
 var starter := ""
+var legend_id:=0
 var stance
 var lord := ""
 var gripping := false
@@ -111,7 +112,7 @@ func bind(sk: Skeleton3D, names: Array, job: String, size: float, donor = null) 
 	for key in ["Arm_L","Elbow_L","Arm_R","Elbow_R","Root","Hips","Spine","Chest","Head","Hand_L","Hand_R","Knee_L","Knee_R","Foot_L","Foot_R"]:
 		if not socket.has(key):
 			return false
-	if not starter.is_empty():
+	if not starter.is_empty() and not legend_id:
 		stance=preload("res://assets/stance.gd").new(starter,self)
 	cleaver=socket.has("Cleaver")
 	slinger=socket.has("Sling")
@@ -320,6 +321,8 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 		# Fade the walk cycle into the tuck. Adding a full stride to the
 		# leading knee at the apex would lift it above the belt.
 		stride_scale=(.74 if robe else 1.)*(1.-vault)*(1.-.67*brace)
+	if legend_id==39:
+		stride_scale*=.57
 	var stride_angle:=.48*step*speed*stride_scale
 	var bend_angle:=.19*gait*stride_scale+.16*flinch+.68*vault+.24*brace
 	var lead:=stride_angle-.25*vault
@@ -597,6 +600,41 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 				turn.z+=.018*breath*relaxed*side
 			elif key=="Hand_L":
 				turn.x+=.039*breath*relaxed
+		if legend_id:
+			# The archived meshes already hold a specific bent-elbow pose.
+			# Move from that pose, keeping their grip in local hand space.
+			var wand_side:=1. if legend_id==38 else -1.
+			var focus_hand:=side==wand_side
+			match key:
+				"Arm_L","Arm_R":
+					var sweep:=.18 if focus_hand else .34
+					turn.x=-step*side*sweep*speed-.19*flinch+.014*breath
+					turn.z=side*(.019+.039*gait+.35*vault+.21*brace+.58*fall)
+					if focus_hand:
+						turn.x-=(1.42*raise-.37*slash) if legend_id==38 else .47*raise+.40*slash
+						turn.z+=side*(.31*raise-.23*slash)
+					else:
+						turn.x-=.32*raise
+						turn.z+=side*.22*raise
+				"Elbow_L","Elbow_R":
+					turn.x=.015*breath-.09*gait
+					if focus_hand:
+						turn.x+=(-.31*raise+.51*slash) if legend_id==38 else .19*raise+.41*slash
+					else:
+						turn.x-=.26*raise
+				"Hand_L","Hand_R":
+					if focus_hand:
+						turn.x=.19*raise-.24*slash
+						turn.z=side*.11*raise
+				"Head":
+					turn.x+=.052*raise-.02*breath
+				"Hair","Ends":
+					turn.x=.018*sin(clock*2.4+float(i))+.123*gait+.08*step+.11*raise
+					turn.z=.034*step+.044*slash
+				"Chest":
+					turn.y=-wand_side*(.24*raise-.5*slash)
+				"Overskirt":
+					turn.x=.53*maxf(0.,absf(lead)-bend_angle)+.125*gait+.09*vault
 		if carrying:
 			# Carry the left palm forward through the stride, letting the
 			# forearm absorb the swing instead of tipping the open book.
@@ -682,7 +720,7 @@ func pose(sk: Skeleton3D,vault:=0.,brace:=0.) -> void:
 				var cutting:=smoothstep(.40,.62,phase)*(1.-smoothstep(.66,1.,phase)) if swing else 0.
 				var edge:=Basis(Vector3.RIGHT,.29-.89*raise+3.01*cutting)*Basis(Vector3.BACK,.26*(1.-cutting))
 				t.basis=(parent.basis.transposed()*globals[socket.Root].basis*edge).orthonormalized()
-		if role=="mage" and raise>0 and key in ["Hand_R","Elbow_R"]:
+		if role=="mage" and not legend_id and raise>0 and key in ["Hand_R","Elbow_R"]:
 			var wand:=Basis(Vector3.RIGHT,.18*raise+.68*slash)*rest_world[socket.Hand_R].basis
 			if key=="Hand_R":
 				t.basis=t.basis.orthonormalized().slerp((parent.basis.transposed()*wand).orthonormalized(),raise)

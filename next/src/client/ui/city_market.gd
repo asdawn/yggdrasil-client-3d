@@ -115,8 +115,11 @@ func details(row:Dictionary) -> String:
 		var info:Dictionary=bag.template(row.tpl)
 		var part:int=info.slot
 		var dims:=Grid.footprint(row.tpl,info)
-		line+="\n%s  +%d    Lv.%d   %d×%d"%["攻击" if part==1 else "防御",bag.Mark.stat(row.merged({"max_dur":1,"dur":1}),part),row.tpl%1000,dims.x,dims.y]
-		line+="\n"+("职业通用" if not info.get("job",0) else "请核对适用职业")
+		line+="\n%s  +%d    Lv.%d   %d×%d"%["攻击" if part==1 else "防御",bag.Mark.stat(row.merged({"max_dur":1,"dur":1}),part),int(info.get("req_lv",row.tpl%1000)),dims.x,dims.y]
+		if info.has("suit_effect"):
+			line+="\n"+bag.requirements(info)+"\n"+("五件 · " if info.get("outfit",0) else "")+info.suit_effect
+		else:
+			line+="\n"+("职业通用" if not info.get("job",0) else "请核对适用职业")
 	if Gems.is_gem(row.tpl):
 		line+="\n"+bag.GemPanel.RANGES.get(row.tpl,Gems.effect(row.tpl))
 	return item_name+"\n"+line

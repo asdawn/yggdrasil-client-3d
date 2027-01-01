@@ -44,7 +44,7 @@ static func portrait(job: int, face := false) -> Texture2D:
 			if face:
 				var head:=AtlasTexture.new()
 				head.atlas=art
-				head.region=Rect2(145,177,414,414) if job==90 else Rect2(170,130,364,364)
+				head.region=Rect2(145,177,414,414) if job==90 else Rect2(158,169,388,388) if job==92 else Rect2(153,130,398,398)
 				head.filter_clip=true
 				cache[key]=head
 				return head

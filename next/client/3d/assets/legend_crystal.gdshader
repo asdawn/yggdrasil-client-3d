@@ -1,14 +1,21 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform vec3 gleam:source_color;
+uniform int surface=0;
 void fragment(){
-	vec3 n=normalize(NORMAL);
-	vec3 base=pow(max(COLOR.rgb,vec3(.001)),vec3(.67));
-	float rim=pow(1.-abs(dot(n,VIEW)),2.7);
-	float glint=pow(abs(dot(n,normalize(vec3(-.35,.48,.81)))),12.);
-	float caustic=pow(.5+.5*sin(VERTEX.x*19.+VERTEX.y*27.+TIME*1.32),13.);
-	ALBEDO=base;
-	METALLIC=.31;
-	ROUGHNESS=.19;
-	EMISSION=.27*base+(.12*rim+.09*caustic)*gleam+(.33*rim+.61*glint)*mix(gleam,vec3(1.),.55);
+	vec3 base=COLOR.rgb;
+	if (!FRONT_FACING) NORMAL=-NORMAL;
+	float f=pow(1.-abs(dot(NORMAL,VIEW)),2.3);
+	float glint=pow(max(dot(NORMAL,normalize(vec3(-.28,.46,.84))),0.),40.);
+	if (surface==4) {
+		ALBEDO=base*.82;
+		ROUGHNESS=.72;
+		SPECULAR=.23;
+		EMISSION=base*.095;
+	} else {
+		ALBEDO=base*.78;
+		ROUGHNESS=surface==2?.7:.27;
+		SPECULAR=surface==2?.07:.5;
+		EMISSION=surface==2?vec3(0.):base*(surface==3?.8:.24+.08*f);
+		if(surface==0){ EMISSION+=vec3(.67,.84,1.)*(.19*f+.36*glint); }
+	}
 }

@@ -124,8 +124,11 @@ func original(file: String,key: String) -> Node3D:
 	var actor := preload("res://assets/original_actor.gd").new()
 	var id:=file.get_file().get_basename()
 	if STARTERS.has(id):
-		actor.motion.starter="moon" if id in ["glacier","tide","grace"] else id
+		actor.motion.legend_id={"glacier":35,"tide":38,"grace":39}.get(id,0)
+		actor.motion.starter="moon" if actor.motion.legend_id else id
 	if actor.setup(visual,key,id=="lastiara_r99_field"):
+		if actor.motion.legend_id:
+			preload("res://assets/legend_style.gd").apply(actor,actor.motion.legend_id)
 		return actor
 	actor.free()
 	return visual

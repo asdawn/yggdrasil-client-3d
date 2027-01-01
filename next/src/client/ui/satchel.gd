@@ -191,7 +191,7 @@ static func load_catalog() -> void:
 				catalog[int(line.substr(5))] = current
 			elif line.begins_with("name = "):
 				current.name = line.get_slice('"',1)
-			elif line.begins_with("effect = ") or line.begins_with("source = "):
+			elif line.begins_with("effect = ") or line.begins_with("source = ") or line.begins_with("suit_effect = "):
 				current[line.get_slice(" ",0)]=line.get_slice('"',1)
 			elif line.begins_with("need_") or line.get_slice(" ",0) in ["tint","outfit","sex","family"] or line.begins_with("slot = ") or line.begins_with("alt_slot = ") or line.begins_with("kind = ") or line.begins_with("job = ") or line.begins_with("req_lv = ") or line.begins_with("skill = "):
 				current[line.get_slice(" ",0)] = int(line.get_slice(" ",2))
@@ -286,7 +286,7 @@ static func sale_name(item: Dictionary) -> String:
 
 static func can_wear(tpl: int, job: int, jobless := false) -> bool:
 	if tpl==1090001:
-		return job==90
+		return job in [1,90]
 	if job==90:
 		job=1
 	var item := template(tpl)
@@ -702,7 +702,11 @@ static func requirements(data:Dictionary) -> String:
 		if data.get(NEED[i],0):
 			parts.append(["力量","敏捷","体力","精神"][i]+" "+str(data[NEED[i]]))
 	var owner:String={1:"男圣骑士",2:"女剑士",3:"男法师",4:"女精灵",5:"女神官",6:"男刺客"}.get(int(data.get("outfit",0))/1000,"通用")
-	return owner+"  ·  "+"   ".join(parts)
+	if data.has("suit_effect"):
+		owner={1:"女剑士 / 魔剑士",2:"女法师" if data.sex==2 else "男法师",3:"女精灵",4:"女神官"}.get(data.job,"通用")
+	elif data.get("outfit",0)/1000==3:
+		owner="法师"
+	return owner+("  ·  "+"   ".join(parts) if not parts.is_empty() else "")
 
 func gear_tip(row:Dictionary) -> String:
 	var data:=template(row.tpl)
@@ -731,10 +735,20 @@ func gear_tip(row:Dictionary) -> String:
 		var total:=0 if worn<5 else (20 if low>=15 else (15 if low>=9 else 5))
 		lines.append("同系列 %d/5   会心与防御成功率 +%d%%"%[worn,total])
 		lines.append("全套 +5%   全部 +9 合计 15%   +15 合计 20%")
+	if data.has("suit_effect"):
+		if not data.get("outfit",0):
+			var count:=0
+			for index in [1,4,11]:
+				var worn_item:Dictionary=equipped.get(index,{})
+				if worn_item.get("tpl",0) in [1090001,1090002,1090003] and worn_item.get("dur",0)>0:
+					count+=1
+			lines.append("%s   诺文 %d/3"%[requirements(data),count])
+		lines.append(("五件 · " if data.get("outfit",0) else "")+data.suit_effect)
+		lines.append("仅卓越 / 传说   ·   可混穿")
 	if data.has("source"):
 		lines.append(data.effect+"  ·  "+data.source+" 更易掉落")
 	if row.tpl==1090001:
-		lines.append("魔剑士专属  ·  解锁亡灵一闪（60 秒）")
+		lines.append("装备解锁亡灵一闪（冷却 60 秒）")
 	var rolled:=int(row.get("traits",0))
 	var mods:=PackedStringArray()
 	for i in 7:
@@ -1073,10 +1087,10 @@ static func personal_gear(tpl: int,grade: int) -> bool:
 
 static func may_store(item: Dictionary,shared: bool) -> bool:
 	var id: int = item.tpl
+	if id in [1090001,1090002,1090003] or (id>=1131100 and id<=1180200):
+		return item.get("grade",0) in [5,7] and (not item.get("bound",0) or not shared)
 	if id>=1101001 and id<=1212200:
 		return not item.get("bound",0) or not shared
-	if id in [1090001,1090002,1090003]:
-		return not shared and item.get("bound",0)==1 and (id==1090001 or not item.get("grade",0))
 	if id==2100030:
 		return not item.get("bound",0)
 	if GemPanel.Art.is_gem(id) or id==2100030:
@@ -1164,9 +1178,11 @@ func command(item: Dictionary) -> Array:
 		return ["查看技能",true]
 	if info.get("kind")!=1 or not info.has("slot"):
 		return ["材料",false]
-	if (tpl in [1090001,1090002,1090003] and hero!=90) or (info.get("job",0) not in [0,1 if hero==90 else hero] and not can_wear(tpl,hero,host.map_view.noa==2)):
+	if info.has("suit_effect") and item.get("grade",0) not in [5,7]:
+		return ["需要卓越或传说品质",false]
+	if (info.get("job",0) not in [0,1 if hero==90 else hero] and not can_wear(tpl,hero,host.map_view.noa==2)):
 		return ["职业不符",false]
-	if info.get("sex",0) and info.sex!=host.live_sex and not (host.live_legend==35 and info.get("job",0)==2):
+	if info.get("sex",0) and info.sex!=host.live_sex and not (host.live_legend==35 and hero==2 and int(info.get("outfit",0))/1000==3):
 		return ["性别不符",false]
 	if info.get("outfit",0):
 		for i in 4:

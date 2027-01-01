@@ -43,7 +43,7 @@ func setup(visual: Node3D, role: String, native_steps:=false) -> bool:
 		player.autoplay = ""
 		player.stop()
 	skeleton.reset_bone_poses()
-	hand = motion.socket.get("BowGrip",motion.socket.Hand_R)
+	hand = motion.socket.get("BowGrip",motion.socket.Hand_L if motion.legend_id==38 else motion.socket.Hand_R)
 	finishes = preload("res://assets/finish.gd").apply(visual)
 	for part in visual.find_children("*","MeshInstance3D",true,false):
 		if STOCK_SLOTS.has(String(part.name)):
@@ -223,6 +223,8 @@ func set_weapon(tpl: int) -> void:
 	if sword_hand:
 		sword_hand.set_blend_shape_value(grip_target,0. if tpl>0 else 1.)
 	if main_hand:
+		if motion.legend_id:
+			motion.gripping=tpl>0
 		main_hand.visible = tpl>0
 		var family := 1023 if tpl==1074040 else int({1201:1002,1203:1003,1204:1021,1205:1022,1206:1004,1207:1003,1210:1001,1211:1005,1212:1001}.get(tpl/1000,tpl/1000))
 		if longbow:
@@ -324,8 +326,6 @@ func _process(delta: float) -> void:
 	if footing:
 		footing.apply(skeleton,motion,maxf(vault,brace),landing,locomotion!=null and (locomotion.amount>0. or not locomotion.source.is_empty()))
 	armour.update(motion)
-	if has_meta("regalia"):
-		preload("res://assets/legend_style.gd").animate(self)
 	draw_string()
 	if motion.release_now:
 		released.emit(motion.skill_id)

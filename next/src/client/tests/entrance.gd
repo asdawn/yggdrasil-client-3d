@@ -145,11 +145,11 @@ func run() -> void:
 	await shot("roster")
 	if online:
 		gate.submit()
-		await wait_for(func():return shell.max_hp>0 and shell.cells.size()>=3,"enter")
+		await wait_for(func():return shell.max_hp>0 and shell.cells.size()>=1,"enter")
 		check(shell.hp==240 and shell.mp==108 and shell.live_job==90,"starting stats")
 		check(shell.live_level==1 and shell.live_rank==0 and shell.live_xp==0 and shell.next_xp==110,"starting progress")
 		check(shell.mastery==[0,0,0],"starting mastery")
-		for tpl in [1090001,1090002,1090003]:
+		for tpl in [1001001]:
 			check(shell.cells.any(func(c):return c.tpl==tpl and c.box==2 and c.bound!=0),"equipped %d"%tpl)
 	else:
 		shell._on_frame(shell.MSG_PRESENCE,shell._u8(2,3)+shell._q(3,1)+shell._u32(5,2))

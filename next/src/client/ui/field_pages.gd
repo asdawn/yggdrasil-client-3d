@@ -407,7 +407,7 @@ static func shop(s,sheet,text,smith: bool,store_name := "商店") -> void:
 		var worn := []
 		var whole := []
 		for h in s.cells:
-			if h.box not in [1,2] or h.tpl>=1090000 or h.get("max_dur",0)<=0 or h.tpl in [1071001,1072001]:
+			if h.box not in [1,2] or (h.tpl>=1090000 and h.tpl not in [1090001,1090002,1090003] and not (1101001<=h.tpl and h.tpl<=1212200)) or h.get("max_dur",0)<=0 or h.tpl in [1071001,1072001]:
 				continue
 			if Bag.template(h.tpl).get("kind",0)!=1:
 				continue

@@ -56,6 +56,11 @@ void fragment(){
 """
 	bg.material_override=mat
 	for id in [16,35,38,39]:
+		if id!=16:
+			cam.size=1.04 if id==38 else .94
+			var focus:=1.324 if id==38 else 1.294
+			cam.position.y=focus+.072
+			cam.look_at(Vector3(0,focus,0))
 		var model=library.make(library.player_key({16:90,35:2,38:4,39:4}[id],2,id))
 		vp.add_child(model)
 		model.rotation.y={16:.257,35:-.27,38:.23,39:-.22}[id]

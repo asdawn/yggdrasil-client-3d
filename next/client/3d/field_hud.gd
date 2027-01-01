@@ -100,10 +100,15 @@ var gains := RecentGains.new()
 var signature:=Button.new()
 var rescue_clock:=Label.new()
 
+func signature_owner() -> int:
+	if s.main_tpl==1090001 and s.live_job in [1,90] and s.live_sex==2:
+		return 16
+	return s.live_legend
+
 func use_signature() -> void:
 	if ui.modal() or s.hp<=0 or s.live_cid==0:
 		return
-	var id:int={16:9007,35:207,38:407}.get(s.live_legend,0)
+	var id:int={16:9007,35:207,38:407}.get(signature_owner(),0)
 	if not id:
 		return
 	if id==9007 and s.legend_ready>Time.get_ticks_msec():
@@ -116,11 +121,11 @@ func use_signature() -> void:
 
 func signature_state() -> void:
 	var left:int=maxi(0,ceili((s.legend_ready-Time.get_ticks_msec())/1000.0))
-	var spell:String={16:"亡灵一闪",35:"冰光鹰",38:"复活"}.get(s.live_legend,"")
+	var spell:String={16:"亡灵一闪",35:"冰光鹰",38:"复活"}.get(signature_owner(),"")
 	signature.visible=not spell.is_empty() and not ui.modal() and s.hp>0
-	var ink:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(s.live_legend,GOLD)
-	if signature.get_meta("hero",0)!=s.live_legend:
-		signature.set_meta("hero",s.live_legend)
+	var ink:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(signature_owner(),GOLD)
+	if signature.get_meta("hero",0)!=signature_owner():
+		signature.set_meta("hero",signature_owner())
 		for state in ["normal","hover","pressed","disabled"]:
 			var plate:=StyleBoxFlat.new()
 			plate.bg_color=Color("0e1727f2").lerp(ink,.18 if state=="hover" else .07)
@@ -134,14 +139,14 @@ func signature_state() -> void:
 			signature.add_theme_stylebox_override(state,plate)
 		signature.add_theme_color_override("font_color",ink.lightened(.25))
 	signature.text=spell+("  %d 秒"%left if left else "")
-	signature.disabled=left>0 or (s.live_legend==16 and s.main_tpl!=1090001)
-	signature.tooltip_text={16:"装备诺文.长剑后可用，攻击指定或附近目标",35:"冰系范围攻击，同时治疗自己和附近队友",38:"八格内最近的倒地同伴在三秒内满血复活"}.get(s.live_legend,"")
+	signature.disabled=left>0 or (signature_owner()==16 and s.main_tpl!=1090001)
+	signature.tooltip_text={16:"装备诺文.长剑后可用，攻击指定或附近目标",35:"冰系范围攻击，同时治疗自己和附近队友",38:"八格内最近的倒地同伴在三秒内满血复活"}.get(signature_owner(),"")
 	rescue_clock.visible=s.down_end>0 and s.hp==0
 	if rescue_clock.visible:
 		rescue_clock.text="等待复活    %.1f 秒    ·    到时返回营地"%maxf(0.0,(s.down_end-Time.get_ticks_msec())/1000.0)
 
 func inscribe() -> void:
-	var tone:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(s.live_legend,GOLD)
+	var tone:Color={16:Color("cdb4ff"),35:Color("8feaff"),38:Color("75f8d4")}.get(signature_owner(),GOLD)
 	if signature.disabled:
 		tone=Color("848996")
 	var center:=Vector2(20,18)
