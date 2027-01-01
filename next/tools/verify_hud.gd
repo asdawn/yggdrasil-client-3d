@@ -549,13 +549,13 @@ func check_seats(shell) -> void:
 func check_sized_bag(shell,bag) -> void:
 	var grid=bag.Grid
 	var fragments=grid.new()
-	for slot in range(8,32):
-		if slot<16 or slot>=24:
+	for slot in range(grid.CAPACITY):
+		if slot/grid.COLS%2==1:
 			fragments.place(slot,grid.area(slot,Vector2i.ONE))
 	var book: Vector2i=grid.footprint(2200012,bag.template(2200012))
-	assert(book==Vector2i(1,2) and fragments.cells.size()==16 and not fragments.has_room(book))
-	fragments.place(15,grid.area(7,Vector2i.ONE))
-	assert(fragments.cells.size()==16 and fragments.has_room(book))
+	assert(book==Vector2i(1,2) and fragments.cells.size()==40 and not fragments.has_room(book))
+	fragments.place(19,grid.area(9,Vector2i.ONE))
+	assert(fragments.cells.size()==40 and fragments.has_room(book))
 	bag.template(1001001)
 	var ids: Array=bag.catalog.keys()
 	ids.append_array(range(2100101,2100137))
@@ -580,47 +580,47 @@ func check_sized_bag(shell,bag) -> void:
 	bag._gui_input(evt)
 	assert(bag.grid and bag.grid.cells.size()==15 and bag.items.size()==3)
 	assert(bag.grid.boxes[47]==Rect2i(0,0,2,4))
-	for i in [0,1,8,9,16,17,24,25]:
+	for i in [0,1,10,11,20,21,30,31]:
 		assert(bag.at(grid.pixels(grid.area(i,Vector2i.ONE)).get_center())==47)
 	assert(bag.at(bag.rect_for(11).get_center())==11 and bag.at(Vector2(14,61))==-1)
 	assert(bag.at(Vector2(17,271))==-1 and bag.at(Vector2(353,61))==-1)
 	var data:={"inventory":bag,"item":bow,"layout":bag.grid,"offset":Vector2i(1,3)}
 	assert(not bag._can_drop_data(Vector2(18,62),data))
-	assert(not bag._can_drop_data(Vector2(150,198),data))
-	var corner:=Vector2(332,250)
+	assert(not bag._can_drop_data(Vector2(131,176),data))
+	var corner:=Vector2(198,209)
 	assert(bag._can_drop_data(corner,data))
 	bag._drop_data(corner,data)
-	assert(bag.grid.boxes[47]==Rect2i(6,1,2,4) and bag.at(corner)==47)
+	assert(bag.grid.boxes[47]==Rect2i(4,1,2,4) and bag.at(corner)==47)
 	assert(bag.at(Vector2(18,62))==-1 and bow.slot==47 and shell.action_seq==sequence)
 	pots.qty=18
 	shell._sync_bag()
 	assert(bag.at(corner)==47 and bag.grid.cells.size()==15)
 	bag.toggle_grid(true)
 	assert(bag.grid.boxes[47]==Rect2i(0,0,2,4) and not bag._can_drop_data(corner,data))
-	# Area-first fragments the two right columns. Retry from an empty board by height.
+	# A mixed 40-cell load has enough room on the enlarged board.
 	for tpl in [1032080,1031080,1001030,2100131,1035040,2100002,2100012,2000008,2000031,2000032]:
 		var next: int=shell.cells.size()
 		shell.cells.append({"box":1,"slot":next+12,"iid":300+next,"rev":1,"tpl":tpl,"qty":1})
 	shell._sync_bag()
 	assert(bag.grid and bag.grid.cells.size()==40 and bag.items.size()==13)
-	var anchors:=[0,2,4,26,28,6,7,30,31,32,33,38,39]
+	var anchors:=[0,2,4,6,8,26,27,28,29,32,33,34,35]
 	var ordered:=[47,11,15,16,19,17,18,0,20,21,22,23,24]
 	for i in ordered.size():
 		var pos: Vector2i=bag.grid.boxes[ordered[i]].position
-		assert(pos.x+pos.y*8==anchors[i],"server anchor "+str(ordered[i]))
+		assert(pos.x+pos.y*grid.COLS==anchors[i],"server anchor "+str(ordered[i]))
 	for slot in bag.items:
 		assert(bag.at(bag.rect_for(slot).get_center())==slot)
 	shell.cells.clear()
 	for i in 48:
 		shell.cells.append({"box":1,"slot":i,"iid":300+i,"rev":1,"tpl":2100001,"qty":1})
 	shell._sync_bag()
-	assert(not bag.grid and bag.items.size()==48 and not bag.grid_note.is_empty())
+	assert(bag.grid and bag.items.size()==48 and bag.grid.cells.size()==48)
 	for i in 48:
 		assert(bag.at(bag.rect_for(i).get_center())==i)
 	assert(shell.action_seq==sequence)
 	shell.cells.clear()
 	shell._sync_bag()
-	print("PACK GRID PASS 7502 templates / stack / 8 covered cells / drag / collision / stale / 48 fallback")
+	print("PACK GRID PASS 7502 templates / stack / 8 covered cells / drag / collision / stale / 48 legacy stacks")
 
 func check_anchored_bag(shell,bag) -> void:
 	var old_char: int=shell.char_rev
@@ -638,20 +638,20 @@ func check_anchored_bag(shell,bag) -> void:
 	shell.char_rev=0x100000001
 	shell.map_view.journal.rev=0x200000003
 	shell._sync_bag()
-	assert(bag.anchored and not bag.can_pack() and bag.can_sort())
-	assert(bag.grid.boxes[14]==Rect2i(6,1,2,4) and bag.grid.cells.size()==9)
+	assert(bag.anchored and not bag.can_pack() and not bag.can_sort())
+	assert(bag.grid.boxes[14]==Rect2i(4,1,2,4) and bag.grid.cells.size()==9)
 	bag.toggle_grid(true)
-	assert(bag.at(Vector2(332,250))==14 and bag.at(Vector2(18,62))==-1)
+	assert(bag.at(Vector2(198,209))==14 and bag.at(Vector2(18,62))==-1)
 	var data:={"inventory":bag,"item":bow,"layout":bag.grid,"offset":Vector2i(1,3)}
-	var point:=Vector2(80,208)
+	var point:=Vector2(66,176)
 	assert(bag.grid_target(point,data)==Rect2i(0,0,2,4))
-	assert(bag._can_drop_data(point,data) and not bag._can_drop_data(Vector2(332,250),data))
-	assert(not bag._can_drop_data(Vector2(206,208),data))
+	assert(bag._can_drop_data(point,data) and not bag._can_drop_data(Vector2(198,209),data))
+	assert(not bag._can_drop_data(Vector2(165,176),data))
 	shell.collecting_people=true
 	assert(not bag._can_drop_data(point,data) and shell._item_body(1,1,14,1,0).is_empty())
 	shell.collecting_people=false
 	bag._drop_data(point,data)
-	assert(bag.grid.boxes[14]==Rect2i(6,1,2,4)) # No speculative rearrangement.
+	assert(bag.grid.boxes[14]==Rect2i(4,1,2,4)) # No speculative rearrangement.
 	body=shell._item_body(1,1,14,1,0)
 	assert(shell._q_of(body,3)==shell.char_rev and shell._q_of(body,5)==shell.map_view.journal.rev)
 	assert(shell._q_of(body,8)==402 and shell._q_of(body,10)==5 and shell._u32_of(body,12)==1)
@@ -668,22 +668,19 @@ func check_anchored_bag(shell,bag) -> void:
 	bow.slot=0
 	shell.map_view.journal.rev+=1
 	shell._sync_bag()
-	assert(bag.at(point)==0 and bag.at(Vector2(332,250))==-1)
-	body=shell._item_body(18,1,0,1,0)
-	assert(shell._u8_of(body,7)==18 and shell._q_of(body,13)==1 and shell._q_of(body,19)==1)
-	for tag in [8,10,12,15,16,18,21,22]:
-		assert(shell._u32_of(body,tag)==0)
+	assert(bag.at(point)==0 and bag.at(Vector2(198,209))==-1)
+	assert(shell._item_body(18,1,0,1,0).is_empty())
 	shell._on_frame(shell.MSG_REJECT,shell._u16(3,1012))
 	assert("连续空格" in bag.feedback and bag.at(point)==0)
 	check_pack_ops(shell,bag,bow,pots)
-	for bad in [{"slot":0},{"slot":17},{"slot":40},{"tpl":0},{"iid":bow.iid}]:
+	for bad in [{"slot":0},{"slot":21},{"slot":80},{"tpl":0},{"iid":bow.iid}]:
 		var broken:=pots.duplicate()
 		broken.merge(bad,true)
 		shell.cells.assign([bow,broken])
 		shell._sync_bag()
 		assert(bag.anchored and not bag.grid and not bag.can_sort() and bag.items.is_empty())
 		assert(shell._item_body(18,1,0,1,0).is_empty())
-	bow.slot=7
+	bow.slot=9
 	shell.cells.assign([bow])
 	shell._sync_bag()
 	assert(not bag.grid)
@@ -694,7 +691,7 @@ func check_anchored_bag(shell,bag) -> void:
 	shell.cells.clear()
 	shell._sync_bag()
 	assert(not bag.anchored and not bag.grid and bag.can_pack())
-	print("PACK GRID PASS sparse anchors / versioned moves / zero vs auto / tidy / invalid snapshots / legacy")
+	print("PACK GRID PASS sparse anchors / versioned moves / zero vs auto / manual layout / invalid snapshots / legacy")
 
 func check_pack_ops(shell,bag,bow: Dictionary,pots: Dictionary) -> void:
 	var old_ops: int=shell.sized_ops
@@ -703,7 +700,7 @@ func check_pack_ops(shell,bag,bow: Dictionary,pots: Dictionary) -> void:
 	shell.cells.assign([bow,pots,held])
 	shell._sync_bag()
 	var data:={"inventory":bag,"item":bow,"layout":bag.grid,"offset":Vector2i(1,3)}
-	var destination:=Vector2(248,208) # bottom right grabbed, top left is 4
+	var destination:=Vector2(198,176) # bottom right grabbed, top left is 4
 	assert(not bag._can_drop_data(destination,data))
 	assert(shell._item_body(1,1,0,1,4,pots).is_empty())
 	shell.sized_ops=1
@@ -715,28 +712,24 @@ func check_pack_ops(shell,bag,bow: Dictionary,pots: Dictionary) -> void:
 	assert(shell._item_body(1,1,0,1,5,target).is_empty())
 	assert(bag.grid.swap_slot(4,Rect2i(1,0,1,1))==-1) # covered, not anchored
 	assert(bag.grid.swap_slot(4,Rect2i(0,0,1,1))==0)
-	shell.cells.append({"box":1,"slot":21,"iid":406,"rev":1,"tpl":2100001,"qty":1})
+	shell.cells.append({"box":1,"slot":25,"iid":406,"rev":1,"tpl":2100001,"qty":1})
 	shell._sync_bag()
 	data.layout=bag.grid
 	assert(not bag._can_drop_data(destination,data)) # third item blocks the bow
 	assert(bag.grid.swap_slot(4,Rect2i(0,0,1,1))==-1) # and the return path
-	assert(bag.grid.swap_slot(21,Rect2i(0,0,1,1))==-1) # bow would cross lower edge
+	assert(bag.grid.swap_slot(25,Rect2i(0,0,1,1))==0) # room below on the taller grid
 	bag.switch(bag.tabs().find("暂存"))
-	assert(not bag.can_claim_sorted() and shell._item_body(19,3,217,1,0).is_empty())
+	assert(bag.can_sort() and "整理" in bag.item_tooltip(bag.ORDER_BUTTON.get_center()))
 	shell.sized_ops=2
-	assert(bag.can_claim_sorted() and "当前选中" in bag._get_tooltip(bag.ORDER_BUTTON.get_center()))
-	body=shell._item_body(19,3,held.slot,1,0)
-	assert(shell._u8_of(body,7)==19 and shell._q_of(body,8)==held.iid and shell._q_of(body,10)==held.rev)
-	assert(shell._u32_of(body,12)==1 and shell._q_of(body,13)==3 and shell._u32_of(body,15)==217)
-	assert(shell._q_of(body,16)==0 and shell._q_of(body,19)==1 and shell._u32_of(body,21)==0 and shell._q_of(body,22)==0)
-	assert(shell._item_body(19,3,0,1,0).is_empty())
-	assert(shell._item_body(19,3,217,1,0,pots).is_empty())
+	assert(shell._item_body(19,3,held.slot,1,0).is_empty())
+	body=shell._item_body(10,3,held.slot,0,0)
+	assert(shell._q_of(body,8)==held.iid and shell._q_of(body,10)==held.rev and shell._u32_of(body,15)==217)
 	assert(shell._u8_of(shell._item_body(10,3,217,0,0),7)==10)
 	shell._on_frame(shell.MSG_REJECT,shell._u16(3,1012))
 	assert("连续空格" in bag.feedback and "暂存" in bag.feedback)
 	bag.switch(0)
 	shell.sized_ops=old_ops
-	print("PACK GRID PASS swap and back / third piece / gated sorted claim / real locker slot")
+	print("PACK GRID PASS swap and back / third piece / locker-only sort / real locker slot")
 
 func check_offhand_rules(shell) -> void:
 	var bag=shell.Satchel

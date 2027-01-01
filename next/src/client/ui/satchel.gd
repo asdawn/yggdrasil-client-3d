@@ -31,6 +31,7 @@ var grid_note:=""
 const CAPTIONS := {BAG:"随身物品",GEAR:"当前穿戴",PERSONAL:"仅本角色存取",SHARED:"同世界角色共用",OVERFLOW:"暂存物品"}
 const SORTS := ["原始格位","物品分类","品质优先","等级优先"]
 var sort_mode := 0
+var sale_selection:={}
 var order := []
 
 # The visual order never replaces a physical slot in requests or drag data.
@@ -53,7 +54,7 @@ func arrange() -> void:
 		pack_items()
 	if grid:
 		return
-	if not sort_mode or (page!=BAG and not is_storage()):
+	if not sort_mode or page!=OVERFLOW:
 		return
 	var rank := {}
 	for slot in items:
@@ -82,7 +83,7 @@ func confirm_conversion() -> void:
 		return
 	var dialog:=ConfirmationDialog.new()
 	dialog.name="ConvertSatchel"
-	dialog.title="改用 8×5 多格行囊"
+	dialog.title="改用 10×8 多格行囊"
 	dialog.dialog_text="按物品实际大小重新整理，放不下会保留原状。\n确认后不能切回单格，旧版终端将无法进入此角色。"
 	dialog.ok_button_text="确认转换"
 	dialog.cancel_button_text="取消"
@@ -99,12 +100,7 @@ func confirm_conversion() -> void:
 	dialog.popup_centered()
 
 func can_sort() -> bool:
-	if anchored:
-		return grid!=null and not storing() and not trading()
-	return page==BAG or (is_storage() and not grid)
-
-func can_claim_sorted() -> bool:
-	return page==OVERFLOW and items.has(selected) and is_instance_valid(host) and "sized_ops" in host and host.sized_bag and (host.sized_ops&2)!=0 and host.bag_layout!=null
+	return page==OVERFLOW
 
 func pack_items() -> void:
 	var candidate:=Grid.new()
@@ -113,7 +109,7 @@ func pack_items() -> void:
 		grid=candidate
 	else:
 		grid=null
-		grid_note="8×5 排不下，已保留全部物品"
+		grid_note="10×8 排不下，已保留全部物品"
 
 func toggle_grid(repack:=false) -> void:
 	if not can_pack():
@@ -252,6 +248,8 @@ static func group(tpl: int) -> int:
 static func sale_revision(item: Dictionary,field_sales: bool,extended:=false) -> int:
 	if item.get("box")!=BAG or item.get("bound",0) or item.get("qty",0)<1:
 		return -1
+	if item.get("sell",0)>0:
+		return item.rev
 	var tpl:=int(item.tpl)
 	var family:=tpl/1000
 	if group(tpl) or tpl==1074040 or (extended and tpl==2100030):
@@ -448,6 +446,14 @@ func update_items(rows: Array, job: int) -> void:
 			items[slot] = item
 			if not old.is_empty() and old.iid==item.iid:
 				selected = slot
+	if page!=OVERFLOW or not trading():
+		sale_selection.clear()
+	else:
+		var retained:={}
+		for row in items.values():
+			if sale_selection.get(row.iid)==[row.rev,row.qty,row.get("sell",0)]:
+				retained[row.iid]=sale_selection[row.iid]
+		sale_selection=retained
 	if page==OVERFLOW and items.is_empty():
 		page = BAG
 		update_items(rows,job)
@@ -535,7 +541,7 @@ func show_rack() -> bool:
 	if active!=rack.visible:
 		rack.visible=active
 		position.y=rack.HEIGHT if active else 0
-		get_parent().custom_minimum_size.y=(310 if active else 402)+position.y
+		get_parent().custom_minimum_size.y=(354 if active else 402)+position.y
 		get_parent().get_parent().scroll_vertical=0
 		if not active:
 			worn_slot=0
@@ -555,6 +561,7 @@ func select_worn(slot: int) -> void:
 	refresh()
 
 func switch(index: int) -> void:
+	sale_selection.clear()
 	incoming = {}
 	if is_storage():
 		page = [PERSONAL,SHARED][index]
@@ -579,7 +586,7 @@ func unhover() -> void:
 
 func rect_for(slot: int) -> Rect2:
 	if grid:
-		return Grid.pixels(grid.boxes[slot]) if grid.boxes.has(slot) else Rect2()
+		return Grid.pixels(grid.boxes[slot],is_storage()) if grid.boxes.has(slot) else Rect2()
 	if page==RUNES:
 		return RunePanel.rect(slot)
 	if page==GEAR:
@@ -592,7 +599,7 @@ func rect_for(slot: int) -> Rect2:
 
 func at(point: Vector2) -> int:
 	if grid:
-		return grid.cells.get(Grid.index(point,grid.rows_count),-1)
+		return grid.cells.get(Grid.index(point,grid.rows_count,grid.columns),-1)
 	if page==RUNES:
 		return RunePanel.hit(point)
 	if page==GEAR:
@@ -647,8 +654,8 @@ func _get_tooltip(point: Vector2) -> String:
 	return tip
 
 func item_tooltip(point:Vector2) -> String:
-	if can_claim_sorted() and ORDER_BUTTON.has_point(point):
-		return "只取回当前选中的一件。空位不足时会重新排列行囊。\n护符按新格号生效。放不下时所有物品留在原位。"
+	if can_sort() and ORDER_BUTTON.has_point(point):
+		return "按%s整理暂存物品"%SORTS[(sort_mode+1)%SORTS.size()]
 	if page==GEAR and figure and figure.actor and figure.RESET.has_point(point):
 		return "恢复初始角度"
 	if page==GEAR and figure and figure.contains(point,at(point)):
@@ -657,18 +664,14 @@ func item_tooltip(point:Vector2) -> String:
 	if gear.has("tpl") and page!=RUNES and template(gear.tpl).get("kind")==1:
 		return gear_tip(gear)
 	if trading() and not gear.is_empty():
+		if gear.get("sell",0)>0:
+			return sale_name(gear)+"\n整组收购 %d AQUA"%[gear.sell*gear.qty]+("\n点选或取消选择" if page==OVERFLOW else "\n拖到商店出售")
 		return sale_name(gear)+("\n拖到左侧货架出售" if sale_revision(gear,host.field_sales_enabled,(host.field_options&32)!=0)>=0 else "\n绑定或不可出售")
 	if page==BAG or is_storage():
 		if can_pack() and SIZE_BUTTON.has_point(point):
 			if can_convert():
-				return "改为按尺寸占格的 8×5 行囊。需确认，物品放不下不会转换。"
-			return "返回原格位显示" if grid else "按物品尺寸试排 8×5 行囊。\n只改变显示，不改变服务器容量。"
-		if can_sort() and ORDER_BUTTON.has_point(point):
-			if anchored:
-				return "重新排列随身物品，位置会保存。\n护符按整理后的格号生效。"
-			if grid:
-				return "大件优先，再按高度与原格位重新排放"
-			return "左键切换到「%s」\n只改变显示顺序，原格位保留"%SORTS[(sort_mode+1)%SORTS.size()]
+				return "改为按尺寸占格的 10×8 行囊。需确认，物品放不下不会转换。"
+			return "返回原格位显示" if grid else "按物品尺寸试排 10×8 行囊。\n只改变显示，不改变服务器容量。"
 		if page==SHARED and (tab_rect(1,2).has_point(point) or Rect2(17,34,110,24).has_point(point)):
 			return "同一账号在本世界的角色都可存取，绑定物品不能共享"
 		if storing() and items.has(at(point)):
@@ -718,7 +721,9 @@ func gear_tip(row:Dictionary) -> String:
 		note=note.replace("装备攻击 +%d"%Mark.stat(row,1),"").replace("护甲 +%d"%Mark.stat(row,slot),"").replace("\n   空孔","\n空孔").strip_edges()
 	if not note.is_empty():
 		lines.append(note)
-	if trading():
+	if trading() and row.get("sell",0)>0:
+		lines.append("收购价 %d AQUA  ·  "%(row.sell*row.qty)+("点选批量出售" if page==OVERFLOW else "拖到商店出售"))
+	elif trading():
 		lines.append("拖到商店出售" if sale_revision(row,host.field_sales_enabled,(host.field_options&32)!=0)>=0 else "不可出售")
 	return "\n".join(lines)
 
@@ -826,8 +831,7 @@ func _gui_input(event: InputEvent) -> void:
 			hover_tab = i
 	var sizing := can_pack() and SIZE_BUTTON.has_point(event.position)
 	var sorting := can_sort() and ORDER_BUTTON.has_point(event.position)
-	var claiming:=can_claim_sorted() and ORDER_BUTTON.has_point(event.position)
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if sizing or sorting or claiming or hover_tab>=0 or items.has(hover) else Control.CURSOR_ARROW
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if sizing or sorting or hover_tab>=0 or items.has(hover) else Control.CURSOR_ARROW
 	if page==GEAR and figure and figure.actor and figure.RESET.has_point(event.position):
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	elif page==GEAR and figure and figure.contains(event.position,hover):
@@ -839,11 +843,6 @@ func _gui_input(event: InputEvent) -> void:
 	if not event.pressed:
 		return
 	grid_note=""
-	if claiming and event.button_index==MOUSE_BUTTON_LEFT:
-		var held: Dictionary=items[selected]
-		if current(held):
-			host._move_item(19,OVERFLOW,held.slot,BAG,0)
-		return
 	if sizing and event.button_index==MOUSE_BUTTON_LEFT:
 		if can_convert():
 			confirm_conversion()
@@ -851,14 +850,6 @@ func _gui_input(event: InputEvent) -> void:
 			toggle_grid()
 		return
 	if sorting and event.button_index==MOUSE_BUTTON_LEFT:
-		if anchored:
-			armed=-1
-			unhover()
-			host._move_item(18,BAG,0,BAG,0)
-			return
-		if grid:
-			toggle_grid(true)
-			return
 		sort_mode=(sort_mode+1)%SORTS.size()
 		arrange()
 		unhover()
@@ -875,8 +866,14 @@ func _gui_input(event: InputEvent) -> void:
 	if hover_tab>=0 and event.button_index==MOUSE_BUTTON_LEFT:
 		switch(hover_tab)
 	elif items.has(hover):
+		if page==OVERFLOW and trading() and event.button_index==MOUSE_BUTTON_LEFT:
+			var row: Dictionary=items[hover]
+			if sale_selection.has(row.iid):
+				sale_selection.erase(row.iid)
+			elif row.get("sell",0)>0 and not row.get("bound",0):
+				sale_selection[row.iid]=[row.rev,row.qty,row.sell]
 		select(hover)
-		if event.button_index==MOUSE_BUTTON_RIGHT and not storing():
+		if event.button_index==MOUSE_BUTTON_RIGHT and not storing() and not (page==OVERFLOW and trading()):
 			activate()
 
 func select(slot: int) -> void:
@@ -906,9 +903,9 @@ func _get_drag_data(point: Vector2):
 	set_drag_preview(preview)
 	var data:={"inventory":self,"item":item}
 	if grid:
-		var i:=Grid.index(point)
+		var i:=Grid.index(point,grid.rows_count,grid.columns)
 		data.layout=grid
-		data.offset=Vector2i(i%Grid.COLS,i/Grid.COLS)-grid.boxes[slot].position
+		data.offset=Vector2i(i%grid.columns,i/grid.columns)-grid.boxes[slot].position
 	return data
 
 func grid_target(point: Vector2,data: Dictionary) -> Rect2i:
@@ -963,7 +960,7 @@ func _can_drop_data(point: Vector2,data) -> bool:
 		if gem_target(data.item,dest) or not swap_target(data.item.slot,target).is_empty():
 			return true
 		return grid.fits(data.item.slot,target) and (not anchored or target!=grid.boxes[data.item.slot])
-	if dest<0 and not ((anchored or is_storage()) and Grid.index(point,grid.rows_count if grid else 6)>=0):
+	if dest<0 and not ((anchored or is_storage()) and Grid.index(point,grid.rows_count if grid else 6,grid.columns if grid else 8)>=0):
 		return false
 	if data.inventory==self:
 		return page==BAG and data.item.slot!=dest
@@ -1074,7 +1071,7 @@ func command(item: Dictionary) -> Array:
 	var tpl: int = item.tpl
 	var info := template(tpl)
 	if page==OVERFLOW:
-		return ["取回至行囊",true]
+		return ["点选要出售的物品",false] if trading() else ["取回至行囊",true]
 	if is_storage():
 		return ["确认取回行囊",true]
 	if storing():
@@ -1089,7 +1086,7 @@ func command(item: Dictionary) -> Array:
 	if trading():
 		if page!=BAG or sale_revision(item,host.field_sales_enabled,(host.field_options&32)!=0)<0:
 			return ["绑定物品不可出售" if item.get("bound",0) else "药商不收此物品",false]
-		return ["向药商询价",true]
+		return [("出售 · %d AQUA"%(item.sell*item.qty)) if item.get("sell",0) else "出售物品",true]
 	if page==GEAR or (page==BAG and item.get("box",0)==GEAR):
 		if returns_offhand(item):
 			return ["卸下主手和副手",true]
@@ -1146,12 +1143,23 @@ func command(item: Dictionary) -> Array:
 	var label: String = Icons.SLOTS[destination] if info.has("alt_slot") else "装备"
 	return [("替换" if equipped.has(destination) else "穿戴")+label,true]
 
+func marked_sales() -> Array:
+	if page!=OVERFLOW or sale_selection.is_empty() or not trading():
+		return []
+	return items.values().filter(func(row):return sale_selection.get(row.iid)==[row.rev,row.qty,row.get("sell",0)])
+
 func refresh() -> void:
 	var cmd := command(items[selected]) if items.has(selected) else ["未选择物品",false]
 	if rack:
 		rack.queue_redraw()
 	if worn_slot and equipped.has(worn_slot):
 		cmd=command(equipped[worn_slot])
+	var marked:=marked_sales()
+	if not marked.is_empty():
+		var total:=0
+		for row in marked:
+			total+=int(row.sell)*int(row.qty)
+		cmd=["出售 %d 组 · %d AQUA"%[marked.size(),total],true]
 	action.text = cmd[0]
 	action.disabled = not cmd[1]
 	salvage.visible = items.has(selected) and can_salvage(items[selected])
@@ -1163,6 +1171,10 @@ func refresh() -> void:
 	queue_redraw()
 
 func activate() -> void:
+	var marked:=marked_sales()
+	if not marked.is_empty():
+		host._direct_sale(marked)
+		return
 	if worn_slot:
 		if rack and rack.visible and equipped.has(worn_slot) and not storing() and not trading() and current(equipped[worn_slot]) and command(equipped[worn_slot])[1]:
 			host._unequip_gear(worn_slot)
@@ -1260,6 +1272,11 @@ func draw_doll() -> void:
 func draw_slot(id: int) -> void:
 	var item: Dictionary = items.get(id,{})
 	Icons.tile(self,rect_for(id),item,template(item.tpl) if not item.is_empty() else {},id if page==GEAR else 0,id==selected,id==hover)
+	if page==OVERFLOW and not item.is_empty() and sale_selection.has(item.iid):
+		var box:=Rect2(rect_for(id))
+		draw_rect(box,Icons.MINT,false,2.0)
+		draw_rect(Rect2(box.position,Vector2(14,14)),Icons.MINT)
+		draw_polyline(PackedVector2Array([box.position+Vector2(2,7),box.position+Vector2(6,11),box.position+Vector2(12,3)]),Color.BLACK,2.0)
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_DRAG_END and grid:
@@ -1343,6 +1360,8 @@ func draw_detail(item: Dictionary) -> void:
 			var slot_no:=int(info.skill)%100
 			extra = "已领书  ·  "+host.field_mouse.SKILLS[host.live_job][slot_no-1][0]
 	var prohibited:=storing() and page==BAG and not may_store(item,host.vault.page==SHARED)
+	if trading() and page in [BAG,OVERFLOW]:
+		extra="收购 %d AQUA · 每件 %d"%[item.sell*item.qty,item.sell] if item.get("sell",0) else "商店不收此物品"
 	line(Vector2(83,361),extra,Color("ffa480") if prohibited else Icons.FAINT,14,267)
 	var other: Dictionary = equipped.get(slot,{})
 	var compare := potion_hint(item.tpl)
@@ -1388,7 +1407,7 @@ func draw_detail(item: Dictionary) -> void:
 	if slot and item.get("max_dur",0)>0 and item.dur==0:
 		compare = "装备已损坏，请到铁匠处修理"
 	if page==OVERFLOW:
-		compare = book_hint
+		compare = "点选多组物品，再点出售" if trading() else book_hint
 		if compare.is_empty():
 			compare = "已保存，重新登录后仍可取回" if host.locker_total else "本场暂存，关服前请取回"
 	if not feedback.is_empty() and hover in [-1,selected]:
@@ -1422,30 +1441,27 @@ func _draw() -> void:
 	if page==OVERFLOW and host.locker_total>items.size():
 		caption = "按拾取顺序显示，取回后补位"
 	if anchored:
-		caption="随身行囊 8×5"
-	var claiming:=can_claim_sorted()
-	if claiming:
-		caption="按拾取顺序" if host.locker_total>items.size() else "暂存物品"
-	var sortable:=can_sort() or claiming
+		caption="随身行囊 10×8"
+	var sortable:=can_sort()
 	var caption_end := int(ORDER_BUTTON.position.x)-8 if sortable else 227
 	if can_pack():
 		draw_rect(SIZE_BUTTON,Color("53402a") if SIZE_BUTTON.has_point(get_local_mouse_position()) else Color("302921"))
 		draw_rect(SIZE_BUTTON,Icons.MINT if grid else Icons.GOLD,false,1)
-		line(Vector2(16,51),"改用 8×5" if can_convert() else ("返回单格" if grid else "多格试排"),Icons.MINT if grid else Icons.GOLD,14,111,HORIZONTAL_ALIGNMENT_CENTER)
+		line(Vector2(16,51),"改用 10×8" if can_convert() else ("返回单格" if grid else "多格试排"),Icons.MINT if grid else Icons.GOLD,14,111,HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		line(Vector2(17,52),caption,Icons.FAINT,14,caption_end-17)
 	if sortable:
 		var over := ORDER_BUTTON.has_point(get_local_mouse_position())
 		draw_rect(ORDER_BUTTON,Color("53402a") if over else Color("302921"))
 		draw_rect(ORDER_BUTTON,Icons.GOLD,false,1)
-		var label: String="大件优先整理" if grid else "整理 · "+SORTS[sort_mode]
-		line(ORDER_BUTTON.position+Vector2(0,17),"整理并领取" if claiming else label,Icons.GOLD,14,int(ORDER_BUTTON.size.x),HORIZONTAL_ALIGNMENT_CENTER)
+		var label: String="整理 · "+SORTS[sort_mode]
+		line(ORDER_BUTTON.position+Vector2(0,17),label,Icons.GOLD,14,int(ORDER_BUTTON.size.x),HORIZONTAL_ALIGNMENT_CENTER)
 	var amount := "%d / %d"%[items.size(),11 if page==GEAR else 48]
 	if anchored and not grid:
 		line(Vector2(17,162),"行囊位置异常，请重新登录",Icons.GOLD,16,334,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	if grid:
-		amount=("%d / 48 格" if is_storage() else "%d / 40 格")%grid.cells.size()
+		amount=("%d / 48 格" if is_storage() else "%d / 80 格")%grid.cells.size()
 	if page==OVERFLOW:
 		amount = "共 %d 件"%maxi(items.size(),host.locker_total)
 	var count_x := int(ORDER_BUTTON.end.x)+8 if sortable else 235
@@ -1453,9 +1469,9 @@ func _draw() -> void:
 	if page==GEAR:
 		draw_doll()
 	elif grid:
-		for i in grid.rows_count*8:
+		for i in grid.rows_count*grid.columns:
 			if not grid.cells.has(i):
-				Icons.tile(self,Grid.pixels(Grid.area(i,Vector2i.ONE)),{},{})
+				Icons.tile(self,Grid.pixels(grid.cell_box(i),is_storage()),{},{})
 		for id in items:
 			draw_slot(id)
 		if is_storage():
@@ -1464,7 +1480,7 @@ func _draw() -> void:
 			return
 		draw_placement()
 		var viewed: Dictionary=items.get(hover,items.get(selected,{}))
-		var hint:="8×5 行囊" if anchored else "8×5 试排"
+		var hint:="10×8 行囊" if anchored else "10×8 试排"
 		if not viewed.is_empty():
 			var dims: Vector2i=grid.boxes[viewed.slot].size
 			hint="占用 %d×%d"%[dims.x,dims.y]
@@ -1477,15 +1493,15 @@ func _draw() -> void:
 				help="拖至仓库后点击存入确认"
 			elif trading():
 				help="拖到左侧货架出售"
-		line(Vector2(17,292),hint+"    "+help,Icons.MINT,14,334,HORIZONTAL_ALIGNMENT_CENTER)
+		line(Vector2(17,345),hint+"    "+help,Icons.MINT,14,334,HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		for i in 48:
 			draw_slot(i)
 	if page in [BAG,GEAR] or is_storage():
 		var msg:=grid_note if not grid_note.is_empty() else feedback
 		if not msg.is_empty():
-			draw_rect(Rect2(13,273,342,30),Color("211711"))
-			line(Vector2(16,293),msg,Icons.GOLD,14,338,HORIZONTAL_ALIGNMENT_CENTER)
+			draw_rect(Rect2(13,327 if grid else 273,342,30),Color("211711"))
+			line(Vector2(16,347 if grid else 293),msg,Icons.GOLD,14,338,HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	Relic.plate(self,Rect2(11,312,346,92),17)
 	var index := hover if items.has(hover) else selected

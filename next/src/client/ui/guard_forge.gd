@@ -153,7 +153,7 @@ func stock(tpl: int) -> int:
 	for cell in host.cells:
 		if cell.box!=1 or cell.tpl!=tpl or cell.get("bound",0) not in [0,1]:
 			continue
-		if (harmony and cell.bound!=1) or cell.qty<1 or cell.qty>999 or cell.slot<0 or cell.slot>=48:
+		if (harmony and cell.bound!=1) or cell.qty<1 or cell.qty>999 or cell.slot<0 or cell.slot>=80:
 			continue
 		if not (cell.grade or cell.plus or cell.r1 or cell.r2 or cell.dur or cell.max_dur):
 			count+=cell.qty

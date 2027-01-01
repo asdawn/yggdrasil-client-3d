@@ -95,7 +95,7 @@ func setup(s,sheet,families:Array,library) -> void:
 	describe(null)
 
 func describe(tile) -> void:
-	hint.text=(str(tile.tooltip_text).get_slice("\n",0) if tile else "点击商品询价，拖入行囊物品出售")+"\n普通单件直接售出，材料与贵重物品需确认"
+	hint.text=(str(tile.tooltip_text).get_slice("\n",0) if tile else "点击商品询价，拖入行囊物品出售")+"\n按标价整组出售，暂存页可多选"
 
 func page(value:int) -> void:
 	selected=value

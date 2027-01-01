@@ -46,6 +46,7 @@ const MSG_HIT := 0x5186
 const MSG_AXES := 0x5181
 const MSG_ITEM := 0x5201
 const MSG_PRICE := 0x5204
+const MSG_DIRECT_SALE := 0x5206
 const MSG_CONFIRM := 0x5205
 const MSG_QUOTE := 0x5284
 const MSG_COST := 0x5287
@@ -858,7 +859,7 @@ func _place_panels() -> void:
 		tab.visible = not shown
 		if shown:
 			var combined: bool=panel.has_meta("inventory") and panel.get_meta("inventory").show_rack()
-			var height:=558.0/ui_u if combined else (640.0/ui_u if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else local_h)
+			var height:=610.0/ui_u if combined else (640.0/ui_u if panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else local_h)
 			panel.scale = Vector2(ui_u, ui_u)
 			panel.size = Vector2(400, height)
 			panel.position = Vector2(inset.x if side == "left" else 1280.0 - page_w - inset.x, 8.0 if combined or panel.get_meta("title") in ["角色","商店","武器店","装备店","黑市商人","宝石商人","大精灵","魔法书店"] else inset.y)
@@ -1222,12 +1223,12 @@ func _move_item(verb: int, src_box: int, src_slot: int, dst_box: int, dst_slot: 
 func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,etch_target: Dictionary={}) -> PackedByteArray:
 	var body := PackedByteArray()
 	var converting:=verb in [21,23]
-	var tidy:=verb==18 or converting
+	if verb in [18,19]:
+		return body
+	var tidy:=converting
 	if converting and (sized_bag or not can_convert_bag or char_rev<=0 or src_box!=1 or dst_box!=1 or src_slot!=0 or dst_slot!=0 or not etch_target.is_empty()):
 		return body
-	if collecting_people or (verb==18 and not sized_bag):
-		return body
-	if verb==19 and (not sized_bag or not (sized_ops&2) or src_box!=3 or dst_box!=1 or dst_slot!=0 or not etch_target.is_empty()):
+	if collecting_people:
 		return body
 	if verb==1 and not etch_target.is_empty():
 		if not sized_bag or not (sized_ops&1) or etch_target.get("box")!=1 or etch_target.get("slot")!=dst_slot or not etch_target.get("iid") or not etch_target.get("rev"):
@@ -1248,7 +1249,7 @@ func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,
 			if item.box==src_box and item.slot==src_slot:
 				source = item
 				break
-		if sized_bag and verb in [1,2,3,19] and (not source.get("iid",0) or not source.get("rev",0)):
+		if sized_bag and verb in [1,2,3] and (not source.get("iid",0) or not source.get("rev",0)):
 			return body
 		if verb in [8,9] and (source.is_empty() or not _at_vault()):
 			return body
@@ -1259,7 +1260,7 @@ func _item_body(verb: int,src_box: int,src_slot: int,dst_box: int,dst_slot: int,
 	body.append_array(_u8(7, verb))
 	body.append_array(_q(8,source.get("iid",0)))
 	body.append_array(_q(10,source.get("rev",0)))
-	body.append_array(_u32(12,0 if tidy else (1 if verb==19 else source.get("qty",1))))
+	body.append_array(_u32(12,0 if tidy else source.get("qty",1)))
 	body.append_array(_q(13, src_box))
 	body.append_array(_u32(15, src_slot))
 	body.append_array(_q(16, etch_target.get("iid",0)))
@@ -1939,12 +1940,52 @@ func _sale_current() -> bool:
 			return row.rev==trade_sale.rev and row.tpl==trade_sale.tpl and row.slot==trade_sale.slot and row.qty==trade_sale.qty and Satchel.sale_revision(row,field_sales_enabled,(field_options&32)!=0)==trade_sale_rev
 	return false
 
+func _direct_sale(rows: Array,confirmed:=false) -> void:
+	var shop:=_latest_page("left")
+	if rows.is_empty() or rows.size()>48 or trade_kind==-1 or not shop or shop.get_meta("title") not in ["商店","武器店","装备店"]:
+		return
+	var total:=0
+	var body:=PackedByteArray()
+	body.resize(20+20*rows.size())
+	body.encode_u32(0,live_scene)
+	body.encode_s64(4,wallet_rev)
+	for i in rows.size():
+		var row: Dictionary=rows[i]
+		if row.get("sell",0)<=0 or row.get("bound",0) or not satchel.current(row):
+			return
+		total+=int(row.sell)*int(row.qty)
+		body.encode_s64(20+i*20,row.iid)
+		body.encode_s64(28+i*20,row.rev)
+		body.encode_u32(36+i*20,row.qty)
+	if not confirmed and rows.any(func(row):return Satchel.Mark.grade(row)>=4 or row.get("plus",0)>0 or row.get("j1",0)>0 or row.get("j2",0)>0 or row.get("r1",0)>0 or row.get("r2",0)>0 or row.get("addition",0)>0 or row.get("blessing",0)>0):
+		var warning:=ConfirmationDialog.new()
+		warning.title="出售贵重装备"
+		warning.dialog_text="包含高品质或加工过的装备。确认出售 %d 组，获得 %d AQUA？"%[rows.size(),total]
+		warning.confirmed.connect(_direct_sale.bind(rows.duplicate(true),true))
+		warning.visibility_changed.connect(func():
+			if not warning.visible:
+				warning.queue_free())
+		add_child(warning)
+		warning.popup_centered()
+		return
+	quote_id=0
+	quick_sale_req=0
+	trade_kind=0
+	if is_instance_valid(trade_button):
+		trade_button.disabled=true
+		trade_label.text="出售 %d 组  ·  %d AQUA"%[rows.size(),total]
+	body.encode_s64(12,total)
+	_send(MSG_DIRECT_SALE,body)
+
 func _ask_sale(row: Dictionary,drag:=false) -> void:
 	var shop:=_latest_page("left")
 	if trade_kind==-1 or not shop or shop.get_meta("title") not in ["商店","武器店","装备店"]:
 		return
 	if not shop.visible:
 		_raise_panel(shop)
+	if row.get("sell",0)>0:
+		_direct_sale([row])
+		return
 	trade_sale=row.duplicate()
 	trade_sale_rev=Satchel.sale_revision(row,field_sales_enabled,(field_options&32)!=0)
 	_server_price(2,row.iid,Satchel.sale_name(row),mini(99,row.qty) if drag else 1)
@@ -2498,7 +2539,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 			var tpl := _u32_of(body, 15)
 			cells.append({"box": box, "slot": slot, "iid": iid, "tpl": tpl, "qty": _u32_of(body, 17), "rev":_q_of(body,13), "bound":_u8_of(body,22),"dur":_u32_of(body,19),"max_dur":_u32_of(body,20),
 				"plus":_u8_of(body,18),"grade":_u8_of(body,23),"r1":_u32_of(body,24),"r2":_u32_of(body,25),
-				"j1":_u32_of(body,29),"j2":_u32_of(body,30),"addition":_u8_of(body,31),"blessing":_u8_of(body,32),
+				"j1":_u32_of(body,29),"j2":_u32_of(body,30),"addition":_u8_of(body,31),"blessing":_u8_of(body,32),"sell":_u32_of(body,33),
 				"dig_map":_str_of(body,26),"dig_site":Vector2i(_u16_of(body,27),_u16_of(body,28))})
 			if box == 2 and slot == 1:
 				main_iid = iid
@@ -2795,7 +2836,7 @@ func _on_frame(id: int, body: PackedByteArray) -> void:
 				if satchel.has_meta("converting"):
 					satchel.remove_meta("converting")
 					if code==1012:
-						full="8×5 放不下，请先存仓。原行囊和物品未变。"
+						full="10×8 放不下，请先存仓。原行囊和物品未变。"
 				if code==1012 and sized_bag and full.is_empty() and satchel.page in [Satchel.BAG,Satchel.GEAR]:
 					full = "无法排下，请腾出连续空格，物品仍在原处"
 				for grid in [satchel,vault]:
@@ -2905,7 +2946,7 @@ func _show_person(body: PackedByteArray) -> void:
 
 func _roster_line(person: Dictionary) -> String:
 	var place: String = map_view.TITLE.get(person.place,person.place)
-	return "%s  Lv%d  %s" % [person.name,person.level,place]+("  ·  8×5" if person.get("sized",false) else "")
+	return "%s  Lv%d  %s" % [person.name,person.level,place]+("  ·  10×8" if person.get("sized",false) else "")
 
 
 func _fill_list(pick: int = -1) -> void:

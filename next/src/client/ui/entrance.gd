@@ -110,7 +110,7 @@ func setup(s) -> void:
 	secondary = _button("",back)
 	switch_account = _button("切换账号",_logout)
 	classic_pack=_button("行囊  ·  48 单格",choose_pack.bind(false))
-	sized_pack=_button("行囊  ·  8×5 多格",choose_pack.bind(true))
+	sized_pack=_button("行囊  ·  10×8 多格",choose_pack.bind(true))
 	for button in [classic_pack,sized_pack]:
 		button.add_theme_font_size_override("font_size",15)
 		button.toggle_mode=true

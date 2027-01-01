@@ -269,11 +269,19 @@ func draw_string() -> void:
 		var shelf: Vector3 = grip.origin+axes*motion.arrow_rest()
 		segment(arrow,nock,nock+nock.direction_to(shelf)*Bow.LENGTH)
 
+var cloth_ready:=false
+
 func dress(slot: int,style: int) -> bool:
 	if not armour.equip(skeleton,motion,slot,style):
 		return false
 	if stock.has(slot):
-		stock[slot].visible=style==0
+		stock[slot].visible=false
+	if slot==4:
+		if not cloth_ready:
+			armour.Cloth.prepare(self,armour.wearer)
+			cloth_ready=true
+		if fixed_armour:
+			fixed_armour.visible=false
 	return true
 
 func strike() -> void:

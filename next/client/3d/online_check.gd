@@ -778,15 +778,17 @@ func check_field_tools() -> void:
 	panel.add_child(bag)
 	bag.setup(s,false,panel)
 	bag.items = {17:{"tpl":1001001,"grade":2},2:{"tpl":1001040,"grade":1}}
-	for page in [bag.BAG,bag.PERSONAL,bag.SHARED]:
+	for page in [bag.BAG,bag.OVERFLOW]:
 		bag.page=page
 		for order in 4:
 			bag.sort_mode=order
 			bag.arrange()
 			for slot in 48:
 				assert(bag.at(bag.rect_for(slot).get_center())==slot)
-			if order:
+			if order and page==bag.OVERFLOW:
 				assert(bag.order[0]==(2 if order==3 else 17))
+			else:
+				assert(bag.order.is_empty())
 	assert(bag.profile(1021001,1)==Vector2(24,2.05))
 	assert(bag.profile(1022001,3)==Vector2(17,5))
 	assert(bag.profile(1023001,3)==Vector2(22,6.8))
@@ -1306,7 +1308,7 @@ func run(host) -> void:
 	s.pass_edit.text = "temporary"
 	gate.submit()
 	await wait_for(func():return s.roster.size()==1,"重新登录")
-	assert(s.roster[0].sized and "8×5" in s.roster_list.get_item_text(0))
+	assert(s.roster[0].sized and "10×8" in s.roster_list.get_item_text(0))
 	if sized:
 		await shot("satchel-roster")
 	s.roster_list.select(0)

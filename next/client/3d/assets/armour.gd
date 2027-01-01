@@ -1,6 +1,8 @@
 extends RefCounted
 ## Rigid overlay pieces are measured in character metres. A joint carries a
 ## piece in bind-space axes, independent of the bone's native orientation.
+const Cloth=preload("res://assets/base_cloth.gd")
+var underlayer:Node3D
 const Shell = preload("res://assets/lamellar.gd")
 const Crown = preload("res://assets/circlet.gd")
 const Finish = preload("res://assets/finish.gd")
@@ -120,12 +122,20 @@ func plate(parent: Node3D,at: Vector3,r: Vector3,material: Material,angle := 0.0
 func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 	if not JOINTS.has(slot) or style<0 or style>3:
 		return false
-	if styles.get(slot,0)==style:
+	if styles.get(slot,-1)==style:
 		return true
 	for key in JOINTS[slot]:
 		if not motion.socket.has(key):
 			return false
-	wearer="archer" if motion.socket.has("BowGrip") else motion.starter
+	wearer="lastiara" if motion.role=="lastiara" else ("archer" if motion.socket.has("BowGrip") else motion.starter)
+	var slim:=wearer in Cloth.FEMININE
+	if slot==4:
+		if not is_instance_valid(underlayer):
+			underlayer=Node3D.new()
+			underlayer.name="BaseClothing"
+			underlayer.add_child(Cloth.tunic(wearer,motion))
+			sk.add_child(underlayer)
+		underlayer.visible=style==0
 	for key in JOINTS[slot]:
 		if mounts.has(key):
 			mounts[key].free()
@@ -174,8 +184,14 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 					if motion.role=="archer":
 						size=Vector3(.188,.171,.155)
 						middle.y-=.025
+					if slim:
+						size.x*=.97
+						size.z*=1.045
 					shell(base,Shell.CUIRASS,style,middle,size)
 					var centre:=middle+Vector3(0,.016,size.z*1.083)
+					if slim:
+						for sign_ in [-1.,1.]:
+							plate(base,centre+Vector3(.033*sign_,.022,-.004),Vector3(.013,.044,.008),edge,-sign_*.72,true)
 					plate(base,centre,Vector3(.031,.054,.015),edge,0,true)
 					plate(base,centre+Vector3(0,.002,.012),Vector3(.018,.033,.009),jewel,0,true)
 					continue
@@ -191,7 +207,8 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 						size*=Vector3(.93,1.1,.98)
 					"assassin":
 						size*=Vector3(.84,.83,.88)
-				shell(base,Shell.PAULDRON,style,near_arm,size,-side*.36)
+				size*=Vector3(.9,.89,.97) if slim else Vector3(1.045,1.02,1.)
+				shell(base,Shell.PAULDRON,style,near_arm,size,-side*(.49 if slim else .31))
 			5,6,7:
 				if slot==6 and motion.socket.has("Apron_L"):
 					# Hang the thigh guards on the outside of the two skirts.
@@ -221,12 +238,12 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 				var length: float = [.085,.123,.153][index]
 				# Cover the flared fabric cuffs without reaching into the palm.
 				if slot==5 and motion.stance:
-					var slim: bool=motion.starter in ["swordswoman","moon"]
+					var narrow_cuffs: bool=motion.starter in ["swordswoman","moon"]
 					if motion.role=="mage":
-						radius=.081 if slim else .102
+						radius=.081 if narrow_cuffs else .102
 						center=end*.53
 					else:
-						radius=.067 if slim else .083
+						radius=.067 if narrow_cuffs else .083
 					length=end.length()*.341
 				elif slot==5 and motion.role=="mage":
 					radius=.105
@@ -269,6 +286,8 @@ func attachment(motion,key: String) -> Transform3D:
 	return t
 
 func update(motion) -> void:
+	if is_instance_valid(underlayer) and underlayer.visible:
+		underlayer.transform=attachment(motion,"Chest")
 	for key in mounts:
 		mounts[key].transform = attachment(motion,key)
 	if is_instance_valid(clasp):

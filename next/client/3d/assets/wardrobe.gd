@@ -40,7 +40,7 @@ var look := 0
 const LOOK_NAMES = {"archer":["奇幻写实","哥特","动漫"],"lastiara":["星辉 R99","礼装","原版"]}
 
 static func style_for(tpl: int) -> int:
-	if tpl==1073022:
+	if tpl in [1073022,1071001,1072001,1090002,1090003]:
 		return 1
 	match int(tpl/10000):
 		103: return 2
@@ -305,7 +305,7 @@ func reset() -> void:
 	styles.clear()
 	for slot in labels:
 		styles[slot] = style_for(equipped.get(slot,0))
-		labels[slot].disabled = not model or not model.has_method("dress") or (role=="lastiara" and shell!=null)
+		labels[slot].disabled = not model or not model.has_method("dress")
 		if not labels[slot].disabled:
 			model.dress(slot,styles[slot])
 		update_preview_label(slot)
@@ -410,12 +410,6 @@ func apply_snapshot(avatar) -> void:
 	if avatar.has_method("set_weapon") and main>=0:
 		avatar.set_weapon(main)
 	light_weapon(avatar,gear_rows.get(1,{}))
-	if shell and shell.live_job==90:
-		if avatar.has_method("set_offhand"):
-			avatar.set_offhand(gear_rows.get(2,{}).get("tpl",0))
-		# Preserve the fitted base mesh when changing actual items.
-		light_local(avatar,armour_levels())
-		return
 	if avatar.has_method("dress"):
 		for slot in labels:
 			avatar.dress(slot,style_for(equipped.get(slot,0)))

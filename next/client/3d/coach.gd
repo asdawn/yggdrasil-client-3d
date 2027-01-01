@@ -143,6 +143,33 @@ func pick(game,point:Vector2) -> bool:
 	visit(game.journey)
 	return true
 
+# Atlas index, extra legs, zero-based server stop, public training band.
+const TRAINING:=[
+	[3,0,3,"阿尔戈斯·农田   Lv.1 – 10"],
+	[3,1,12,"阿尔戈斯·狼谷   Lv.8 – 18"],
+	[3,2,13,"阿尔戈斯·废矿场   Lv.16 – 25"],
+	[4,0,4,"荆棘林地   Lv.1 – 20"],
+	[5,0,5,"暮影荒原   Lv.1 – 20"],
+	[6,0,6,"西井   Lv.20 – 35"],
+	[6,1,14,"克诺索斯·回廊   Lv.30 – 43"],
+	[6,2,15,"克诺索斯·牛首厅   Lv.40 – 50"],
+	[7,0,7,"帕尔纳索斯·山脚   Lv.40 – 55"],
+	[7,1,16,"帕尔纳索斯·雪原   Lv.50 – 67"],
+	[7,2,17,"帕尔纳索斯·冰窟   Lv.62 – 75"],
+	[8,0,8,"阿卡狄亚·哨所外围   Lv.65 – 80"],
+	[8,1,18,"阿卡狄亚·古树林   Lv.72 – 85"],
+	[8,2,19,"阿卡狄亚·腐化林地   Lv.80 – 90"],
+	[10,0,10,"亚特兰蒂斯·浅海遗迹   Lv.110 – 120"],
+	[10,1,20,"亚特兰蒂斯·珊瑚城区   Lv.118 – 130"],
+	[10,2,21,"亚特兰蒂斯·深海裂谷   Lv.125 – 140"],
+	[10,3,22,"亚特兰蒂斯·沉没神殿   Lv.135 – 145"],
+	[11,0,11,"塔尔塔罗斯·外营   Lv.140 – 155"],
+	[11,1,23,"塔尔塔罗斯·熔岩区   Lv.155 – 165"],
+	[11,2,24,"塔尔塔罗斯·地下监牢   Lv.165 – 180"],
+	[11,3,25,"塔尔塔罗斯·中央要塞   Lv.180 – 195"],
+	[11,4,26,"塔尔塔罗斯·王座厅   Lv.195 – 200"],
+]
+
 func visit(ui) -> void:
 	ui.close()
 	var s=ui.s
@@ -165,6 +192,15 @@ func visit(ui) -> void:
 
 func confirm(ui,i:int,span:int,scene:int,rev:int) -> void:
 	ui.begin("马车","前往"+Atlas.TITLES[i])
+	if i>=3 and Atlas.MAPS[i]!="tower":
+		ui.line("选择练级地点 · 抵达对应区域的安全营地")
+		for stop in TRAINING:
+			if stop[0]==i:
+				var cost:=40*(span+int(stop[1]))
+				ui.option("%s  ·  %d AQUA"%[stop[3],cost],depart.bind(ui,stop[2],cost,scene,rev),cost<=ui.s.coins)
+		ui.option("重选目的地",visit.bind(ui))
+		ui.finish()
+		return
 	ui.line("%s    ·    %d 段路程"%[Atlas.BANDS[i],span])
 	ui.line("抵达城内广场。" if i<3 else "抵达西侧安全营地，可使用回城卷轴返回。")
 	ui.option("支付 %d AQUA 并出发"%(span*40),depart.bind(ui,i,span*40,scene,rev))

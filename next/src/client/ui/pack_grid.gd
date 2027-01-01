@@ -1,10 +1,11 @@
 extends RefCounted
 ## Keep the server's physical slot as the key. A covered cell is never a new item.
-const COLS:=8
-const ROWS:=5
+const COLS:=10
+var columns:=COLS
+const ROWS:=8
 var rows_count:=ROWS
 const CAPACITY:=COLS*ROWS
-const PITCH:=42
+const PITCH:=33
 const ORIGIN:=Vector2(17,61)
 var boxes: Dictionary={}
 var cells: Dictionary={}
@@ -39,18 +40,23 @@ static func footprint(tpl: int,info: Dictionary) -> Vector2i:
 		11: return Vector2i(3,2) if family==1065 else Vector2i(2,3)
 	return Vector2i.ZERO
 
-static func index(point: Vector2,height:=ROWS) -> int:
-	var p:=Vector2i(((point-ORIGIN)/PITCH).floor())
-	return p.x+p.y*COLS if p.x>=0 and p.x<COLS and p.y>=0 and p.y<height else -1
+static func index(point: Vector2,height:=ROWS,width:=COLS) -> int:
+	var pitch:=42 if width==8 else PITCH
+	var p:=Vector2i(((point-ORIGIN)/pitch).floor())
+	return p.x+p.y*width if p.x>=0 and p.x<width and p.y>=0 and p.y<height else -1
 
-static func pixels(box: Rect2i) -> Rect2:
-	return Rect2(ORIGIN+Vector2(box.position)*PITCH,Vector2(box.size)*PITCH-Vector2(3,3))
+static func pixels(box: Rect2i,vault:=false) -> Rect2:
+	var pitch:=42 if vault else PITCH
+	return Rect2(ORIGIN+Vector2(box.position)*pitch,Vector2(box.size)*pitch-Vector2(3,3))
+
+func cell_box(i:int,dims:=Vector2i.ONE) -> Rect2i:
+	return Rect2i(Vector2i(i%columns,i/columns),dims)
 
 static func area(at: int,dims: Vector2i) -> Rect2i:
 	return Rect2i(Vector2i(at%COLS,at/COLS),dims)
 
 func fits(slot: int,box: Rect2i) -> bool:
-	if not box.has_area() or not Rect2i(0,0,COLS,rows_count).encloses(box):
+	if not box.has_area() or not Rect2i(0,0,columns,rows_count).encloses(box):
 		return false
 	for other in boxes:
 		if other!=slot and box.intersects(boxes[other]):
@@ -82,7 +88,7 @@ func place(slot: int,box: Rect2i) -> void:
 	boxes[slot]=box
 	for y in range(box.position.y,box.end.y):
 		for x in range(box.position.x,box.end.x):
-			cells[x+y*COLS]=slot
+			cells[x+y*columns]=slot
 
 # Decode before indexing by slot so duplicate anchors cannot silently replace an item.
 func read_anchors(rows: Array,lookup: Callable,bag_rev: int) -> bool:
@@ -127,7 +133,7 @@ func pack(items: Dictionary,lookup: Callable) -> bool:
 		return u.y>v.y if u.y!=v.y else a<b)
 	if fill(order,dims):
 		return true
-	# Two 2×2 pieces can block the last tall strip even in a perfect 40-cell fit.
+	# Two 2×2 pieces can block the last tall strip even in a perfect 80-cell fit.
 	order.sort_custom(func(a,b):
 		var u: Vector2i=dims[a]
 		var v: Vector2i=dims[b]
@@ -166,16 +172,17 @@ func matches(items: Dictionary) -> bool:
 # The server uses the same slot order and first-fit scan. Expand the
 # withdrawal view for an overfull legacy page without enabling deposits.
 func vault_layout(items:Dictionary,lookup:Callable) -> void:
+	columns=8
 	rows_count=6
 	var keys:=items.keys()
 	keys.sort()
 	for slot in keys:
 		var dims:=footprint(items[slot].tpl,lookup.call(items[slot].tpl))
-		if dims.x<1 or dims.x>COLS or dims.y<1:
+		if dims.x<1 or dims.x>columns or dims.y<1:
 			dims=Vector2i.ONE
 		while not boxes.has(slot):
-			for i in rows_count*COLS:
-				var box:=area(i,dims)
+			for i in rows_count*columns:
+				var box:=cell_box(i,dims)
 				if fits(slot,box):
 					place(slot,box)
 					break
