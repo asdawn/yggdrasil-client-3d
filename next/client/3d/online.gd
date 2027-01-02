@@ -594,7 +594,7 @@ func _process(delta: float) -> void:
 				var model = remote.get_child(0)
 				if model.has_method("set_weapon"):
 					model.set_weapon(worn[0])
-				if row.job!=90 and model.has_method("dress"):
+				if model.has_method("dress"):
 					for slot in range(3,8):
 						model.dress(slot,view.wardrobe.style_for(worn[slot-2]))
 				remote.set_meta("outfit",worn)
@@ -614,8 +614,9 @@ func _process(delta: float) -> void:
 					view.wardrobe.light_weapon(remote.get_child(0),{"tpl":worn[0],"grade":grade,"plus":plus})
 					remote.set_meta("hand_light",light)
 				var armour: Array = row.get("armour_plus",[])
-				var tint := [worn,armour,Comfort.reduced]
+				var tint := [worn,armour,Comfort.reduced,row.get("broken",0),row.get("cloak",0)]
 				if remote.get_meta("armour_light",[])!=tint:
+					view.wardrobe.apply_peer(remote.get_child(0),worn,row)
 					view.wardrobe.light_armour(remote.get_child(0),armour)
 					remote.set_meta("armour_light",tint)
 	journey.hud.threat = {}

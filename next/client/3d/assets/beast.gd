@@ -99,11 +99,21 @@ func _process(delta: float) -> void:
 	var fallen := minf(1.0,elapsed/.49) if clip=="death" else 0.0
 	stride = move_toward(stride,1.0 if moving and not fallen else 0.0,delta*8)
 	var tempo := 11.2 if role in ["bull","quarry_bull","rhino"] else 19.8 if role=="rat" else 14.5
+	if role in ["pup","wolf","alpha_wolf","snow_wolf","war_dog"]:
+		tempo={"pup":18.3,"wolf":14.5,"alpha_wolf":12.4,"snow_wolf":13.4,"war_dog":15.5}[role]
 	phase += delta*lerpf(2.4,tempo*(1.28 if running else 1.0),stride)
 	var bite := sin(PI*minf(elapsed/.54,1.0)) if clip in ["attack","skill"] else 0.0
 	var recoil := sin(PI*minf(elapsed/.26,1.0)) if clip=="hurt" else 0.0
 	var anchor := skeleton.get_bone_rest(joints.Body).origin
 	anchor.y *= 1.0+.012*sin(phase)+.034*stride*cos(phase*2)-.48*fallen
+	var wolf:=role in ["wolf","alpha_wolf","pup","snow_wolf","war_dog"]
+	var gather:=0.
+	if wolf and clip in ["attack","skill"]:
+		gather=smoothstep(0.,.115,elapsed)*(1.-smoothstep(.115,.231,elapsed))
+		bite=smoothstep(.103,.27,elapsed)*(1.-smoothstep(.27,.54,elapsed))
+		var weight:=1.25 if role=="alpha_wolf" else (.62 if role=="pup" else 1.)
+		anchor.y+=weight*(.056*bite-.058*gather)
+		anchor.z-=weight*.081*gather
 	anchor.z += .155*bite-.09*recoil
 	skeleton.set_bone_pose_position(joints.Body,anchor)
 	bend("Body",.077*bite-.11*recoil,.036*sin(phase)*stride,1.49*fallen)
@@ -132,13 +142,13 @@ func _process(delta: float) -> void:
 	if role=="quarry_bull":
 		heave_yoke(recoil)
 	else:
-		bend("Neck",.045*sin(phase)+.32*bite-.17*recoil,.059*cos(phase*.5))
+		bend("Neck",.045*sin(phase)+.32*bite-.17*recoil+.25*gather,.059*cos(phase*.5))
 		bend("Skull",-.055*sin(phase)+.12*bite)
 	bend("Tail",-.12*stride+.065*sin(phase),sin(phase*.86)*(.29+stride*.19))
 	for leg in ["FrontL","FrontR","HindL","HindR"]:
 		var t := phase+(PI if leg in ["FrontR","HindL"] else 0.0)
 		var up := maxf(0.0,sin(t))*stride+.9*float(get_meta("vault",0.))+.46*float(get_meta("brace",0.))
-		var swing := .56*cos(t)*stride
+		var swing := .56*cos(t)*stride+(.29*bite-.15*gather if wolf and leg.begins_with("Front") else 0.)
 		var flex := (.81 if leg.begins_with("Front") else -.88)*up
 		bend(leg,swing-flex*.48)
 		bend("Shin"+leg,flex)

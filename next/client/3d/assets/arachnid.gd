@@ -98,6 +98,14 @@ func _process(delta: float) -> void:
 	var pitch := .154*wind
 	var arch := .09*hit
 	var reach := hit
+	if not juvenile and spinners.is_empty() and not stinger and not down:
+		# Brace the rear legs while the front pair lifts, then extend through the bite.
+		var time:float=(1.-attack)/1.93
+		var brace:=smoothstep(0.,.12,time)*(1.-smoothstep(.12,.241,time))
+		reach=smoothstep(.136,.26,time)*(1.-smoothstep(.28,.51,time))
+		arch+=.25*brace
+		pitch-=.174*brace
+		rise+=.044*brace
 	if juvenile or not spinners.is_empty():
 		# The two attacks share a release tick, but only hatchlings lay a web.
 		var t := (1.-attack)/1.93

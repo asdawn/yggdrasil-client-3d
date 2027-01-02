@@ -12,9 +12,7 @@ static func apply(actor,id:int) -> void:
 	actor.cloth_ready=true
 	actor.set_offhand(0)
 	if actor.stock.has(4):
-		actor.stock[4].visible=actor.styles.get(4,0)==0
-	if is_instance_valid(actor.armour.underlayer):
-		actor.armour.underlayer.visible=false
+		actor.stock[4].visible=false
 	for part in actor.find_children("*","MeshInstance3D",true,false):
 		if part.name not in ["Body","StockTorso"]:
 			continue

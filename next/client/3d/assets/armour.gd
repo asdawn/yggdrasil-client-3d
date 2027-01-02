@@ -169,8 +169,8 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 					var size:=Vector3(.009,.016,.005) if compact else Vector3(.013,.021,.007)
 					plate(base,pos,size,jewel,0,true)
 					continue
-				var y := .126 if motion.unit>2 else .106
-				var z := .117 if motion.unit>2 else .10
+				var y := .174 if wearer=="lastiara" else (.126 if motion.unit>2 else .106)
+				var z := .124 if wearer=="lastiara" else (.117 if motion.unit>2 else .10)
 				for sign_ in [-1.0,1.0]:
 					plate(base,Vector3(sign_*.058,y,z*.88),Vector3(.063,.014,.014),edge,sign_*.26)
 					for i in range(3 if style==3 else 2):
@@ -212,7 +212,7 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 					"assassin":
 						size*=Vector3(.84,.83,.88)
 				size*=Vector3(.9,.89,.97) if slim else Vector3(1.045,1.02,1.)
-				shell(base,Shell.PAULDRON,style,near_arm,size,-side*(.49 if slim else .31))
+				shell(base,Shell.PAULDRON,style,near_arm,size*.75,-side*(.49 if slim else .31))
 			5,6,7:
 				if slot==6 and motion.socket.has("Apron_L"):
 					# Hang the thigh guards on the outside of the two skirts.
@@ -257,6 +257,9 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 					radius=.092
 				if end.length()>.08:
 					length=minf(length,minf(center.length(),(end-center).length())*.94)
+				if slot==5 or slot==7:
+					radius=(.052 if slot==5 else .062)*(1. if slim else 1.12)
+					length*=.85
 				var piece:=Shell.CUFF
 				var depth := radius*1.08
 				var crest_z := radius*.952

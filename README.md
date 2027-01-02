@@ -2,6 +2,14 @@
 
 [主仓库与开发索引](https://github.com/asdawn/yggdrasil-next/blob/master/REPOSITORIES.md) · [操作与存档](next/client/3d/README.md) · [Windows 版说明](next/doc/Windows_Beta.md)
 
+## 轻甲与动作样板
+
+[建模原则 v0.3 与 Blender 母版](https://github.com/asdawn/yggdrasil-art/tree/master/next/models/atelier) · [月白剑装对照](https://github.com/asdawn/yggdrasil-art/blob/master/next/models/atelier/preview/moon.png) · [Android TV 遥控器版](https://github.com/asdawn/yggdrasil-client-atv)
+
+默认战斗模型按基础短装、贴身甲片、关节饰件和成套特效分层。四名英灵与普通角色使用相同的装备显示规则。卸下装备后恢复各自原设。新版覆盖 10 种可玩外形与 12 种怪物，旧节庆造型和其他怪物仍待后续处理。
+
+运行 `python next/tools/verify_hud.py --atelier` 校验切装、拆套、破损、动作与关节。添加 `--image 输出目录` 可生成三视图、穿戴与骨架对照，添加 `--frames` 可保存 30 帧每秒的动作帧序列。用 `--poses 输出目录` 导出 Blender 所需的骨骼采样。
+
 ## Windows 预览与回归
 
 [客户端发版核查](next/doc/客户端发版核查.md)覆盖启动、登录、选角到 3D、战斗、背包、英灵和平台差异。Windows 打包会验证古地图资源，并模拟延迟、断线与返回登录。当前独立预览入口见 [Windows 预览说明](next/doc/Windows_Preview.txt)。

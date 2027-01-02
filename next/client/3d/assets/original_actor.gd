@@ -4,6 +4,9 @@ extends Node3D
 signal released(skill: int)
 const Bow = preload("res://assets/ranger_bow.gd")
 var armour := preload("res://assets/armour.gd").new()
+var attire := preload("res://assets/attire_view.gd").new()
+var foundation:MeshInstance3D
+var fitted:Dictionary={}
 var landing
 var footing
 var locomotion
@@ -46,7 +49,12 @@ func setup(visual: Node3D, role: String, native_steps:=false) -> bool:
 	hand = motion.socket.get("BowGrip",motion.socket.Hand_L if motion.legend_id==38 else motion.socket.Hand_R)
 	finishes = preload("res://assets/finish.gd").apply(visual)
 	for part in visual.find_children("*","MeshInstance3D",true,false):
-		if STOCK_SLOTS.has(String(part.name)):
+		if part.name=="Foundation":
+			foundation=part
+		elif part.name in ["SilkPlate","HipPlate"]:
+			fitted[4 if part.name=="SilkPlate" else 6]=part
+			part.visible=false
+		elif STOCK_SLOTS.has(String(part.name)):
 			stock[STOCK_SLOTS[String(part.name)]]=part
 		elif part.name in ["Hands","BowHand"]:
 			hands=part
@@ -276,11 +284,18 @@ var cloth_ready:=false
 func dress(slot: int,style: int) -> bool:
 	if not armour.equip(skeleton,motion,slot,style):
 		return false
+	if fitted.has(slot):
+		fitted[slot].visible=style>0
+		if style>0:
+			for joint in armour.JOINTS[slot]:
+				if joint not in ["Arm_L","Arm_R"]:
+					armour.mounts[joint].visible=false
 	if stock.has(slot):
-		stock[slot].visible=style==0 and has_meta("regalia")
+		stock[slot].visible=false
 	if slot==4:
-		if has_meta("regalia") and is_instance_valid(armour.underlayer):
-			armour.underlayer.visible=false
+		if foundation and is_instance_valid(armour.underlayer):
+			# The fitted layer is already skinned.
+			armour.underlayer.get_child(0).visible=false
 		if not cloth_ready:
 			armour.Cloth.prepare(self,armour.wearer)
 			cloth_ready=true
@@ -326,6 +341,7 @@ func _process(delta: float) -> void:
 	if footing:
 		footing.apply(skeleton,motion,maxf(vault,brace),landing,locomotion!=null and (locomotion.amount>0. or not locomotion.source.is_empty()))
 	armour.update(motion)
+	attire.update(self,delta)
 	draw_string()
 	if motion.release_now:
 		released.emit(motion.skill_id)

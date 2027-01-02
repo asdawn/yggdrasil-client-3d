@@ -152,7 +152,12 @@ func duo() -> void:
 	await wait_for(func():return s.cells.any(func(cell):return cell.box==1 and cell.tpl==drop.tpl),"拾取归属")
 	var panel = game.view.wardrobe
 	panel.open_or_close()
+	for i in panel.candidates.size():
+		if panel.candidates[i][1]==4:
+			panel.select_candidate(i)
+			break
 	panel.put_on()
+	await wait_for(func():return panel.equipped.get(4)==drop.tpl,"本地显示胸甲")
 	await wait_for(func():return remote_outfit().size()==6 and remote_outfit()[2]==drop.tpl and projection().get_child(0).styles[4]==1,"远端显示胸甲")
 	panel.close()
 	# First eligible field kill grants a life gem. Verify the actual inventory
@@ -311,7 +316,7 @@ func relog() -> void:
 
 func armour():
 	for id in s.field_mouse.drops:
-		if game.view.wardrobe.style_for(s.field_mouse.drops[id].tpl):
+		if s.Satchel.template(s.field_mouse.drops[id].tpl).get("slot",0)==4:
 			return id
 	return 0
 
@@ -463,14 +468,19 @@ func click_button(title: String) -> void:
 	get_tree().quit(1)
 
 func check_town_merchants(ui) -> void:
-	for shop in [["武器店",5,1001001,240,"weapon-shop"],["装备店",5,1042001,140,"armour-shop"],["道具店",4,2100030,80,"goods-shop"]]:
+	for shop in [["武器店",5,1001001,240,"weapon-shop"],["装备店",5,1107001,140,"armour-shop"],["道具店",4,2100030,80,"goods-shop"]]:
 		ui.visit(shop[1])
 		await wait_for(func():return ui.mode=="talk" and ui.options.has(shop[0]),shop[0])
 		ui.options[shop[0]].pressed.emit()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var sheet: Control=s.trade_button.get_parent()
-		var tile: Button=sheet.find_children("*","Button",true,false).filter(func(b):return b.get_meta("stock_id",0)==shop[2])[0]
+		var tiles:=sheet.find_children("*","Button",true,false).filter(func(b):return b.get_meta("stock_id",0)==shop[2])
+		if tiles.size()!=1:
+			push_error("货架缺少唯一模板 "+str(shop[2]))
+			get_tree().quit(1)
+			return
+		var tile: Button=tiles[0]
 		click_point(tile.get_global_rect().get_center())
 		await wait_for(func():return s.trade_kind==1 and s.trade_object==shop[2] and s.quote_id>0,shop[0]+"询价")
 		assert(s.quote_total==shop[3])
@@ -495,10 +505,14 @@ func check_town_merchants(ui) -> void:
 	var dest:String=ui.options.keys().filter(func(name_):return name_.begins_with(s.map_view.TITLE[outside]))[0]
 	ui.options[dest].pressed.emit()
 	await get_tree().process_frame
-	ui.options["支付 40 AQUA 并出发"].pressed.emit()
+	var first_stop:String=game.coach.TRAINING.filter(func(stop):return stop[0]==3 and stop[1]==0)[0][3]
+	ui.options[first_stop+"  ·  40 AQUA"].pressed.emit()
 	await wait_for(func():return game.map_name==outside and not ui.hud.blocked and not s.collecting_people,"马车携卷轴出城")
 	assert(s.coins==purse-40 and s.map_view.safe_at(s.map_view.here))
+	await get_tree().create_timer(.45).timeout
+	ui.hud.belt.chosen[2]=2100030
 	press_key(KEY_3)
+
 	await wait_for(func():return ui.mode=="回城卷轴" and ui.options.has(s.map_view.TITLE[town]),"快捷栏选择主城")
 	assert(stock(2100030)==1 and ui.options.size()==4)
 	await shot("town-scroll")
@@ -1441,6 +1455,9 @@ func run(host) -> void:
 	var panel = game.view.wardrobe
 	var avatar = game.live_avatar()
 	var ui = game.journey
+	# This test clicks a particular drop. Never inherit or save the user's auto-loot preference.
+	ui.pickup.automatic=0
+	ui.pickup.tier=0
 	await get_tree().process_frame
 	var chart = ui.chart
 	check_crossing(avatar)
@@ -1634,7 +1651,8 @@ func run(host) -> void:
 			avatar = game.live_avatar()
 			assert(avatar!=panel.model and avatar.get_meta("look")==index)
 			if index==0:
-				assert(avatar.motion.fitted_sword and avatar.main_hand.visible and avatar.fixed_armour.visible)
+				assert(avatar.motion.fitted_sword and avatar.main_hand.visible and not avatar.fixed_armour.visible)
+				assert(avatar.foundation and avatar.foundation.visible and avatar.styles.get(4,0)==panel.style_for(panel.equipped.get(4,0)))
 		print("R99 LIVE PASS default / festival / classic / default")
 	if job==1:
 		assert(check_equipment(panel,avatar))
@@ -1805,6 +1823,7 @@ func run(host) -> void:
 	await wait_for(func():return game.effects.numbers>0 and game.effects.deaths>0,"伤害和倒地")
 	await wait_for(func():return armour()!=0,"首件防具落地")
 	var item = armour()
+	var picked_tpl:int=s.field_mouse.drops[item].tpl
 	await wait_for(func():return ui.loot.boxes.has(item),"掉落标签")
 	var loot_model=game.actors["d"+str(item)].get_child(0)
 	if not s.field_mouse.drops[item].coin:
@@ -1817,14 +1836,37 @@ func run(host) -> void:
 	var worn := 0
 	panel.open_or_close()
 	assert(panel.candidates.size()>0)
+	for i in panel.candidates.size():
+		if panel.candidates[i][1]==4:
+			panel.select_candidate(i)
+			break
 	await shot("fitting")
+	var missing:Array=s.Satchel.missing_stats(s.Satchel.template(picked_tpl),s.stat_now)
+	var cost:=int(missing.reduce(func(x,y):return x+y,0))
+	if cost>0:
+		panel.put_on()
+		assert("属性不足" in panel.hint.text and not panel.equipped.has(4))
+		panel.close()
+		ui.menu("角色")
+		await wait_for(func():return s.free_points>=cost,"领取首件防具所需升级点")
+		var left:int=s.free_points-cost
+		for axis in 4:
+			for n in missing[axis]:
+				s._draft_axis(axis)
+		s._confirm_draft()
+		await wait_for(func():return s.free_points==left,"为首件防具分配属性")
+		ui.close()
+		panel.open_or_close()
 	panel.put_on()
-	await wait_for(func():return panel.equipped.has(4),"穿戴掉落胸甲")
+	await wait_for(func():return panel.equipped.get(4)==picked_tpl,"穿戴掉落胸甲")
 	worn = panel.equipped[4]
 	await shot("armour")
 	panel.close()
 	var pile := await find_coin_pile()
-	assert(pile>=0)
+	if pile<0:
+		push_error("未找到 AQUA 掉落")
+		get_tree().quit(1)
+		return
 	await wait_for(func():return ui.loot.boxes.has(pile),"AQUA 标签")
 	assert(ui.loot.titles[pile]=="%d AQUA"%s.field_mouse.drops[pile].coin)
 	assert(game.actors["d"+str(pile)].get_child(0).name=="aqua")

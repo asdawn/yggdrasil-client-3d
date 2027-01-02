@@ -1116,6 +1116,12 @@ func etch_preview(item: Dictionary) -> String:
 	var piece: String="绑定片" if item.get("bound",0) else "未绑片"
 	return piece+" ×1 + "+powder+" ×1，主手绑定"
 
+static func missing_stats(info:Dictionary,stats:Array) -> Array:
+	var missing:=[]
+	for i in 4:
+		missing.append(maxi(0,int(info.get(NEED[i],0))-int(stats[i])))
+	return missing
+
 func command(item: Dictionary) -> Array:
 	var tpl: int = item.tpl
 	var info := template(tpl)
@@ -1184,10 +1190,8 @@ func command(item: Dictionary) -> Array:
 		return ["职业不符",false]
 	if info.get("sex",0) and info.sex!=host.live_sex and not (host.live_legend==35 and hero==2 and int(info.get("outfit",0))/1000==3):
 		return ["性别不符",false]
-	if info.get("outfit",0):
-		for i in 4:
-			if host.stat_now[i]<info.get(NEED[i],0):
-				return ["属性不足 · "+requirements(info),false]
+	if info.get("outfit",0) and missing_stats(info,host.stat_now).max()>0:
+		return ["属性不足 · "+requirements(info),false]
 	if info.get("req_lv",1)>host.live_level:
 		return ["等级不足",false]
 	if host.offhand_enabled and Offhand.known(tpl) and not Offhand.matches(main.get("tpl",0),tpl):

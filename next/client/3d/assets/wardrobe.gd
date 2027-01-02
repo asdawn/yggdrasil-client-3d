@@ -1,7 +1,7 @@
 extends RefCounted
 ## Preview is local to a separate actor. The live avatar only uses server snapshots.
 const SLOT_NAMES = ["头部","胸甲","手套","护腿","靴子"]
-const STYLE_NAMES = ["职业原装","重甲","中甲","轻甲"]
+const STYLE_NAMES = ["基础内衬","重甲","中甲","轻甲"]
 const JOBS = ["warrior","mage","archer","lastiara"]
 const ACTIONS = ["idle","walk","run","attack","skill","hurt","death"]
 const TITLES = ["待机","走路","奔跑","普攻","技能","受击","倒地"]
@@ -216,6 +216,8 @@ func open_or_close() -> void:
 	if panel.visible:
 		close()
 		return
+	if shell and shell.stat_now.max()==0:
+		shell._send_stats(1)
 	panel.show()
 	toggle.text = "关闭人物   ×"
 	pane.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -405,6 +407,29 @@ func light_local(actor,levels: Array,candidate: Dictionary={},candidate_slot: in
 		var info:Dictionary=shell.Satchel.template(item.get("tpl",0)) if shell else {}
 		var cloth:=preload("res://ui/item_catalogue.gd").dye(info)
 		actor.armour.quality(slot,grade,Color(icons.Mark.COLORS[grade]),cloth)
+	if shell and "attire" in actor:
+		var worn:=gear_rows.duplicate()
+		if candidate_slot:
+			worn[candidate_slot]=candidate
+		for slot in actor.armour.JOINTS:
+			if actor.styles.get(slot,0)!=style_for(worn.get(slot,{}).get("tpl",0)):
+				worn.erase(slot)
+		actor.attire.apply(actor,worn,shell.Satchel,icons.Loot.Comfort.reduced)
+
+func apply_peer(actor,worn:Array,peer:Dictionary) -> void:
+	var pieces:={}
+	var ids:=worn.duplicate()
+	ids.append(peer.get("cloak",0))
+	var broken:int=peer.get("broken",0)
+	for i in ids.size():
+		if ids[i]>0:
+			var slot:int=[1,3,4,5,6,7,11][i]
+			pieces[slot]={"tpl":ids[i],"max_dur":1,"dur":0 if broken&(1<<i) else 1}
+	if shell and "attire" in actor:
+		for slot in actor.armour.JOINTS:
+			var item:Dictionary=shell.Satchel.template(pieces.get(slot,{}).get("tpl",0))
+			actor.armour.quality(slot,1,Color.WHITE,preload("res://ui/item_catalogue.gd").dye(item))
+		actor.attire.apply(actor,pieces,shell.Satchel,icons.Loot.Comfort.reduced)
 
 func apply_live() -> void:
 	var avatar = view.detail if shell and shell.live_job==90 else view.simple
@@ -502,8 +527,11 @@ func select_candidate(index: int) -> void:
 		if slot==1 and model and model.has_method("set_weapon"):
 			model.set_weapon(item.tpl)
 			light_weapon(model,item)
+			light_local(model,armour_levels(),item,slot)
 		elif slot==2 and model and model.has_method("set_offhand"):
 			model.set_offhand(item.tpl)
+		elif slot==11 and model:
+			light_local(model,armour_levels(),item,slot)
 		elif labels.has(slot) and model and model.has_method("dress"):
 			styles[slot] = style_for(item.tpl)
 			model.dress(slot,styles[slot])
@@ -511,7 +539,14 @@ func select_candidate(index: int) -> void:
 			preview_levels[slot-3] = item.get("plus",0) if item.get("dur",0)>0 else 0
 			light_local(model,preview_levels,item,slot)
 			update_preview_label(slot)
-		hint.text = "试穿  "+options.get_item_text(index)+"  ·  确认穿戴后生效"
+		var reason:=requirement_hint(item)
+		hint.text = "试穿  "+options.get_item_text(index)+"  ·  "+(reason if reason else "确认穿戴后生效")
+
+func requirement_hint(item:Dictionary) -> String:
+	var info:Dictionary=shell.Satchel.template(item.tpl)
+	if info.get("outfit",0) and shell.stat_now.max()>0 and shell.Satchel.missing_stats(info,shell.stat_now).max()>0:
+		return "属性不足 · "+shell.Satchel.requirements(info)
+	return ""
 
 func put_on() -> void:
 	if not shell or options.selected<0 or options.selected>=candidates.size():
@@ -519,6 +554,10 @@ func put_on() -> void:
 	var pair: Array = candidates[options.selected]
 	for item in shell.cells:
 		if item.box==1 and item.slot==pair[0] and item.iid==pair[2]:
+			var reason:=requirement_hint(item)
+			if reason:
+				hint.text=reason
+				return
 			if shell.Satchel.binds_on_wear(item) and bind_iid!=item.iid:
 				bind_iid = item.iid
 				hint.text = "穿戴后绑定本角色，不能共享或出售"
