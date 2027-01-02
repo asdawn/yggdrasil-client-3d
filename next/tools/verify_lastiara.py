@@ -1,4 +1,5 @@
 """Exercise the actual staged model, equipment, sockets and contact poses."""
+import argparse
 import os
 from pathlib import Path
 import shutil
@@ -7,12 +8,19 @@ import tempfile
 from pc3d_project import CLIENT_3D, stage_models, stage_project
 
 
-def verify():
+def verify(candidate=None):
     with tempfile.TemporaryDirectory(prefix="r99-") as temp:
         folder = Path(temp)
         project = folder / "src/client"
         stage_project(project)
         stage_models(folder)
+        if candidate is not None:
+            # Substitute only in the temporary game tree. Keep the shipped GLB intact.
+            target = folder / "art/3d/lastiara_r99_field.glb"
+            if not target.is_file() or not target.resolve().is_relative_to(folder.resolve()):
+                raise RuntimeError("Missing staged R99 model")
+            shutil.copyfile(candidate, target)
+            print("R99 candidate:", candidate, flush=True)
         script = Path("tests/lastiara.gd")
         (project / script.parent).mkdir(exist_ok=True)
         shutil.copyfile(CLIENT_3D / script, project / script)
@@ -39,4 +47,9 @@ def verify():
 
 
 if __name__ == "__main__":
-    verify()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", type=Path, help="Test a Blender GLB export in place of R99 in the temporary build")
+    args = parser.parse_args()
+    if args.candidate is not None and (args.candidate.suffix.lower() != ".glb" or not args.candidate.is_file()):
+        parser.error("--candidate requires an existing .glb file")
+    verify(args.candidate)
