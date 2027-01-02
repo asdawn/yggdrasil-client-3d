@@ -9,6 +9,7 @@ var foundation:MeshInstance3D
 var fitted:Dictionary={}
 var town_clothes:Dictionary={}
 var field_clothes:Dictionary={}
+var cuts:=preload("res://assets/outfit_cuts.gd").new()
 var landing
 var footing
 var locomotion
@@ -53,6 +54,11 @@ func setup(visual: Node3D, role: String, native_steps:=false) -> bool:
 	for part in visual.find_children("*","MeshInstance3D",true,false):
 		if part.name=="Foundation":
 			foundation=part
+		elif part.name=="BattleHem":
+			cuts.hem=part
+			part.visible=false
+		elif String(part.name).begins_with("Cut"):
+			cuts.register(part)
 		elif part.name in ["TownTunic","TownSkirt"]:
 			town_clothes[4 if part.name=="TownTunic" else 6]=part
 			part.visible=true
@@ -290,6 +296,7 @@ func draw_string() -> void:
 var cloth_ready:=false
 
 func dress(slot: int,style: int) -> bool:
+	var changed:bool=styles.get(slot,-1)!=style
 	if not armour.equip(skeleton,motion,slot,style):
 		return false
 	# Ordinary clothes and the close-fitting support fabric share the same rig.
@@ -298,6 +305,12 @@ func dress(slot: int,style: int) -> bool:
 		town_clothes[slot].visible=style==0
 		field_clothes[slot].visible=style>0
 	if fitted.has(slot):
+		if changed:
+			cuts.remove(slot)
+			if slot==6 and cuts.hem:
+				cuts.hem.visible=style>0
+			fitted[slot].material_override=null
+			attire.signature.clear()
 		fitted[slot].visible=style>0
 		if style>0:
 			for joint in armour.JOINTS[slot]:

@@ -64,6 +64,16 @@ func check_all() -> void:
 		var lv:int=[100,160,100,200,100,100,160,140,180,200][index]
 		var suit:=outfit(series,lv)
 		check_clothes(actor,false,false)
+		assert(actor.cuts.parts.size()==26)
+		# Each fitted piece must reach the belt, and the leg layer must have
+		# its own mid-thigh hem even with every optional panel disabled.
+		var torso:AABB=actor.fitted[4].mesh.get_aabb()
+		var lower:AABB=actor.fitted[6].mesh.get_aabb().merge(actor.cuts.hem.mesh.get_aabb())
+		assert(torso.size.y>.34 and lower.size.y>.22)
+		assert(lower.end.y-torso.position.y>.024)
+		for part in actor.cuts.parts.values():
+			assert(part.skin and part.mesh.get_surface_count()==1)
+		check_cuts(actor,"","")
 		dress(actor,{4:suit[4]})
 		check_clothes(actor,true,false)
 		dress(actor,{6:suit[6]})
@@ -72,6 +82,8 @@ func check_all() -> void:
 		check_clothes(actor,false,false)
 		dress(actor,suit)
 		check_clothes(actor,true,true)
+		var pattern:Array=actor.cuts.PATTERNS[series*1000+lv]
+		check_cuts(actor,pattern[0],pattern[1])
 		assert(actor.attire.active_set==series*1000+lv and actor.attire.orbit)
 		assert(actor.attire.ornaments.size()==12 and actor.fitted[4].visible and actor.fitted[6].visible)
 		assert(not actor.armour.mounts.Chest.visible and not actor.armour.mounts.Thigh_L.visible)
@@ -91,6 +103,7 @@ func check_all() -> void:
 		if key in ["swordswoman","lastiara"]:
 			dress(actor,{1:{"tpl":1090001},4:{"tpl":1090002},11:{"tpl":1090003}})
 			assert(actor.attire.active_set==1090 and weapon.visible)
+			check_cuts(actor,"Vest Yoke Bell","")
 		dress(actor,{})
 		check_clothes(actor,false,false)
 		assert(not weapon.visible and actor.attire.ornaments.is_empty())
@@ -109,6 +122,58 @@ func check_all() -> void:
 		mob.free()
 	print("ATELIER PASS 10 bodies, 12 creatures, mixed/broken/empty and Noven sets")
 
+func check_cuts(actor,upper:String,lower:String) -> void:
+	assert(actor.cuts.hem.visible==(actor.fitted[6].visible and not actor.cuts.parts.Robe.visible))
+	var shown:=0
+	if actor.cuts.crest:
+		assert(actor.cuts.crest.visible and actor.fitted[4].visible)
+		shown+=1
+	for slot in [4,6]:
+		var names:PackedStringArray=(upper if slot==4 else lower).split(" ",false)
+		assert(actor.cuts.selected[slot].size()==names.size())
+		for name in names:
+			var part:MeshInstance3D=actor.cuts.parts[name]
+			assert(part.skin and part.visible and part.material_override and part in actor.cuts.selected[slot])
+			shown+=1
+	for part in actor.cuts.parts.values():
+		if part.visible:
+			shown-=1
+	assert(shown==0)
+
+func check_coverage(actor,sets:Dictionary) -> void:
+	assert(actor.cuts.parts.size()==26)
+	assert(actor.cuts.PATTERNS.size()==sets.size())
+	var designs:={}
+	for line in sets:
+		var pattern:Array=actor.cuts.PATTERNS[line]
+		dress(actor,sets[line])
+		check_cuts(actor,pattern[0],pattern[1])
+		var series:int=line/1000
+		assert(actor.cuts.crest==actor.cuts.parts["Mark%d"%actor.attire.PROFILES[series]])
+		var key:String=str(series)+"|"+pattern[0]+"|"+pattern[1]
+		assert(not designs.has(key))
+		designs[key]=true
+		assert(actor.attire.active_set==line and actor.attire.ornaments.size()==12)
+	# Same armour weight, different chest and leg templates. No stale layers.
+	var mixed:={4:sets[2160][4].duplicate(),6:sets[2100][6]}
+	dress(actor,mixed)
+	check_cuts(actor,"Scale Gorget Sleeve","Blade Braid")
+	assert(not actor.attire.active_set)
+	mixed[4].dur=0
+	dress(actor,mixed)
+	check_cuts(actor,"Scale Gorget Sleeve","Blade Braid")
+	assert(not actor.cuts.parts.Scale.material_override.get_shader_parameter("intact"))
+	mixed.erase(4)
+	dress(actor,mixed)
+	check_cuts(actor,"","Blade Braid")
+	check_clothes(actor,false,true)
+	dress(actor,sets[2100])
+	check_cuts(actor,"","Blade Braid")
+	dress(actor,{})
+	check_cuts(actor,"","")
+	check_clothes(actor,false,false)
+	print("CUTS PASS ",designs.size()," sets / split slots / broken / restored")
+
 func get_all_sets() -> void:
 	var sets:={}
 	for id in Bag.catalog:
@@ -122,8 +187,7 @@ func get_all_sets() -> void:
 	var actor=spawn("swordswoman")
 	for line in sets:
 		assert(sets[line].size()==5)
-		dress(actor,sets[line])
-		assert(actor.attire.active_set==line and actor.attire.ornaments.size()==12)
+	check_coverage(actor,sets)
 	var mixed:=outfit(4,1)
 	mixed[7]=outfit(4,100)[7]
 	dress(actor,mixed)
@@ -166,6 +230,40 @@ func save_view(file:String) -> void:
 	await RenderingServer.frame_post_draw
 	if root.get_texture().get_image().save_png(file)!=OK:
 		quit(1)
+
+func outfit_review(folder:String) -> void:
+	camera.size=2.34
+	camera.position=Vector3(0,1.47,5.)
+	camera.look_at(Vector3(0,.98,0))
+	var groups:={
+		"blades":[["swordswoman",2100],["swordswoman",2040],["swordswoman",2120],["swordswoman",2160]],
+		"forest":[["archer",4001],["archer",4140],["archer",4100],["archer",4200]],
+		"temple":[["moon",5100],["moon",5080],["moon",5140],["moon",5200]],
+		"legends":[["lastiara",14160],["glacier",11140],["tide",15180],["grace",16200]],
+		"travellers":[["paladin",1100],["wizard",3100],["assassin",6100],["paladin",1200]],
+		"stride":[["swordswoman",2160],["archer",4100],["tide",15180],["moon",5200]],
+	}
+	for group in groups:
+		var models:=[]
+		for i in 4:
+			var entry:Array=groups[group][i]
+			var code:int=entry[1]
+			var actor=spawn(entry[0])
+			models.append(actor)
+			actor.position.x=(i-1.5)*1.122
+			actor.rotation.y=-.19
+			dress(actor,outfit(code/1000,code%1000))
+			if group=="stride":
+				actor.rotation.y=[-.97,.48,-2.51,.76][i]
+				actor.act("run")
+				for frame in 6+i*2:
+					actor._process(1./30.)
+			else:
+				actor.act("idle")
+				actor._process(.016)
+		await save_view(folder.path_join(group+".png"))
+		for actor in models:
+			actor.free()
 
 func common_dress(folder:String) -> void:
 	camera.size=2.23
@@ -329,6 +427,7 @@ func review(folder:String) -> void:
 			camera.transform=origin
 		for actor in models:
 			actor.free()
+	await outfit_review(folder)
 	await common_dress(folder)
 	await profiles(folder)
 	var args:=OS.get_cmdline_user_args()

@@ -32,11 +32,6 @@ static func finish(tag:String,hue:Color,active:bool) -> StandardMaterial3D:
 				m.albedo_color=hue.lerp(Color("182132"),.27)
 				m.metallic=.48
 				m.roughness=.31
-			"Silk":
-				m.vertex_color_use_as_albedo=true
-				m.albedo_color=hue.lightened(.13) if active else hue.darkened(.45)
-				m.metallic=.5
-				m.roughness=.3
 			"Filigree":
 				m.albedo_color=Color("dfbc79").lerp(hue,.12)
 				m.metallic=.73
@@ -50,7 +45,7 @@ static func finish(tag:String,hue:Color,active:bool) -> StandardMaterial3D:
 		finishes[key]=m
 	return finishes[key]
 
-func ornament(actor,key:String,socket:String,offset:Vector3,scale:Vector3,hue:Color,lit:bool) -> MeshInstance3D:
+func ornament(actor,key:String,socket:String,offset:Vector3,scale:Vector3,hue:Color,lit:bool,axis:=Basis.IDENTITY) -> MeshInstance3D:
 	if not meshes.has(key) or not actor.motion.socket.has(socket):
 		return null
 	var part := MeshInstance3D.new()
@@ -61,7 +56,7 @@ func ornament(actor,key:String,socket:String,offset:Vector3,scale:Vector3,hue:Co
 		var mat:=part.mesh.surface_get_material(i)
 		part.set_surface_override_material(i,finish(mat.resource_name,hue,lit))
 	actor.skeleton.add_child(part)
-	ornaments.append([part,socket,Transform3D(Basis.from_scale(scale),offset)])
+	ornaments.append([part,socket,Transform3D(axis*Basis.from_scale(scale),offset)])
 	return part
 
 func clear() -> void:
@@ -91,6 +86,11 @@ func apply(actor,rows:Dictionary,catalog,reduced:bool) -> void:
 	if signature==stamp:
 		return
 	clear()
+	for slot in actor.fitted:
+		actor.cuts.remove(slot)
+		if slot==6 and actor.cuts.hem:
+			actor.cuts.hem.visible=actor.fitted[slot].visible
+		actor.fitted[slot].material_override=null
 	signature=stamp
 	var noven:bool=stamp[0]==1090001 and stamp[2]==1090002 and stamp[6]==1090003
 	active_set=1090 if noven else (first if complete else 0)
@@ -118,9 +118,12 @@ func apply(actor,rows:Dictionary,catalog,reduced:bool) -> void:
 			continue
 		if not style or actor.styles.get(slot,0)==0:
 			continue
+		tint=actor.cuts.palette(info.get("outfit",0),tint)
 		if actor.fitted.has(slot):
-			var metal:=finish("Silk",tint,stamp[i]>0)
+			var fabric:String="Scale" if style in [1,2,7] else "Vest"
+			var metal:Material=actor.cuts.material(fabric,tint.lightened(.1),stamp[i]>0,info.get("outfit",0))
 			actor.fitted[slot].material_override=metal
+			actor.cuts.fit(slot,info.get("outfit",0),tpl,tint,stamp[i]>0,style)
 		var lit:bool=stamp[i]>0 and (active_set>0 or rank==2)
 		var size:=.72+.24*rank+.08*(level%80)/80.
 		if style==4:
@@ -139,8 +142,15 @@ func apply(actor,rows:Dictionary,catalog,reduced:bool) -> void:
 				if slot==6:
 					ornament(actor,"Fauld%d"%rank,"Hips",Vector3.ZERO,Vector3.ONE,tint,lit)
 				for k in actor.armour.JOINTS[slot]:
-					var span:=Vector3(-.032 if k.ends_with("_R") else .032,-.126,[.053,.085,.068][slot-5])
-					ornament(actor,"Guard%d"%rank,k,span,Vector3.ONE*size*(.54 if slot==6 else .8),tint,lit)
+					var side:float=-1. if k.ends_with("_R") else 1.
+					var span:=Vector3(.032*side,-.126,.085)
+					var basis:=Basis.IDENTITY
+					if slot!=6:
+						# Follow the mounted cuff's local axis on bent elbows and knees.
+						var cuff:Node3D=actor.armour.mounts[k].get_child(0)
+						basis=cuff.basis
+						span=cuff.transform*Vector3(.017*side,.0,.052 if slot==5 else .068)
+					ornament(actor,"Guard%d"%rank,k,span,Vector3.ONE*size*(.54 if slot==6 else .8),tint,lit,basis)
 	if active_set:
 		orbit=ornament(actor,"Orbit","Chest",Vector3(0,.225,-.189),Vector3.ONE,aura,true)
 	update(actor,0.)

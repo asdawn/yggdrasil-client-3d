@@ -258,7 +258,7 @@ func equip(sk: Skeleton3D, motion,slot: int,style: int) -> bool:
 				if end.length()>.08:
 					length=minf(length,minf(center.length(),(end-center).length())*.94)
 				if slot==5 or slot==7:
-					radius=(.052 if slot==5 else .062)*(1. if slim else 1.12)
+					radius=(.052 if slot==5 else .068)*(1. if slim else 1.12)
 					length*=.85
 				var piece:=Shell.CUFF
 				var depth := radius*1.08
