@@ -131,7 +131,7 @@ static func apply(visual: Node3D) -> int:
 				continue
 			var kind := ""
 			match surface:
-				"linen","satin","silk","velvet","ribbon","dress","coat","sleeve","sash","petal","pine","moss":
+				"towntunic","townskirt","linen","satin","silk","velvet","ribbon","dress","coat","sleeve","sash","petal","pine","moss":
 					kind = "damask"
 				"boots","leather","buckskin":
 					kind = "leather"

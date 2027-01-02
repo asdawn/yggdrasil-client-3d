@@ -4,9 +4,9 @@
 
 ## 轻甲与动作样板
 
-[建模原则 v0.3 与 Blender 母版](https://github.com/asdawn/yggdrasil-art/tree/master/next/models/atelier) · [月白剑装对照](https://github.com/asdawn/yggdrasil-art/blob/master/next/models/atelier/preview/moon.png) · [Android TV 遥控器版](https://github.com/asdawn/yggdrasil-client-atv)
+[建模原则 v0.4 与 Blender 母版](https://github.com/asdawn/yggdrasil-art/tree/master/next/models/atelier) · [月白剑装对照](https://github.com/asdawn/yggdrasil-art/blob/master/next/models/atelier/preview/moon.png) · [Android TV 遥控器版](https://github.com/asdawn/yggdrasil-client-atv)
 
-默认战斗模型按基础短装、贴身甲片、关节饰件和成套特效分层。四名英灵与普通角色使用相同的装备显示规则。卸下装备后恢复各自原设。新版覆盖 10 种可玩外形与 12 种怪物，旧节庆造型和其他怪物仍待后续处理。
+无装备时穿按种族和职业设计的[中世纪常服](https://github.com/asdawn/yggdrasil-art/blob/master/next/models/atelier/preview/guild.png)。胸甲和腿甲分别替换对应的常服部位，关节饰件和成套特效独立显示。四名英灵与普通角色使用相同的装备显示规则。卸下装备后恢复各自原设。新版覆盖 10 种可玩外形与 12 种怪物，旧节庆造型和其他怪物仍待后续处理。
 
 运行 `python next/tools/verify_hud.py --atelier` 校验切装、拆套、破损、动作与关节。添加 `--image 输出目录` 可生成三视图、穿戴与骨架对照，添加 `--frames` 可保存 30 帧每秒的动作帧序列。用 `--poses 输出目录` 导出 Blender 所需的骨骼采样。
 

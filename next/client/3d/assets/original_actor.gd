@@ -7,6 +7,8 @@ var armour := preload("res://assets/armour.gd").new()
 var attire := preload("res://assets/attire_view.gd").new()
 var foundation:MeshInstance3D
 var fitted:Dictionary={}
+var town_clothes:Dictionary={}
+var field_clothes:Dictionary={}
 var landing
 var footing
 var locomotion
@@ -51,6 +53,12 @@ func setup(visual: Node3D, role: String, native_steps:=false) -> bool:
 	for part in visual.find_children("*","MeshInstance3D",true,false):
 		if part.name=="Foundation":
 			foundation=part
+		elif part.name in ["TownTunic","TownSkirt"]:
+			town_clothes[4 if part.name=="TownTunic" else 6]=part
+			part.visible=true
+		elif part.name in ["FieldTunic","FieldSkirt"]:
+			field_clothes[4 if part.name=="FieldTunic" else 6]=part
+			part.visible=false
 		elif part.name in ["SilkPlate","HipPlate"]:
 			fitted[4 if part.name=="SilkPlate" else 6]=part
 			part.visible=false
@@ -284,6 +292,11 @@ var cloth_ready:=false
 func dress(slot: int,style: int) -> bool:
 	if not armour.equip(skeleton,motion,slot,style):
 		return false
+	# Ordinary clothes and the close-fitting support fabric share the same rig.
+	# Chest and leg equipment replace only their own portion of the outfit.
+	if town_clothes.has(slot) and field_clothes.has(slot):
+		town_clothes[slot].visible=style==0
+		field_clothes[slot].visible=style>0
 	if fitted.has(slot):
 		fitted[slot].visible=style>0
 		if style>0:

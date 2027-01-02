@@ -40,6 +40,15 @@ func spawn(key:String):
 	actor.set_process(false)
 	return actor
 
+func check_clothes(actor,chest:bool,legs:bool) -> void:
+	for slot in [4,6]:
+		var equipped:=chest if slot==4 else legs
+		var common:MeshInstance3D=actor.town_clothes[slot]
+		var backing:MeshInstance3D=actor.field_clothes[slot]
+		assert(common.skin and backing.skin)
+		assert(common.visible!=equipped and backing.visible==equipped)
+		assert(actor.fitted[slot].visible==equipped)
+
 func check_all() -> void:
 	for index in Keys.size():
 		var key:String=Keys[index]
@@ -54,7 +63,15 @@ func check_all() -> void:
 		var series:int=[1,14,3,4,5,6,14,11,15,16][index]
 		var lv:int=[100,160,100,200,100,100,160,140,180,200][index]
 		var suit:=outfit(series,lv)
+		check_clothes(actor,false,false)
+		dress(actor,{4:suit[4]})
+		check_clothes(actor,true,false)
+		dress(actor,{6:suit[6]})
+		check_clothes(actor,false,true)
+		dress(actor,{1:{"tpl":1001001},3:suit[3],5:suit[5],7:suit[7]})
+		check_clothes(actor,false,false)
 		dress(actor,suit)
+		check_clothes(actor,true,true)
 		assert(actor.attire.active_set==series*1000+lv and actor.attire.orbit)
 		assert(actor.attire.ornaments.size()==12 and actor.fitted[4].visible and actor.fitted[6].visible)
 		assert(not actor.armour.mounts.Chest.visible and not actor.armour.mounts.Thigh_L.visible)
@@ -75,6 +92,7 @@ func check_all() -> void:
 			dress(actor,{1:{"tpl":1090001},4:{"tpl":1090002},11:{"tpl":1090003}})
 			assert(actor.attire.active_set==1090 and weapon.visible)
 		dress(actor,{})
+		check_clothes(actor,false,false)
 		assert(not weapon.visible and actor.attire.ornaments.is_empty())
 		assert(actor.armour.mounts.is_empty() and actor.foundation.visible)
 		actor.free()
@@ -148,6 +166,36 @@ func save_view(file:String) -> void:
 	await RenderingServer.frame_post_draw
 	if root.get_texture().get_image().save_png(file)!=OK:
 		quit(1)
+
+func common_dress(folder:String) -> void:
+	camera.size=2.23
+	camera.position=Vector3(0,1.55,5.)
+	camera.look_at(Vector3(0,.96,0))
+	var groups:=[["paladin","swordswoman","archer","wizard","assassin"],["moon","lastiara","glacier","tide","grace"],["lastiara","lastiara","lastiara","lastiara","lastiara"]]
+	for group in groups.size():
+		var models:=[]
+		for i in 5:
+			var actor=spawn(groups[group][i])
+			models.append(actor)
+			actor.position.x=(i-2)*.871
+			actor.rotation.y=-.18
+			var suit:=outfit(14,160)
+			if group==2 and i==4:
+				dress(actor,suit)
+			dress(actor,[{},{4:suit[4]},{6:suit[6]},suit,{}][i] if group==2 else {})
+			actor.act("idle")
+			actor._process(.016)
+		await save_view(folder.path_join(["guild","orders","mix"][group]+".png"))
+		if group<2:
+			for i in models.size():
+				var actor=models[i]
+				actor.rotation.y=[-.79,.62,2.54,-.6,-2.9][i]
+				actor.act("run")
+				for frame in 7+i*2:
+					actor._process(1./30.)
+			await save_view(folder.path_join(["guild-run","orders-run"][group]+".png"))
+		for actor in models:
+			actor.free()
 
 func profiles(folder:String) -> void:
 	for key in ["lastiara","archer","swordswoman","wolf","alpha_wolf","spider"]:
@@ -281,6 +329,7 @@ func review(folder:String) -> void:
 			camera.transform=origin
 		for actor in models:
 			actor.free()
+	await common_dress(folder)
 	await profiles(folder)
 	var args:=OS.get_cmdline_user_args()
 	if "--baseline" in args:
