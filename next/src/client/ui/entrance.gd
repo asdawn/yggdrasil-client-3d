@@ -36,6 +36,8 @@ var elapsed := 0.0
 var title_font := SystemFont.new()
 var shade := GradientTexture2D.new()
 var sky := TextureRect.new()
+# The standalone flat client does not ship the 3D atlas script.
+var atlas: Control
 var wind := ShaderMaterial.new()
 
 
@@ -43,14 +45,23 @@ func setup(s) -> void:
 	shell = s
 	size = Vector2(1280,720)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	sky.texture = Art.Plates.get_tex("art/entrance/mycenae.png")
+	sky.texture = Art.Plates.get_tex("art/ui/world-parchment.png" if atlas else "art/entrance/mycenae.png")
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sky.size = Vector2(1304,734)
 	sky.mouse_filter = MOUSE_FILTER_IGNORE
 	sky.show_behind_parent = true
 	wind.shader = preload("res://view/entrance_wind.gdshader")
-	sky.material = wind
+	if atlas:
+		sky.modulate=Color("464347")
+		sky.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	else:
+		sky.material = wind
 	add_child(sky)
+	if atlas:
+		add_child(atlas)
+		atlas.mouse_filter=MOUSE_FILTER_IGNORE
+		atlas.scale=Vector2.ONE*.58125
+		atlas.position=Vector2(34,156)
 	visibility_changed.connect(_update_wind)
 	_update_wind()
 	title_font.font_names = PackedStringArray(["STKaiti","KaiTi","Noto Serif CJK SC","SimSun","Microsoft YaHei"])
@@ -211,6 +222,8 @@ func refresh() -> void:
 	var reg := page==Page.REGISTER
 	var make := page==Page.CREATE
 	var roster := page==Page.ROSTER
+	if atlas:
+		atlas.visible=auth or (roster and (shell.roster_list.get_selected_items().is_empty() or shell.roster.is_empty()))
 	var locked := busy()
 	var hero: bool = LEGENDS.has(shell.job_pick.get_selected_id())
 	for edit in [shell.host_edit,shell.login_edit,shell.pass_edit,confirm,shell.name_edit]:
@@ -357,6 +370,10 @@ func _rule(cx: float,y: float,w: float) -> void:
 func _landscape() -> void:
 	if not sky.texture:
 		draw_rect(Rect2(Vector2.ZERO,size),INK)
+	if atlas:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("07132373"))
+		draw_texture_rect(shade,Rect2(Vector2.ZERO,size),false)
+		return
 	# Distant gulls cross only the opening between the two pillars.
 	for i in 5:
 		var t := fposmod(elapsed*0.087+0.14-i*0.054,1.0)
@@ -438,6 +455,13 @@ func _draw() -> void:
 		var person: Dictionary = shell.roster[selection[0]]
 		var card := RoleArt.card(person.job,person.get("sex",0),person.get("legend",0))
 		_preview(card,person.name,"Lv.%d    ·    %s    ·    %s"%[person.level,"无职" if person.get("noa",0)==2 else ROLES.get(LEGENDS.find_key(person.get("legend",0)),JOBS.get(card,"旅人")),shell.map_view.TITLE.get(person.place,person.place)])
+	elif atlas:
+		draw_string(title_font,Vector2(34,101),"遗迹传说",HORIZONTAL_ALIGNMENT_CENTER,744,62,Color("ffe6b6"))
+		_rule(406,129,160)
+		draw_rect(Rect2(29,151,754,429),Color("100b09"))
+		draw_rect(Rect2(29,151,754,429),EDGE,false,1)
+		_rule(406,607,160)
+		_text(34,653,744,"失 声 的 铜 铃",23,PALE,true)
 	else:
 		var origin := Vector2(77,546)
 		draw_string_outline(title_font,origin,"遗迹传说",HORIZONTAL_ALIGNMENT_CENTER,672,92,6,Color("09111bbd"))

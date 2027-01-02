@@ -35,6 +35,7 @@ var seal_key := ""
 var wisps: Array[Node3D] = []
 var job := 0
 var flat_ui := false
+var arrival: CanvasLayer
 var active := false
 var target := Vector3.ZERO
 var digest := ""
@@ -65,6 +66,14 @@ func _ready() -> void:
 	shell = load("res://scenes/Main.tscn").instantiate()
 	# The weapon pointer must never parse the item table on a player's first click.
 	shell.Satchel.load_catalog()
+	# Android supplies its own touch-aware loading layer. Both share the title map.
+	shell.entrance.atlas=preload("res://world_map.gd").new()
+	shell.entrance.atlas.presentation=true
+	if ProjectSettings.get_setting("application/run/main_scene")=="res://online.tscn":
+		arrival=preload("res://world_arrival.gd").new()
+		add_child(arrival)
+		# Observe pending selections, errors and snapshots before deciding what to draw.
+		shell.process_priority=process_priority-1
 	add_child(shell)
 	shell.map_view.encounters = JSON.parse_string(FileAccess.get_file_as_string("res://maps/encounters.json"))
 	view.defer_city = true
@@ -118,11 +127,14 @@ func show_world(enable: bool) -> void:
 		view.climate.suspend()
 		view.wardrobe.close()
 		clear_effects()
-	shell.visible = not active
-	shell.set_process_input(not active)
-	shell.set_process_unhandled_input(not active)
+	_shell_visible(not active and not (arrival and arrival.visible))
 	view.visible = active
 	view.hud.get_parent().visible = active
+
+func _shell_visible(enable:bool) -> void:
+	shell.visible=enable
+	shell.set_process_input(enable)
+	shell.set_process_unhandled_input(enable)
 
 func clear_effects() -> void:
 	if is_instance_valid(star_pin):
@@ -489,10 +501,27 @@ func _process(delta: float) -> void:
 		flat_ui = false
 		map_name = ""
 		owner_cid = 0
-	var ready: bool = shell.live_cid!=0 and shell.max_hp>0 and shell.road.room==0 and (c.map_key in Region.MAPS or c.maze_floor>0)
+	var ready:bool=shell.live_cid!=0 and shell.max_hp>0 and shell.road.room==0 and (c.map_key in Region.MAPS or c.maze_floor>0)
+	var problem:=""
 	if ready and c.map_key=="royalia" and digest!=shell.terrain_digest:
-		ready = false
-		shell.status_lbl.text = "立体地形版本不符，已回到二维界面"
+		ready=false
+		problem="立体地形版本不符，请更新客户端"
+		shell.status_lbl.text=problem
+	if arrival:
+		# Only explicit F2 comparison and independent escort rooms use the flat view.
+		if flat_ui or shell.road.room or (not shell.enter_cid and not shell.live_cid):
+			arrival.reset()
+			if not active and not shell.visible:
+				_shell_visible(true)
+		else:
+			var waiting:bool=arrival.update_scene(shell,ready,problem)
+			if arrival.visible:
+				_shell_visible(false)
+				held_dir=Vector2i.ZERO
+				held_at=0
+				aim_valid=false
+			if waiting:
+				return
 	if active!=(ready and not flat_ui):
 		show_world(ready and not flat_ui)
 		if active and owner_cid==shell.live_cid:
@@ -766,6 +795,12 @@ func exit_gate() -> void:
 	go(Vector2i(48,57) if map_name in shell.map_view.chart.CITIES else Vector2i(3,32))
 
 func _input(event: InputEvent) -> void:
+	if arrival and arrival.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			shell._drop_link("已取消进入场景。")
+		if event is InputEventFromWindow:
+			get_viewport().set_input_as_handled()
+		return
 	if active and shell.live_cid and shell.road.room==0 and journey and journey.hud.f:
 		if event is InputEventKey:
 			var focus:=get_viewport().gui_get_focus_owner()

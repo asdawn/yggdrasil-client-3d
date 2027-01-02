@@ -341,6 +341,8 @@ class InventoryFixture:
 	var Satchel
 	var live_level := 1
 	var live_job := 1
+	var live_legend := 0
+	var live_sex := 1
 	var cells := []
 	var sent := []
 
@@ -897,6 +899,23 @@ func audit_regions() -> void:
 	print("HUNT ROUTES PASS ",hunts)
 	print("REGION PASS ",game.Region.MAPS.size()," maps / ",total," public zones / 10 Delphi packs")
 
+func find_coin_pile() -> int:
+	# A monster may drop an item instead of money. Do not require the
+	# starter armour and an AQUA pile from the same kill.
+	for attempt in range(13):
+		await get_tree().create_timer(0.4).timeout
+		for id in s.field_mouse.drops:
+			if s.field_mouse.drops[id].coin>0:
+				return id
+		if attempt==12:
+			break
+		await wait_for(func():return not s.map_view.mobs.is_empty(),"等待刷新")
+		var m=nearest()
+		var count:int=s.field_mouse.beasts
+		s.field_mouse.start(s,"attack",m.eid,Vector2i(m.x,m.y))
+		await wait_for(func():return s.field_mouse.beasts>count or s.field_mouse.mode!="attack","寻找 AQUA 掉落")
+	return -1
+
 func gather_runes() -> void:
 	for turn in range(12):
 		# The kill count arrives in a self snapshot. Ground piles and the
@@ -1250,6 +1269,44 @@ func reveal_hero(gate) -> void:
 		ev.pressed=true
 		gate.key(ev)
 
+# Observe a real selection on every online smoke run, including packaged
+# Play.exe -check legend-*. A logo alone cannot detect a one-frame board leak.
+func check_title_map(gate) -> void:
+	const Atlas=preload("res://world_map.gd")
+	assert(gate.atlas!=null and gate.atlas.visible and gate.atlas.presentation)
+	assert(gate.sky.texture!=null and gate.sky.texture==preload("res://plates.gd").get_tex("art/ui/world-parchment.png"))
+	assert(gate.atlas.mouse_filter==Control.MOUSE_FILTER_IGNORE)
+	assert(Atlas.MAPS.size()==12 and Atlas.BANDS.size()==12)
+	for level in range(1,201):
+		var found:=false
+		for i in range(3,Atlas.MAPS.size()):
+			found=found or Atlas.recommended(i,level)
+		assert(found)
+
+func check_arrival() -> void:
+	var layer=game.arrival
+	assert(layer!=null and s.enter_cid!=0)
+	var seen:=false
+	var until:=Time.get_ticks_msec()+22000
+	while true:
+		await get_tree().process_frame
+		if Time.get_ticks_msec()>until:
+			push_error("选角后未进入立体场景")
+			get_tree().quit(1)
+			return
+		assert(not s.map_view.is_visible_in_tree())
+		if layer.visible:
+			seen=true
+			assert(not s.visible and layer.atlas.is_visible_in_tree() and layer.atlas.presentation)
+			assert(not layer.caption.text.is_empty())
+		elif game.active and not s.collecting_people:
+			break
+		else:
+			assert(not seen and not s.live_cid)
+	assert(seen and game.view.visible and not s.visible and game.map_name==s.map_view.map_key)
+	assert(layer.presented!="" and layer.atlas.current==game.map_name)
+	print("ATLAS ENTRY PASS ",game.map_name)
+
 func run(host) -> void:
 	game = host
 	s = host.shell
@@ -1265,7 +1322,10 @@ func run(host) -> void:
 	if job==1 and not sized and not "--duo" in OS.get_cmdline_user_args():
 		audit_regions()
 	var gate = s.entrance
+	check_title_map(gate)
+	await shot("atlas-login")
 	gate.secondary.pressed.emit()
+	check_title_map(gate)
 	s.login_edit.text = "plaza3d"+(str(job) if "--legends" in OS.get_cmdline_user_args() else "")
 	s.pass_edit.text = "temporary"
 	gate.confirm.text = s.pass_edit.text
@@ -1316,6 +1376,7 @@ func run(host) -> void:
 		await shot("satchel-roster")
 	s.roster_list.select(0)
 	gate.submit()
+	await check_arrival()
 	await wait_for(func():return game.active and game.map_name==town and s.live_job==job and not s.collecting_people,"进入 "+town)
 	assert((game.view.floor_node.mesh!=null)==(town=="royalia"))
 	assert(s.live_sex==gate.RoleArt.sex_of(card))
@@ -1762,11 +1823,7 @@ func run(host) -> void:
 	worn = panel.equipped[4]
 	await shot("armour")
 	panel.close()
-	var pile := -1
-	for id in s.field_mouse.drops:
-		if s.field_mouse.drops[id].coin>=100:
-			pile = id
-			break
+	var pile := await find_coin_pile()
 	assert(pile>=0)
 	await wait_for(func():return ui.loot.boxes.has(pile),"AQUA 标签")
 	assert(ui.loot.titles[pile]=="%d AQUA"%s.field_mouse.drops[pile].coin)
@@ -1831,6 +1888,7 @@ func check_legend(gate) -> void:
 	assert(s.roster[0].legend==id and s.roster[0].level==1 and s.roster[0].sized)
 	s.roster_list.select(0)
 	gate.submit()
+	await check_arrival()
 	await wait_for(func():return game.active and s.live_legend==id and not s.collecting_people,"英灵进入地图")
 	await get_tree().process_frame
 	assert(s.live_job==gate.BASE[job] and s.live_sex==2 and s.sized_bag)

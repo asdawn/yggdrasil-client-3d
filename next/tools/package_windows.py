@@ -87,7 +87,33 @@ def stage(folder, engine=GODOT, preview=False):
                 print(digest(path), path.relative_to(folder).as_posix(), sep="  ", file=f)
 
 
+def verify_world_map(folder, engine=None):
+    # Check the extracted build too. A correctly named city screenshot is
+    # still the wrong splash. Update this fingerprint after visual approval.
+    project = folder / "src/client"
+    cfg = (project / "project.godot").read_text(encoding="utf8")
+    if ('boot_splash/image="res://reliquia.png"' not in cfg or
+            'run/main_scene="res://online.tscn"' not in cfg):
+        raise ValueError("Windows must boot into online.tscn using the world atlas")
+    if digest(project / "reliquia.png") != "b2c6e671a28f2816862268f216f2000d604b4ced96da2da325166df00843cc39":
+        raise ValueError("World atlas splash changed. Check next/doc/客户端发版核查.md")
+    for path in (project / "world_arrival.gd", project / "world_map.gd", folder / "art/ui/world-parchment.png"):
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Missing world map asset: {path}")
+    # Simulate a slow or broken handover on the packaged project. Keep all
+    # preferences isolated from the installed client, just like Play.exe -check.
+    with tempfile.TemporaryDirectory(prefix="atlas-check-") as data:
+        env = dict(os.environ, APPDATA=data, LOCALAPPDATA=data, XDG_DATA_HOME=data, XDG_CONFIG_HOME=data)
+        result = subprocess.run([engine or folder/"bin/Godot.exe", "--headless", "--path", project,
+                                 "--quit-after", "120", "--script", ROOT/"tools/verify_world_entry.gd"],
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
+    if result.returncode or b"ERROR:" in result.stdout or b"ATLAS RECOVERY PASS" not in result.stdout:
+        raise RuntimeError(result.stdout.decode("utf8", errors="replace"))
+    print("ATLAS PACKAGE PASS / ATLAS RECOVERY PASS", flush=True)
+
+
 def verify(folder, checks, workers=1):
+    verify_world_map(folder)
     # Each check uses its own data directory, client profile and loopback port.
     def run_check(check):
         print("Checking", check, flush=True)
@@ -95,6 +121,8 @@ def verify(folder, checks, workers=1):
                                 stderr=subprocess.STDOUT, timeout=390)
         print(result.stdout.decode("utf8", errors="replace"), flush=True)
         result.check_returncode()
+        if check.startswith(("legend-", "world-")) and b"ATLAS ENTRY PASS" not in result.stdout:
+            raise RuntimeError(f"{check} did not verify the login map and 3D handover")
         print("PASS", check, flush=True)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -110,7 +138,7 @@ def main():
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=1)
     parser.add_argument("--checks", nargs="+", default=[
         "world-1", "world-2", "world-3", "world-4", "world-5", "world-11", "world-90", "world-duo", "world-runes",
-        "entrance", "mouse", "party", "duo", "vault"])
+        "entrance", "mouse", "party", "duo", "vault", "legend-90", "legend-91", "legend-92", "legend-93"])
     args = parser.parse_args()
     engine = GODOT
     if args.cross:
@@ -135,6 +163,7 @@ def main():
             z.extractall(extracted)
         if args.cross:
             root = extracted/NAME
+            verify_world_map(root, engine)
             for row in (root/"SHA256SUMS").read_text("utf8").splitlines():
                 checksum, name = row.split("  ", 1)
                 if digest(root/name) != checksum:

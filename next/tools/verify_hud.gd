@@ -9,6 +9,7 @@ const Loot = preload("res://view/loot.gd")
 class Host:
 	var game := {"active":true,"pointer":Vector2(-1,-1),"view":{"wardrobe":{"panel":{"visible":false}}}}
 	var s := {"map_view":{"noa":0},"live_cid":1,"live_job":1,"live_level":150,"hp":1870,"mp":371,"max_hp":2210,"max_mp":483,
+		"live_legend":0,"legend_ready":0,"down_end":0,"main_tpl":0,
 		"live_scene":1,"collecting_people":false,"wallet_rev":1,
 		"formation":{},"party_id":0,"coins":2360,"live_xp":8346,"next_xp":13000,"invite_party":0,"starter_supplies":false}
 	var c = preload("res://map_view.gd").new()
@@ -64,6 +65,7 @@ func run() -> void:
 		var job: int=1 if card==11 else card
 		ui.s.live_sex = ui.s.Entrance.RoleArt.sex_of(card)
 		ui.s.live_job = job
+		ui.s.live_legend = 16 if card==90 else 0
 		ui.busy = false
 		f.bound = 4 if job==90 else 1
 		f.learned = 1 if card==5 else 63
@@ -126,7 +128,7 @@ func run() -> void:
 			assert("嘲讽" in f.skill_notes(job,4)[1] and "高塔" in f.WAR_CRY_LIMIT)
 			assert(hud.role_title()==("剑士" if card==11 else "圣骑士"))
 		if card==90:
-			assert(hud.role_title()==ui.s.Entrance.JOBS[90])
+			assert(hud.role_title()=="魔剑士")
 		assert(hud.last_job==job and hud.border==Shared.Relic.Heraldry.metal(job))
 		assert(hud.meter.visible==(job in [3,4,5]))
 		if card==3:
@@ -819,11 +821,14 @@ func check_bound_gear(bag) -> void:
 	for tpl in [1007001,1024001,1036001,1046001,1056001,1061001,1071001,1072001,1074039,1074041]:
 		for grade in range(8):
 			assert(not bag.may_store({"tpl":tpl,"grade":grade,"bound":1},false))
-	for tpl in [1090001,1090002,1090003]:
-		for grade in range(8):
-			var starter:={"tpl":tpl,"grade":grade,"bound":1}
-			assert(bag.may_store(starter,false)==(grade==0))
-			assert(not bag.may_store(starter,true))
+	for tpl in [1090001,1090002,1090003,1131100,1180200]:
+		for grade in range(9):
+			var gear:={"tpl":tpl,"grade":grade,"bound":0}
+			var allowed:bool=grade in [5,7]
+			assert(not bag.binds_on_wear(gear))
+			assert(bag.may_store(gear,false)==allowed and bag.may_store(gear,true)==allowed)
+			gear.bound=1
+			assert(bag.may_store(gear,false)==allowed and not bag.may_store(gear,true))
 	for grade in range(8):
 		var bow:={"tpl":1074040,"grade":grade,"bound":0,"max_dur":1000,"dur":1000}
 		assert(bag.binds_on_wear(bow) and bag.may_store(bow,true))

@@ -18,6 +18,8 @@ const IVORY:=Color("fff2cd")
 const OXIDE:=Color("361f11")
 const VERDIGRIS:=Color("80ebc7")
 const PALETTE:=["185349","155443","214c51","61411d","34451e","473347","503627","26475a","254931","51402c","19495a","622c1e"]
+# Only the interactive map accepts clicks or advertises a return action.
+var presentation:=false
 var current:=""
 var player_level:=0
 var hovered:=-1
@@ -67,6 +69,8 @@ func _ready() -> void:
 	visibility_changed.connect(reset_hover)
 
 func _gui_input(event:InputEvent) -> void:
+	if presentation:
+		return
 	if event is InputEventMouseMotion:
 		point_at(event.position)
 	if event is InputEventMouseButton and event.pressed and event.button_index in [1,2]:
@@ -234,7 +238,7 @@ func _draw() -> void:
 	ink(title+Vector2(0,8),"遗 迹 传 说    ·    世 界 图 志",22,IVORY)
 	for i in MAPS.size():
 		destination(i)
-	if current:
+	if current and not presentation:
 		var caption:="朱红为所在地    ·    悬停查路线    ·    点击返回"
 		if hovered>=0:
 			var adjacent:=PackedStringArray()

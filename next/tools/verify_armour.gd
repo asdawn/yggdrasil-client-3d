@@ -214,15 +214,21 @@ func run() -> void:
 		if i<2:
 			assert(actor.motion.socket.has("Tabard"))
 			assert(actor.stock[6].name=="StockTassets")
+		# As in the wardrobe, apply the empty inventory before changing slots.
+		# Regular characters wear a tunic instead of the original stock armour.
+		for slot in expected:
+			assert(actor.dress(slot,0) and not actor.stock[slot].visible)
+		assert(actor.armour.underlayer.visible and actor.armour.underlayer.get_child_count()>0)
 		for slot in expected:
 			var stock: MeshInstance3D=actor.stock[slot]
-			assert(stock.skin and stock.visible)
+			assert(stock.skin and not stock.visible)
 			for style in [1,2,3]:
 				assert(actor.dress(slot,style) and not stock.visible)
+				assert(actor.armour.underlayer.visible==(slot!=4))
 				for other in expected:
-					assert(actor.stock[other].visible==(other!=slot))
+					assert(not actor.stock[other].visible)
 			assert(not actor.dress(slot,4) and not stock.visible)
-			assert(actor.dress(slot,0) and stock.visible)
+			assert(actor.dress(slot,0) and not stock.visible and actor.armour.underlayer.visible)
 		var grade: int=[1,7,4,5,6,3][i]
 		var level: int=[0,4,6,8,10,12][i]
 		for slot in range(3,8):
@@ -286,8 +292,9 @@ func run() -> void:
 					assert(not part.visible)
 		assert(animated and (not actor.armour.split_skirt or lifts))
 		for slot in actor.stock:
-			assert(actor.dress(slot,0) and actor.stock[slot].visible)
-	print("ARMOUR PASS 6 bodies / 5 profiles / 3 styles / stock swap / quality reset / shared shells / motion")
+			assert(actor.dress(slot,0) and not actor.stock[slot].visible)
+		assert(actor.armour.underlayer.visible)
+	print("ARMOUR PASS 6 bodies / 5 profiles / 3 styles / base clothing / quality reset / shared shells / motion")
 	stage.queue_free()
 	await process_frame
 	quit()
